@@ -1,0 +1,13 @@
+node_modules/
+/implementation/
+.next/
+dist/
+release/
+.taste-skill/
+.impeccable/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.sqlite*
+*.db*
+.env*
