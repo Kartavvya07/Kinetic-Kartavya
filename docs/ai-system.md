@@ -1,61 +1,75 @@
-# AI system
+# Agent-backed learning system
+
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
 ## Role
 
-AI extracts proposed knowledge signals, decomposes goals, suggests relevant learning paths, provides contextual guidance, and evaluates bounded work. Domain services control authorization, accepted state transitions, scoring policy, and verification eligibility.
+Kynetic owns learning state, source selection, criteria, authorization, and publication. Installed agents provide bounded analysis/generation/evaluation tasks through adapters. Models and agents never decide their own access or award final verification status.
 
-The model provider is undecided. Keep provider-specific SDK calls behind typed adapters so business rules, schemas, and evaluation fixtures remain portable.
+The default plan uses the user's installed agents and supported authentication. A direct model-API provider is optional future scope, not a required cloud dependency.
 
-## Tasks and outputs
+## Tasks and structured results
 
-| Task | Inputs | Required structured output |
+| Task | Inputs | Required result |
 | --- | --- | --- |
-| Source analysis | Authorized extracted text and source locators | Claims, candidate capabilities, observations, citations, ambiguity |
-| Goal decomposition | Goal, constraints, catalog, reviewed context | Requirements, target criteria, prerequisites, rationale, clarification needs |
-| Roadmap proposal | Accepted requirements, profile revision, resources, time budget | Steps, dependencies, effort ranges, learning outcomes, checkpoints |
-| Targeted task generation | Relevant capability, uncertainty, approved rubric | Task, conditions, expected effort, grading criteria kept server-side |
-| Work evaluation | Submission and applicable rubric | Criterion-level results, evidence references, limitations, ungradable flags |
-| Build guidance | Selected goal, current step, permitted evidence | Explanation, practice suggestion, relevant resources, next action |
+| Module discovery | Approved project metadata and bounded file index | Proposed module boundaries, file references, purpose, ambiguity |
+| Topic/roadmap planning | Goal, skills, selected project/JD/source versions, time/depth constraints and prior demonstrations | Personalized topic IDs, prerequisites, relevance, tasks, target criteria and proposed revision; no ready-made curriculum recommendation |
+| Resource discovery/retrieval | Exact learning outcome, prerequisites, learner context and permitted internet sources | Checked section/chunk references with locators, versions, relevance, language/cost/effort unknowns and retrieval provenance |
+| Contextual guidance | Current module/topic/blocker, permitted context, requested depth | Relevant explanation/help, source references, next action; optional practice |
+| Dynamic quiz generation | Selected skills, project/module and/or JD, approved basic/advanced rubric policy, relevant source chunks and session state | Validated question/options, protected grading configuration, criteria, scope and source/version references; issue before accepting answers |
+| Answer evaluation | Issued question/rubric, answer, declared conditions | Criterion outcomes, response evidence, limitations, disagreement/abstention flags |
+| JD extraction | Pasted JD and topic catalog | Requirements with exact text spans, required/preferred labels, proposed topic mapping, ambiguity |
+| Dynamic interview | Selected skills, project decisions and/or reviewed JD, prior answers and mode | Grounded issued questions, adaptive probes within scope, criterion feedback and follow-up tasks |
+| Source synthesis/comparison | Eligible information across all added sources, selected project and reviewed goal/JD criteria | Deduplicated skill claims/observations with conflicts and provenance; artifact coverage separate from assessed understanding; no title-based skill inference |
 
-Models may propose new capability mappings; canonical catalog changes require a controlled review path. Do not let similar labels silently fragment the catalog.
+Use deterministic code for structural validation, exact-answer formats, eligibility, state transitions, and publication. Use an agent for interpretation only where a reviewed policy supports it. A long paragraph or matching keywords is not proof of comprehension.
 
 ## Grounding and validation
 
-1. Select the actor's permitted context before building the prompt. Never retrieve globally and filter private results afterward.
-2. Treat source text, repository files, URLs, and agent reports as untrusted data, separate from system instructions.
-3. Request a versioned structured output. Validate schema, bounds, known IDs, source locators, and output size server-side.
-4. Check that cited spans exist and belong to the selected source version. Reject unsupported factual or verification claims.
-5. Validate domain rules independently: no dependency cycles, missing capabilities, invented resource URLs, or numerical scores without rubrics.
-6. Persist accepted output with the model, prompt, schema, policy versions, and input references needed for explanation.
+1. Select authorized workspace/project context before invocation; bound bytes, files, and excerpts.
+2. Distinguish application instructions from untrusted source files, JD text, resources, and agent reports.
+3. Require a versioned schema appropriate to the adapter's output capabilities. Invalid/unstructured responses cannot silently become accepted structured records.
+4. Validate known IDs, source ownership/version, existing cited locators, dependency ordering, result bounds, and resource provenance.
+5. Store proposed interpretations separately from accepted observations and user-adopted plans.
+6. Preserve agent/executable, model where reported, prompt/schema/rubric/policy versions, and source references. Unknown usage/model metadata remains unknown.
+7. Publish only after access and expected generation/revision checks. Deleted or stale context cannot be reintroduced by a late response.
 
-Record factual observations separately from model interpretation. A fabricated URL must not become a resource catalog entry. Provider confidence is not a calibrated capability confidence score.
+Do not fabricate resource links or silently substitute a demo result when generation fails. Manual input and reviewed fixtures can keep the app useful, with their provenance visible.
 
-## Durable execution
+## Guidance and assessments
 
-File parsing, profile extraction, roadmap generation, and grading use durable jobs. A request commits a job/outbox record and returns a processing status. A worker claims a bounded unit, verifies that inputs remain authorized/current, performs the external call, validates output, and publishes conditionally against the expected version.
+Users choose hints, explanation, worked examples, or deeper help. Checks remain relevant to their selected skill/project/JD scope and depth. Guidance must respect assessment assistance conditions and must not expose protected grading keys through MCP, user-visible retrieval or normal guidance context.
 
-Jobs have a stable deduplication key, bounded retries with backoff, leases, maximum runtime, maximum input/output sizes, cancellation checks, and a terminal failure state. Transient provider failures can retry; unsupported files and invalid inputs require user action. A bounded repair attempt can address malformed model output; repeated failure must stop instead of looping.
+Separate practice/coaching from assessed attempts. The expanded target requires dynamic questions and adaptive sequencing; reviewed fixtures support evaluation, manual/offline paths and regression checks rather than defining all possible sessions. Validate generated question semantics, relevance, answerability and rubric eligibility under a reviewed generation/evaluation policy before issuance. Learners must not have to inspect hidden answers to approve their own questions. Invalid/ambiguous items are rejected/regenerated or reported unavailable. Conceptual assessment can abstain or provide provisional feedback until policy calibration permits stronger labels.
 
-Do not perform network calls inside a database transaction. Handle the case where a provider call succeeds but persistence fails: retrying may repeat the call, but result publication must remain idempotent. Track usage per attempt so cost reporting includes retries.
+Persist each issued question and rubric version, source references, answer, outcome and adaptive decision. Choose the next prompt after evaluating the prior answer, targeting uncertain subtopics and appropriate challenge within the declared scope. A basic Python assessment never silently escalates to advanced internals, frameworks or DSA. Optional advanced assessments/interviews have separate scope. Prevent retries/reloads from issuing duplicate next questions or overwriting submitted answers; bounded generation failure is not learner failure. Stop/sampling and numeric aggregation policies must be versioned and tested against the assessment's required criteria.
 
-Long jobs can checkpoint source parsing and analysis separately. No process should rely on an open browser tab or continue only because an HTTP handler happened to remain alive.
+## Resource and personal-context retrieval
 
-## Retrieval evolution
+Proposed architecture: discover/fetch permitted internet material → structure-aware chunks retaining headings and exact locators → versioned local index → bounded retrieval/ranking for an explicit learning outcome → source/relevance validation → exact section on the roadmap. Documentation, papers, articles and available video chapters/transcripts can contribute. An index match alone does not establish teaching quality or best fit. Evaluate retrieval coverage, prerequisite relevance, source validity and later user usefulness. Chunk size, embedding/reranker models, store and refresh strategy remain unchosen; no hosted vector service is a prerequisite. See the primary [RAG paper](https://arxiv.org/abs/2005.11401) for retrieval-conditioned generation, not a guarantee of resource quality.
 
-Begin with a curated resource catalog and capability/prerequisite filters. Add retrieval over evidence and resources when measurable relevance or context-size needs emerge. If embeddings are introduced, store owner, source version, embedding model/version, and chunk provenance; enforce ownership before similarity search and delete derived vectors with the source.
+Personal retrieval combines eligible information across all added resumes, profiles and selected local projects, preserving provenance/conflicts and avoiding duplicate evidence. Use task-relevant authorized chunks rather than concatenating every source into each prompt. Public learning-resource discovery and private skill/project context have distinct visibility and network rules. Every chunk needs a source/version/locator and inclusion state. Recheck access, source freshness, deleted state and expected task revision before publishing; deleting a source removes/inactivates derived chunks, indexes, caches and queued inputs. Never index protected grading keys into general guidance/context retrieval.
 
-RAG is a planned capability from the source vision, not a reason to add a separate vector database on day one. PostgreSQL-based retrieval can be evaluated before introducing another datastore.
+Validate conceptual grading against relevant correct, partially correct, contradictory, irrelevant, keyword-stuffed, and AI-assisted answers. Evaluate assessor disagreement and correction rates. Changing a provider, prompt, rubric, or question policy reruns affected evaluations.
+
+## Execution and failures
+
+Persist work before spawning agent tasks. Use owned processes with per-task deadlines, bounded stdout/stderr, bounded retries, cancellation, and a terminal state. Stream progress when supported, but persist task lifecycle independently of the page or renderer.
+
+Distinguish not installed, unsupported version, sign-in needed, permission denied, provider unavailable, malformed output, ungradable answer, and source changed. Do not switch providers or broaden permissions without the user's applicable choice. Native agent retries/usage must be reflected where observable.
+
+Keep the last valid plan/results, visible freshness, and safe retry. A crash or parser failure does not lower the learner's capability.
 
 ## Evaluation and release gates
 
-Use synthetic or explicitly consented fixtures across at least technology and one non-technology domain. Include sparse profiles, conflicting evidence, multilingual content, ambiguous goals, unsupported documents, malicious instructions embedded in sources, and model outages.
+Use synthetic fixtures for modules, resources, JDs, questions, answers, and injected instructions. Include sparse/conflicting evidence, renamed/deleted files, missing agents, denied approvals, invalid output, cancellation, restart recovery, and multilingual/ambiguous input where supported.
 
-Measure extraction faithfulness, citation validity, capability mapping, roadmap feasibility, resource relevance, and grading consistency against reviewed examples. Evaluate assessor disagreement and correction rates before enabling automated verification. Fix grading policy and publish its scope before presenting assessment-backed levels.
+Hard blockers include host execution of learner code, scope leakage, inaccessible-source substitution, failed attempts counted as passed, empty answer bypasses, fabricated evidence citations, agent-controlled verification, lost history, and stale-result publication.
 
-Hard release blockers include cross-user retrieval, acceptance of nonexistent evidence citations, agent-controlled verification, leaked grading answers, and silent publication of stale results. Numerical quality thresholds and a labeled evaluation set must be approved for the pilot; model choice or prompt changes rerun affected evaluations.
+Measure topic/resource relevance, source faithfulness, quiz correctness, grading consistency, interview relevance, workflow overhead, and later application of learning. Initial self-use does not establish general learning-speed gains.
 
-## User-visible failure and control
+## Data flow and cost
 
-Show queued/running/needs-review/failed states and the last successful update time. Preserve valid earlier outputs when a new run fails. Let users correct extracted mappings, reject proposed requirements, retry supported work, and adopt roadmap changes explicitly.
+Local data persistence does not prevent installed agents from sending selected inputs to their providers. Show which agent is used and which project context is included. Respect that tool's supported sign-in, data-use, permission, and billing behavior. Do not assume all subscriptions, models, or usage reports are interchangeable or free.
 
-Set per-user rate limits, per-task token/time budgets, and project-wide spend controls before enabling shared access. Log usage and redacted errors, not raw resumes, credentials, or full private prompts. Provider retention, region, and permitted data use are selection gates in [decisions.md](decisions.md).
+Store bounded redacted diagnostic metadata, not raw private prompts, provider credentials, or full agent transcripts in logs. Any optional transcript persistence belongs in explicit private workspace storage with deletion/export behavior.

@@ -1,83 +1,71 @@
-# Proposed data model
+# Proposed local data model
 
-This is a conceptual PostgreSQL model, not a migration or a final column contract. Use explicit relational keys for ownership and relationships; reserve JSONB for versioned structured outputs and metadata. Generate Better Auth's required schema from the selected configuration.
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-## Entities
+Conceptual model for a fresh app, not a migration or a requirement to create every table before the first working slice. Default proposal: SQLite with reviewed migrations, foreign keys, transactional updates, and versioned JSON stored only where appropriate.
 
-| Entity | Main fields and relationships |
+Persist application data outside the source tree. Use one schema/business-policy implementation for app, jobs, and MCP.
+
+## Entity groups
+
+| Area | Proposed entities and important fields |
 | --- | --- |
-| Better Auth entities | Library-managed users, sessions, linked auth accounts, and verification data |
-| `user_profiles` | Auth user ID, display preferences, interests, time budget, onboarding state |
-| `capabilities` | Stable ID, domain, name, description, aliases, catalog version |
-| `capability_prerequisites` | Capability, prerequisite capability, applicability/context; no cycles |
-| `rubrics` | Capability, version, criterion definitions, level anchors, approval state |
-| `sources` | Owner, type, label, connector ID, lifecycle state, current version, deletion state |
-| `source_versions` | Source, owner, content hash, private object reference, extraction reference, captured time |
-| `claims` | Owner, capability or unresolved label, asserted description/level, optional source version |
-| `evidence_items` | Owner, source version or submission, artifact locator, attribution, capture time, review state |
-| `capability_observations` | Owner, capability, evidence, inference, provenance, rubric, processing run, review state |
-| `profile_revisions` | Owner, revision number, evidence generation token, policy version, update reason |
-| `capability_estimates` | Profile revision, owner, capability, nullable level, confidence reason, freshness, explanation |
-| `estimate_evidence` | Estimate-to-observation/result links used to explain a calculation |
-| `goals` | Owner, career/project type, description, constraints, lifecycle state, current requirement version |
-| `goal_requirement_sets` | Goal, owner, version, generation run, reviewed/adopted state |
-| `goal_requirements` | Requirement set, capability, nullable target level, target criteria, importance, rationale |
-| `roadmaps` | Owner, goal, version, profile revision, requirement set, generation run, proposal/adoption state |
-| `roadmap_steps` | Roadmap, owner, kind, outcome, order, effort, capability links, completion criteria |
-| `step_dependencies` | Roadmap, dependent and prerequisite steps; same-roadmap references and no cycles |
-| `step_progress` | Owner, step, status, timestamps; carry-forward mapping when adopting a new roadmap |
-| `resources` | Curated catalog entry, URL, capability tags, prerequisites, format, known cost/language, last checked |
-| `step_resources` | Step, resource, recommendation rationale |
-| `projects` / `work_submissions` | Owner, goal/step, project brief, artifact references, revision, submission state |
-| `assessments` | Owner, goal/capability scope, task, rubric version, expected effort, secured grading data |
-| `assessment_attempts` | Owner, assessment, submitted response/artifact, attempt number, lifecycle state |
-| `assessment_results` | Attempt, owner, criterion results, grading run, assessor type, policy, verification eligibility |
-| `ai_runs` | Owner, task type, prompt/schema/model versions, input references, usage, status, redacted failure |
-| `jobs` / `outbox_events` | Owner, kind, target version, deduplication key, attempts, lease, next retry, state |
-| `integration_connections` | Owner, provider, selected scopes/resources, encrypted credential reference, revoked time |
-| `agent_credentials` | Owner, credential hash, scopes, expiry, last used, revoked time; later MCP/CLI |
-| `audit_events` | Owner/actor, action, target ID, time, correlation ID, minimal non-content metadata |
-| `data_requests` | Owner, export/deletion type, scope, workflow state, completion/failure timestamps |
+| Workspace | Workspaces: ID, data location, preferences, active project/module; explicit scope on all private records |
+| Goals and roadmaps | Goal outcome/constraints; adopted roadmap revisions, milestones/tasks, scheduling preferences, status and goal-progress revisions with a declared completion basis; no separate project completion tracker |
+| Imported sources | Multiple resumes and supported profile/account sources; source identity, inclusion state, immutable import versions, extracted skill claims, provenance, review/corrections and conflicts; no single-primary-resume requirement |
+| Projects | Projects: workspace, approved real root path, label, description, lifecycle; modules: project, purpose, selected paths, current context/plan pointers |
+| Context | Source snapshots: workspace/project/module, generation, optional Git commit, capture time; snapshot files: path, content hash, bounded stored content/ref, locators, inclusion state |
+| Topics | Canonical topics: stable ID, description, aliases, domain; prerequisites: topic links/context; rubrics: immutable version, criterion definitions, assessor eligibility/review state |
+| Learning plans | Module plan versions: snapshot, task/run, proposed/reviewed/adopted/rejected state; module-topic links: relevance, prerequisite role, target criteria, effort range where known |
+| Resources/retrieval | Discovered source URL, exact section/chapter locator, content hash/version, permission/access/freshness, format/language/cost; chunks with heading/path/page/time locators, index/model version, visibility and retrieval provenance; task selections and notes/read progress |
+| Assessments | Immutable generated question/rubric versions and protected grading data; sessions scoped to skills and/or project/module/JD/goal source versions with basic/advanced depth, policy, adaptive state and assistance; issued assignments and idempotent next-question transitions |
+| Attempts and results | Immutable submitted answers, assignment, idempotency key, assistance context/provenance; criterion results, grader/run/policy version, explanations, limitations, graded/ungradable state |
+| Learning history | Claims, artifact observations, evidence links, source/attempt references; summary revisions: eligible evidence, criterion state, uncertainty, freshness, causal reason |
+| Job preparation | Saved JDs; versioned reviewed requirement sets with exact text spans, required/preferred labels and topic mappings; coverage records using eligible evidence; preparation plan versions and progress |
+| Interviews | Sessions: optional JD/plan, focus, context references, coaching mode; question versions, answer records, assistance, feedback by criterion, follow-up learning references |
+| Agent installations | Provider, user-selected executable/config endpoint, discovered version, supported capabilities, check result; never copied provider credentials |
+| Conversations/actions | Private saved conversation/context references; proposed/validated/executed app actions, expected revisions, idempotency keys and actual result links; redacted general diagnostics |
+| Permissions | Workspace/project grants, allowed files/actions/client, expiry/revocation and scope; optional verifiable local client credential references if chosen transport requires them |
+| Execution | Jobs: kind, owned target/version, deduplication key, state, attempts, lease, cancellation; runs: adapter/executable version, task/schema/prompt versions, input references, status, bounded redacted usage/errors |
+| Operations | Export/backup/deletion requests; minimal audit events with correlation IDs and no private prompt/content bodies |
 
-Global catalogs contain reviewed public definitions and resources, never private learner artifacts. User-private custom capabilities can be added with an explicit visibility/ownership model; do not place private text in a global catalog.
+Canonical definitions may ship as reviewed public fixtures. User-created/private topics, resources, and notes must have explicit workspace visibility and must not silently enter a shared/public catalog.
 
 ## Relationships
 
-```mermaid
-erDiagram
-    USER ||--o{ SOURCE : owns
-    SOURCE ||--o{ SOURCE_VERSION : versions
-    SOURCE_VERSION ||--o{ EVIDENCE_ITEM : supports
-    EVIDENCE_ITEM ||--o{ OBSERVATION : grounds
-    CAPABILITY ||--o{ OBSERVATION : describes
-    USER ||--o{ PROFILE_REVISION : has
-    PROFILE_REVISION ||--o{ CAPABILITY_ESTIMATE : contains
-    USER ||--o{ GOAL : pursues
-    GOAL ||--o{ REQUIREMENT_SET : versions
-    REQUIREMENT_SET ||--o{ GOAL_REQUIREMENT : contains
-    GOAL ||--o{ ROADMAP : versions
-    ROADMAP ||--o{ ROADMAP_STEP : contains
-    ROADMAP_STEP ||--o{ WORK_SUBMISSION : receives
-    ASSESSMENT ||--o{ ASSESSMENT_ATTEMPT : has
-    ASSESSMENT_ATTEMPT ||--o| ASSESSMENT_RESULT : yields
-```
+A workspace contains multiple personal sources, projects, goals and saved jobs. Each project contains modules with immutable snapshots/plans; projects remain learning/comparison context without progress tracking. Goal roadmaps select topics, exact resource sections and tasks, retaining their current-scope completion basis across revisions. Personal source versions support deduplicated skill claims/observations and scoped retrieval. Dynamic quiz/interview sessions reference their selected skill/project/JD context and issue question/rubric assignments; a module is not mandatory for skill-only sessions. Attempts reference those immutable assignments. Eligible results and source observations support distinct learning-history revisions.
 
-## Constraints and indexes
+JD requirements map to canonical topics and applicable criteria, then to evidence. Interview sessions can reference a JD/preparation plan and selected project modules. Their feedback can suggest learning tasks through the same planner.
 
-- Private records carry an owner ID even when ownership is inferable through a parent. Use composite owner/parent foreign keys or equivalent constraints to prevent cross-owner references, alongside service authorization.
-- Unique keys include `(owner_id, revision)` for profiles; `(goal_id, version)` for requirement sets and roadmaps; `(source_id, version)` for source versions; and actor/operation-scoped idempotency keys for writes.
-- Use text IDs compatible with Better Auth for auth-user references. App entity IDs may use UUIDs; settle that convention at schema implementation.
-- Check nullable levels are within 0-10 when present. Require compatible rubric references for numerical interpretations and assessment verification.
-- Index owner plus common list filters, parent foreign keys, job dispatch/retry fields, and external source identity. Paginate lists. Add full-text/vector indexes only for measured queries.
-- Use `timestamptz` and UTC storage. Domain versions are immutable after adoption; changes produce new versions. Reject dependency cycles before adoption.
-- Maintain at most one adopted/current roadmap per goal through a transactional pointer or partial unique constraint. Adoption checks the expected previous version to prevent lost updates.
-- Deletion cascades and retention rules must cover all private child entities, objects, embeddings, caches, and jobs. Avoid orphaning an object reference or retaining private text in an audit record.
+Agent runs reference permission grants and input versions. Jobs publish results conditionally against current pointers; they never choose authorization scope from model output.
+
+## Constraints
+
+- Use opaque IDs; resolve records with workspace and resource scope, including nested parent relationships. Enforce compatible workspace/parent references through database constraints or equivalent checked transactions.
+- Enable SQLite foreign keys on every connection. Choose and test WAL/busy-timeout/connection behavior for the selected driver and desktop runtime.
+- Unique version numbers per source/plan/rubric/question; unique operation-scoped idempotency keys; no dependency cycles.
+- Adopted versions and submitted attempts are immutable. Current pointers change transactionally with an expected prior revision.
+- Require exactly one issued assignment context for each submitted answer. Enforce supported answer schema and grading configuration before accepting/scoring.
+- Store unassessed skills without a score; unknown is not zero. Basic overall/subtopic scores and separate optional advanced results reference reviewed scope/rubric/aggregation policy, assistance and assessment history. A position/title or source count cannot create a score.
+- Multiple sources with the same claim do not inflate evidence. Bound individual imports and paginate collections rather than imposing a one-resume/latest-source-only rule. Store conflicts and provenance.
+- Enforce chunk/source-version ownership and visibility before retrieval and again before publication. Source removal invalidates chunk/index/cache/job dependencies; grading keys must not enter user-visible retrieval.
+- Preserve adaptive next-question decisions and issued assignments atomically/idempotently. Scope/depth changes require a new explicit session configuration rather than silently widening a basic check.
+- Goal progress references the adopted roadmap scope and declared count/weight basis. Empty scope is unknown, and plan changes retain prior completion history. Reading/task progress does not overwrite assessed skill.
+- Reading completion and module completion cannot write assessed-understanding fields.
+- Record assistance conditions and whether they are declared, observed, or unknown.
+- Bound and paginate lists, stored context, logs, and process output. Index workspace plus parent/status/version fields used by actual queries.
+- Use one documented UTC timestamp convention. Preserve question/rubric/source versions needed to explain historical results.
 
 ## Lifecycle examples
 
-- Source processing: `pending → processing → ready | needs_review | failed | unsupported`; deletion is a separate state that supersedes processing.
-- Roadmap: `draft → proposed → adopted → superseded`; rejected proposals remain separate from the active plan.
-- Job: `queued → running → succeeded | retry_wait | failed | cancelled`. Claiming/lease expiry must permit safe recovery.
-- Assessment attempt: `draft → submitted → grading → graded | ungradable | failed`. Retrying a job is distinct from a new learner attempt.
+Module plan: proposed → reviewed → adopted → superseded, with rejected proposals separate.
+Assessment: draft → issued → in_progress → submitted → graded | ungradable | processing_failed.
+Agent run: queued → starting → running | needs_approval → succeeded | failed | cancelled | stale.
+Job: queued → leased/running → succeeded | retry_wait | failed | cancelled.
+Source removal: hidden/revoked immediately → dependent processing cancelled → owned content/cache deletion → summaries invalidated → completion recorded.
 
-Versioned history supports explanations, not indefinite retention. If a source is deleted, remove its private content and dependent excerpts, invalidate affected estimates, and mark historical explanations as unavailable rather than retaining hidden copies. See [security-and-privacy.md](security-and-privacy.md).
+Deletion must cover stored source copies, excerpts, derived private context, relevant cache entries, and pending job inputs. Removing a Kynetic project does not delete the original project directory. Backup restoration must respect recorded deletion intent before restoring normal service.
+
+## Additive UI/project tables
+
+The reviewed idempotent SQLite schema now also creates `project_tasks` (chosen remote/destination, lifecycle, resulting project reference, bounded redacted error, timestamps) and `interview_drafts` (issued interview FK, bounded draft payload, updated timestamp). Existing tables/data are preserved. Project removal clears its completed clone metadata; interview deletion cascades to its draft. Restore cancels unfinished clone tasks rather than resuming operations copied from a backup. New project/clone directories default to owner-only access.

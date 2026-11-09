@@ -1,49 +1,73 @@
-# Delivery roadmap
+# Fresh local app delivery roadmap
 
-Sequence proposal; no dates, estimates, or remote setup are committed. Each phase has a usable outcome and explicit dependencies. Do not treat every feature in the source vision as a requirement for the first deployment.
+The earlier explicit build request activated the baseline phases below. A fresh local MVP exists; [mvp-status.md](mvp-status.md) records actual checks. The latest 2026-11-09 feature specification expands the target; baseline phases do not imply the new features are implemented.
 
-## Phase 0 - Planning baseline · Current
+Current state: phase 0 complete; phase 1 has a runnable/persisted browser app and tested Linux desktop feasibility package; phase 2 has the reviewed-catalog learning slice; phase 3 has Codex/Claude candidate invocation and tested SDK MCP, with agent/client compatibility work remaining; phase 4 has manual reviewed JD/preparation/text practice; phase 5 has initial security/deletion/backup checks but is not release-complete.
 
-Deliver product, feature, architecture, capability, data, AI, security, integration, and development documents plus root AGENTS.md.
+Work in complete functional slices with simple accessible views. Reuse selected parts of implementation/ after review. Do not migrate or fix that prototype as the main project.
 
-Exit: the source vision is traceable, confirmed stack decisions are recorded, proposed scope is visible, and no application or cloud infrastructure is assumed to exist. This task covers this phase only.
+## Latest feature-first delivery target — 2026-11-09
 
-## Phase 1 - Foundation · Later setup task
+Primary navigation is Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview, in that order. Preserve useful existing project/source flows as supporting views. Feature work comes before visual redesign; do not create a new theme system, curriculum browser, template recommendation flow, assessment hub, resume builder or project progress tracker.
 
-Scaffold Next.js with TypeScript, pin compatible dependencies, establish Better Auth and Drizzle, create the Neon environment, and connect GitLab/Vercel using the installed CLIs. Set up migration and preview isolation policies, CI, secret handling, and synthetic seed data.
+1. **Goal/roadmap/task continuity:** multiple personalized roadmaps, versioned edits, scheduling choices, pause/resume, retained history and Today with tasks plus goal completion. Publish a declared progress basis; an unplanned goal is not automatically zero ability.
+2. **Skill-centered sources and agent actions:** combine multiple resumes, selected local projects and verified connector inputs with provenance/conflicts; preserve unverified/unscored claims. Add durable configured-agent conversations and validated app-wide actions, retaining native permissions and narrower external MCP grants. No required position/title.
+3. **Precise internet learning resources:** discover permitted sources, safe bounded fetch/parse, section-located chunk/index/retrieval, per-outcome matching and validated citations. Evaluate relevant prerequisites and teaching usefulness, unavailable sources, private-scope isolation and deletion; choose retrieval tools without assuming a hosted service.
+4. **Dynamic adaptive Quiz and Interview:** skill/project/JD context selection, validated generated questions/rubrics, immutable issuance, scoped adaptive transitions, basic overall/subtopic scores, optional separate advanced results and grounded feedback/tasks. Test generation failure, invalid keys, stale context, retries/restarts, scope containment and grading calibration. Reviewed fixtures remain evaluation/fallback inputs rather than the only possible sessions.
+5. **Career comparison and recommendations:** compare projects against reviewed JD/goal criteria with artifact observations distinct from demonstrated skill; use all eligible sources for skill/goal-based recommendations. Integrate the supplied job tool when available; retain working pasted-JD preparation while unavailable.
 
-Decide email delivery before enabling verified-account flows; storage and job runner before implementing uploads/AI; model provider before sending non-synthetic data.
+Validate complete connected workflows, rather than counting populated pages as feature completion. Exact migration, evaluation and packaged-runtime gates still apply. This specification update itself makes no new runtime/test-pass claim.
 
-Exit: reproducible local setup, authenticated private workspace, reviewed migration path, successful preview build, tested two-user isolation, and documented environment management. Production release is a separate operational step after product and security gates are met.
+## Phase 0 — Local product baseline
 
-## Phase 2 - Know: evidence-backed profile
+Current deliverable: root instructions/README and rewritten docs covering module learning, interviews, local runtime, agent adapters, MCP, trust, selective reuse, and build instructions.
 
-Implement manual claims, pasted evidence, bounded PDF uploads, source lifecycle, durable extraction, review/correction, and the versioned capability profile. Seed a small domain-neutral catalog and rubrics with technology and non-technology examples.
+Exit: a new session can understand the target and begin without prior conversation or the original PDF.
 
-Exit: a synthetic resume and project artifact produce traceable observations; unknowns stay unknown; duplicate processing is safe; unsupported files have a fallback; source removal recalculates affected profile data.
+## Phase 1 — Fresh foundation and runtime spike
 
-## Phase 3 - Plan: goals and targeted verification
+Choose/pin compatible tools, create the fresh app, validate local database/migrations, minimal desktop startup and package feasibility, local-service/renderer boundaries, and a durable run contract. Add Setup and Agents/settings behavior with honest detection/status.
 
-Implement career/project goals, reviewed requirements, gap explanations, targeted assessments, and versioned roadmaps using curated resources. Choose and evaluate aggregation and verification policy before showing scored results.
+Probe one installed agent with bounded synthetic input, or expose its actual unavailability while testing the adapter contract. Record packaging/runtime/database choices in decisions.md.
 
-Exit: a goal can produce and adopt a feasible plan with prerequisite ordering; relevant uncertainty creates focused verification; grading has scoped explanations; replanning preserves prior versions and completed work.
+Exit: runnable fresh local app; persisted synthetic workspace across restart; useful missing-agent state; verified minimal packaged launch/cleanup on the current platform or a documented concrete packaging issue being resolved. Real scripts and initial checks exist. No cloud account is needed.
 
-## Phase 4 - Build: close the learning loop · First usable web release
+## Phase 2 — One complete module-learning loop
 
-Implement project/step workspace, contextual guidance, work submissions, assessment feedback, profile updates, and proposed plan changes. Add export/deletion workflows, observable recovery, and usage controls.
+Add Today, Projects, Module workspace, Quizzes/feedback, and Skills/history with selected local context, reviewed topic plan, exact resource selections, questions/rubrics, answers and bounded feedback.
 
-Exit: demonstrate the complete Know → Plan → Build → Prove → Grow loop for both a technology and a non-technology example. Pass AI evaluation, privacy deletion, isolation, recovery, and accessibility checks. Present real processing states and measured limitations. Define pilot metrics and quality thresholds before inviting external users.
+Begin with a small reviewed catalog and synthetic example module, then use the creator's chosen module under explicit context grants. Keep reading and artifact progress separate from demonstrated understanding.
 
-## Phase 5 - Agent ecosystem and richer evidence
+Exit: add module → inspect source snapshot → review/adopt topics → open relevant resource sections → take quiz → review criteria → see history → repeat after restart. Wrong/empty/type-mismatched answers cannot pass; duplicate submissions are safe; missing evidence stays unknown; source changes/removal invalidate dependent results.
 
-Add GitHub selected-repository ingestion, read-only MCP context, scoped agent evidence submission, and the Kynetic CLI. These can be developed independently after shared authorization and provenance are stable.
+## Phase 3 — Installed-agent coverage and local MCP
 
-Exit: selected sources refresh safely; disconnect and revocation work; named agent clients are individually tested; an external agent can read permitted context and return evidence without self-verifying capability or changing an adopted plan.
+Implement/verify provider adapters for Codex, Claude Code, OpenCode, and Antigravity through their supported interfaces. Add task streaming where available, permission handling, cancellation, bounded retries, durable recovery and stale-output rejection.
 
-## Phase 6 - Coverage and quality expansion
+Expose bounded local MCP context/resource/evidence tools, with explicit grants and shared services. Start with deliberate module capture; no background surveillance is required.
 
-Expand source types, domains, rubric calibration, resource discovery, retrieval/embeddings, and adaptive learning based on measured needs. Consider additional runtimes only when actual job or parsing constraints require them. Billing, teams, public sharing, and new platforms need separate product decisions.
+Exit: supported installations pass synthetic discovery/task/result/cancellation/error cases; tested external clients can retrieve relevant module context and submit pending evidence without self-verifying or changing plans. Absent/unsupported tools are clearly labeled; do not mark their compatibility passed. Complete missing compatibility tests before claiming all four supported.
 
-## Dependency summary
+## Phase 4 — JD comparison and interviews
 
-Authentication and ownership precede private persistence. Storage and durable jobs precede uploads and asynchronous analysis. Capability policy precedes scoring. Reviewed goal requirements precede roadmap adoption. Assessment policy precedes verified labels. Shared service authorization precedes MCP/CLI writes. Privacy lifecycle and evaluation precede external-user release.
+Add Jobs/gaps and Interview practice. Support reviewed JD requirements with source spans, criterion-based evidence coverage, versioned preparation plans, text technical/project/behavioural sessions, feedback and focused follow-up learning.
+
+Exit: a user's module learning can inform a saved JD comparison and a grounded mock interview. A failed assessment never marks a requirement passed. Unknowns, non-skill requirements and ambiguous mappings are explicit. No invented achievements or generic fabricated default requirements.
+
+## Phase 5 — Local release hardening
+
+Complete export/backup/restore/deletion, safe migrations, process and job recovery, renderer/local-service access, resource status, scoped caches, provider-data disclosure, accessibility, packaged startup and diagnostics.
+
+Measure useful self-use across project milestones, later application of concepts, and workflow overhead. Validate grading and generated content against reviewed cases. Record exact platform/agent versions and real limitations.
+
+Exit: packaged app installs/runs/restarts on the tested platform; the two main workflows pass meaningful checks; owned processes stop cleanly; no host execution of learner code; private sources stay within grants and are removed/inactivated correctly; all advertised adapters have evidence.
+
+## Later, separate scope
+
+Optional automatic project watching, standalone product CLI, voice interviews, cloud sync/accounts, additional domains, teams, billing and public sharing require separate scope. Visual redesign and theme switching are deferred; current connector, retrieval, multi-roadmap and adaptive-question requirements above are not deferred merely because the earlier baseline was narrower.
+
+## Dependency principles
+
+Selected-context permissions precede indexing and agent calls. Rubrics and answer eligibility precede assessment claims. Reviewed requirements precede gap plans. Durable runs precede long background work. Shared services precede MCP writes. Packaged feasibility is checked early, not discovered after every page is built.
+
+Technical unknowns have default paths in decisions.md. Resolve them with focused spikes, record the choice, and continue; do not treat ordinary reversible implementation choices as a request to pause the project.

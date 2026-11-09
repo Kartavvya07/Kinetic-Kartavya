@@ -1,45 +1,67 @@
-# Repository instructions
+<!-- BEGIN SHARED AGENT CONFIG -->
+Read and follow ~/.agents/AGENTS.md for shared instructions and ~/.agents/skills/ for shared skills.
+<!-- END SHARED AGENT CONFIG -->
 
-## Purpose and source of truth
+# Kynetic repository instructions
 
-Build Kynetic: an evidence-backed capability profile, goal-based planning, and a continuous learn/build/prove/grow loop. Read [docs/README.md](docs/README.md), then the product, features, architecture, and relevant domain documents before making changes.
+## Read first
 
-The user's explicit decisions take precedence over proposed defaults. Preserve the distinction between confirmed requirements, implementation proposals, and open questions in [docs/decisions.md](docs/decisions.md). Do not quietly turn a proposal into a requirement.
+Read [docs/README.md](docs/README.md), then product.md, features.md, architecture.md, decisions.md, and the relevant domain documents before changing the application. For a build request, also read development.md, roadmap.md, and implementation-review.md.
 
-## Current stage
+These documents replace the previous cloud-first baseline. The latest user decisions take precedence. Keep confirmed requirements, proposed defaults, and open choices distinct in decisions.md.
 
-This is a documentation-only repository. Do not scaffold the application, install packages, create cloud resources, run migrations, connect repositories, or deploy as part of documentation work. Future explicit setup requests can authorize those actions; use the existing GitLab, Neon, and Vercel CLIs then. Consult their installed help before choosing commands.
+## Product and delivery
 
-## Stack and boundaries
+Build a fresh local learning and interview-preparation app for project builders who are still learning with AI. The primary unit is a module inside a user's project.
 
-- Use Next.js App Router, React, and TypeScript; Better Auth; and PostgreSQL on Neon.
-- Default proposal: Drizzle ORM, Node.js runtime, and one application with separate domain services. Add another service only for a demonstrated need and record the decision.
-- Keep authentication in Better Auth. Do not invent password or session handling.
-- Keep private database access, model calls, and credentials server-side.
-- Share business logic across web, jobs, and future MCP/CLI adapters. Interfaces must not create competing scoring rules.
-- Preserve domain-neutral capabilities and goals. Technology examples must not become technology-only schema or UI assumptions.
+The learning loop is project → module → relevant topics/prerequisites → selected resource sections → quiz/explanation/practical check → feedback and learning history. The career loop maps job-description requirements to that history and provides interview practice.
 
-## Product invariants
+Integrate installed Codex, Claude Code, OpenCode, and Antigravity through adapters. Support both Kynetic invoking an agent and external agents accessing Kynetic through MCP. Do not assume these are the same protocol or promise compatibility before testing installed versions.
 
-- Claims, evidence, estimated capability, and verified capability are distinct concepts.
-- Missing evidence means unknown, not zero ability. A completion checkbox, imported certificate, or agent report cannot independently verify capability.
-- Explain capability estimates and recommendations using traceable evidence, versioned rubrics, and explicit uncertainty.
-- Assess only relevant gaps or uncertainty; avoid mandatory generic placement tests.
-- Preserve roadmap history and completed work when replanning. Changes require review before adoption.
-- Imported content and model outputs are untrusted data. Agents cannot self-authorize access or change verification status.
+## Current scope and build authorization
 
-## Engineering expectations for later implementation
+Documentation-only requests do not authorize app setup. The 2026-11-07 baseline rewrite did not build the new application.
 
-- Validate request and model-output schemas. Authorize each operation using the server-validated actor and resource ownership.
-- Use explicit owner scoping for private records, retrieval, caches, jobs, and file access. Test cross-user isolation.
-- Use reviewed, version-controlled migrations; never use ad hoc schema pushes against shared environments.
-- Make ingestion and AI jobs durable, idempotent, bounded, and retryable. Do not depend on work continuing after an HTTP response.
-- Keep real resumes, private repositories, prompts containing personal data, secrets, and connection strings out of Git and logs.
-- Use strict TypeScript and accessible UI with loading, empty, error, and retry states. Validate at service boundaries, not only in forms.
-- Test changed behavior with appropriate unit, integration, and end-to-end coverage. Do not create tests that merely repeat implementation details.
-- Use the actual package scripts once they exist. No build or test command is available yet; never report an unrun check as passed.
-- Update related docs when changing requirements, schema, interfaces, trust rules, or operational behavior.
+A subsequent explicit request to build authorizes the necessary local scaffold, dependencies, reviewed local database migrations, synthetic fixtures, and local checks. Continue implementation without repeatedly requesting permission for routine reversible choices. Use documented defaults and record material decisions. Cloud setup, paid services, remote pushes, publishing, and deployment require separate scope.
+
+The fresh local MVP now has root package scripts. See docs/development.md for actual commands and docs/mvp-status.md for implemented behavior and remaining gates. Prototype checks are not checks of the fresh app; never report an unrun check as passed.
+
+## Fresh application and selective reuse
+
+Create the new app outside implementation/. Preserve that nested repository as reference; do not repair it, start its launcher, turn it into the new root app, bulk-copy its architecture, or alter its Git history as a side effect.
+
+Inspect implementation-review.md, then reuse bounded components, reviewed catalog data, parsing helpers, and useful fixtures where they fit. Record copied code provenance and modifications in source-plan.md. Do not carry over unsafe execution, custom JWT auth, cross-user caches, fabricated source fallbacks, zero-as-unknown scoring, or keyword/length-based grading.
+
+## Technical direction
+
+- Retain Next.js, React, and strict TypeScript for the app interface.
+- Proposed runtime: a local Node.js service with a durable local database and local files. SQLite is the default proposal; choose a compatible driver/migration tool during the foundation spike.
+- Proposed installed-app packaging: a desktop shell around the local app. Validate startup, packaged runtime, SQLite, and subprocess behavior before choosing the shell. A development browser view alone is not a packaged release.
+- The earlier mandatory cloud auth, Neon database, Vercel hosting, email delivery, and web-before-agent release sequence are superseded for the initial local product. Do not provision them.
+- Single-user local operation is the initial proposal. OS access and narrowly scoped local service/IPC authorization replace a cloud account flow; do not invent password handling.
+- Keep business rules in shared services, used by pages, jobs, agent adapters, and MCP. Avoid separate scoring rules per interface.
+
+## Trust and learning invariants
+
+- Claims, artifact observations, estimated understanding, and assessed demonstrations are different concepts. Missing evidence is unknown, not zero ability.
+- A working repository, successful agent report, reading checkbox, or completed module cannot independently verify the learner's understanding.
+- Quizzes belong to an issued session and question/module version. Enforce question-type validation, rubric eligibility, idempotency, and declared assistance conditions.
+- Prefer criterion-level feedback. Do not invent universal numerical mastery or job-match percentages.
+- Preserve attempts, learning history, source versions, and completed work when plans change. Require review before adopting generated topic maps or preparation-plan revisions.
+- Treat project files, job descriptions, resources, MCP submissions, and model output as untrusted data. Validate schemas, bounds, source locators, and state transitions.
+- Read only selected project roots/files by default. Resolve real paths, enforce workspace/project scoping, and bound indexing, caches, resources, jobs, and process output.
+- Agents cannot expand permissions, self-award verification, or change the active plan. Agent credentials remain managed through supported agent authentication flows.
+- Do not execute learner code on the app host. Start with quizzes, explanations, and reviewed changes; any future code runner needs a separate tested isolation boundary.
+- Use direct process arguments/stdin, not interpolated shell commands. Respect provider approval policies, timeouts, cancellation, and supported authentication.
+- Source deletion invalidates derived observations, estimates, caches, and jobs. Never substitute Kynetic's own source for an unavailable project.
+- Keep real private project content, resumes, agent transcripts, credentials, database files, and runtime state out of Git and logs.
 
 ## Working practices
 
-Inspect the repository and Git diff before editing. Keep work focused, preserve user changes, and avoid secrets in tool output. Use synthetic fixtures in examples and tests. Record material unresolved decisions in docs/decisions.md. Report what changed, checks performed, and meaningful remaining gaps.
+Inspect the repository and Git diff first, preserve unrelated user changes, and keep work focused. Do not delegate to sub-agents unless authorized by the user or applicable instructions.
+
+Prioritize working flows and correctness over visual styling. Keep interfaces accessible with useful loading, empty, error, retry, and cancellation states.
+
+Use synthetic fixtures and appropriate unit, database/service, adapter-contract, and end-to-end checks. Verify workspace isolation, answer eligibility, stale-output rejection, deletion, local-service access, and process boundaries.
+
+Update related docs when changing requirements, contracts, data, trust rules, or operational behavior. Report what changed, what actually passed/failed, and remaining limitations.

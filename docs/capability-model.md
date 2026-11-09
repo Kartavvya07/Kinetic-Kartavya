@@ -1,63 +1,68 @@
-# Capability and evidence model
+# Understanding and evidence model
 
-## Concepts
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-| Concept | Meaning | Example |
-| --- | --- | --- |
-| Claim | A person's or source's assertion; no automatic proof | "I understand fault tolerance" |
-| Evidence | A traceable artifact or observation supporting a bounded inference | A design document discussing retry behavior |
-| Estimated capability | A policy-derived judgment with uncertainty and provenance | System design estimate based on reviewed artifacts |
-| Verified capability | Performance demonstrated against recorded assessment criteria | Successful fault-tolerance exercise under rubric v1 |
+## Distinct concepts
 
-These are related concepts, not four mandatory stages through which every source progresses. A source can support several capabilities, and a capability can have many sources, conflicting observations, and assessment attempts.
-
-"Verified" means verified within the recorded task, rubric, assessor type, and conditions. It does not imply independent certification or universal proficiency. Display whether an assessor was automated or human. Automated results need evaluation and an approved verification policy before receiving this label; otherwise show assessed evidence.
-
-## Proposed representation
-
-Capabilities have stable IDs, domain tags, descriptions, aliases, rubric references, and prerequisite relationships. Names are not identifiers. Avoid a technology-specific enum of skills.
-
-The PDF illustrates a 0-10 level scale. Proposed UI scale: optional 0-10 levels backed by capability-specific rubrics, accompanied by confidence and provenance. Unknown is `null`. Zero can only represent an observed result under a rubric, not absence of evidence. Scores across unrelated capabilities are not directly comparable.
-
-Initial anchor descriptions are drafts for authoring rubrics, not a calibrated universal measurement:
-
-| Range | Proposed interpretation |
+| Concept | Meaning |
 | --- | --- |
-| 0-2 | Early familiarity or limited demonstration under the stated conditions |
-| 3-4 | Can perform bounded tasks with guidance |
-| 5-6 | Can complete typical tasks independently |
-| 7-8 | Can handle complex work and explain tradeoffs |
-| 9-10 | Repeated advanced performance across substantial contexts |
+| Claim | User/source assertion about experience or understanding |
+| Artifact observation | Traceable fact about a selected project snapshot |
+| Estimated understanding | Policy-derived interpretation with uncertainty and provenance |
+| Assessed demonstration | Performance against recorded criteria under declared conditions |
 
-Do not ship numerical inference for a capability without an applicable rubric. Prefer criterion-level feedback or qualitative evidence when calibration is insufficient.
+A module can work without its builder understanding every concept. A repository dependency or agent report supplies context, not automatic learner verification. Missing evidence remains unknown.
 
-## Observation and aggregation policy
+Combine eligible skill information from all added resumes, profile sources and selected local projects, keeping duplicates, conflicts and source provenance explicit. No latest-resume-only policy or required current position defines capability. Project-to-JD/goal comparisons distinguish observed artifact coverage from assessed understanding; source assertions remain claims. Goal/roadmap completion on Today measures tracked work and is not a skill score. Separate project progress tracking is outside the requested scope.
 
-Every observation records capability, source version, source locator, extractor/assessor, timestamp, rubric/policy version, supported inference, and review state. Resume assertions remain claims until corroborated. Team repository membership does not prove authorship; commit counts and course badges do not establish mastery.
+## Topic and module relationships
 
-Proposed aggregation rules:
+Use stable topic IDs with descriptions, aliases, domain tags, prerequisite relationships, and criterion/rubric references. Names are not identifiers. A topic can appear in many modules and JDs; a module can cover many topics.
 
-1. Exclude deleted, rejected, unauthorized, superseded, or untraceable evidence.
-2. Deduplicate the same artifact across imports so repeated uploads do not increase confidence.
-3. Consider relevance, attribution, recency, task complexity, independence, and assessment quality under an explicit versioned policy.
-4. Keep estimate, confidence, and verification status separate. Store a reason for confidence rather than accepting an unexplained model probability.
-5. Expose conflicting evidence and stale results; do not silently replace them with the highest score.
-6. Retain profile revisions with causal references, subject to privacy deletion rules. Recalculate when sources or accepted results change.
+Store module-context and adopted topic-plan versions behind each assessment. Prior results can reduce redundant learning only when their criteria, scope, assistance conditions, and freshness are applicable. Do not assume all questions tagged Python measure the same capability.
 
-User corrections amend claims, mappings, and inclusion decisions with an audit trail. Users cannot award themselves verification by editing a level. Model extraction cannot promote itself into verified assessment evidence.
+## Assessment policy
 
-The exact aggregation formula, freshness windows, verification thresholds, and assessor calibration are open decisions. Before a public scored release, choose and version them, evaluate against labeled synthetic/consented examples, and document uncertainty. Do not invent a formula in UI code.
+Before issuing questions, store session mode, topic scope, question versions, rubric versions, permitted help, effort estimate, and retry policy. Learners can see assessment criteria without seeing answer keys.
 
-## Goal requirements and priorities
+Validate that answers belong to an issued assignment, use the correct answer schema, and target the expected version. Reject missing grading configuration. Distinguish a repeated request from a new learner attempt.
 
-A goal requirement records capability, target criteria/level, importance, prerequisite context, rationale, and who approved it. Requirements are goal-specific, editable proposals.
+Recommended criterion outcomes: demonstrated, partially demonstrated, not demonstrated on this task, and ungradable. A parser/model/agent failure is ungradable or failed processing, not lack of ability. Automatic conceptual grading remains assessed feedback until evaluated against reviewed examples and approved for stronger labels.
 
-For known rubric-compatible levels, a simple displayed gap may be `max(target - current, 0)`. For unknown or incompatible levels, show "needs evidence" rather than a fabricated numeric gap. A numeric gap alone is insufficient to order learning.
+The current MVP shows qualitative criterion-level feedback. The confirmed 2026-11-09 product extension adds assessment-based skill scores, as recorded in [decisions.md](decisions.md) and [product-expansion-proposal.md](product-expansion-proposal.md); these scores are planned, not implemented. Numeric policies need versioned rubrics, reviewed aggregation and calibration. A score represents assessed scope rather than universal mastery, confidence or job-match probability.
 
-Priority should consider goal relevance, unmet prerequisites, capability gap, uncertainty worth assessing, available time, and learning cost. Proposed behavior: assess an important uncertain capability before assigning a long remedial path; trust strong relevant evidence enough to avoid redundant tests. Record the reasons for each priority.
+## Basic claimed-skill and advanced assessments
 
-## Verification and reassessment
+Imported or manually claimed skills start unverified with no score. For a plain language claim such as Python, issue a basic language assessment; frameworks, specialist applications and advanced topics are outside its initial scope. Completing the basic assessment yields an overall basic-language score, scored subtopics, and explanations of strengths and areas to improve. Exact basic subtopics, numeric scale and weighting require reviewed rubrics. Unknown or failed processing cannot become a numeric zero.
 
-Targeted assessments declare criteria, scope, conditions, grading version, and reassessment policy. Store attempts separately from results. A generation/grade failure is not a learner failure. Feedback distinguishes unsupported, partially demonstrated, demonstrated, and ungradable criteria.
+Do not withhold the basic overall score until advanced or broader professional coverage is assessed. Show the assessment's basic scope clearly. Unassessed advanced topics do not count as failures or lower the basic score. Users can take optional advanced assessments later through assessment or interview mode; retain separately scoped results and the original basic history. Interview answers contribute scores only under eligible issued criteria and recorded assistance conditions; coaching alone cannot award assessed skill.
 
-Assessment answers must not be exposed before submission through the UI or client payload. New evidence can challenge an earlier result; preserve its scope and date while flagging the conflict for review. Verification freshness must be domain-sensitive rather than automatically expiring all capabilities on the same date.
+Both Quiz and Interview dynamically generate and adapt questions from selected skills, project context and/or reviewed JD requirements. Persist and validate each question/rubric assignment before accepting its answer, then adapt within the declared basic/advanced scope. Reviewed generation/evaluation policies and calibration precede scored publication. Do not require learners to see hidden answer keys to approve generation. Invalid or unavailable generation yields a retryable/ungradable path, never zero ability. A different difficulty mix must not silently make scores incomparable or impose an expert-question ceiling on a basic-language score.
+
+## Assistance and practice
+
+Record permitted tools/help, user-declared or observed assistance, the basis of those observations, and unknowns. AI-assisted performance is useful evidence under suitable criteria but does not silently imply independent performance.
+
+Hints, worked examples, retries after feedback, and practice sessions remain visible in history. Do not merge a best retry into the original result or treat absence of a help declaration as proof of independence. The local app is a learning tool, not a proctored credential system; the device owner can inspect local data.
+
+## Evidence lifecycle
+
+Each eligible observation/result needs an owned source or attempt reference, immutable version, locator, timestamps, extractor/assessor, policy/rubric version, and review state.
+
+Exclude deleted, rejected, superseded, inaccessible, untraceable, or ineligible evidence from current summaries. Deduplicate the same source/version/question result. Retain conflicts and stale results with explanations; never silently select only the highest score.
+
+Removing a source deletes Kynetic's stored content/excerpts as requested, invalidates dependent estimates, clears affected caches, and cancels dependent jobs. Historical displays may retain content-free tombstones without hidden copies of removed content. Preserve unaffected completed work and attempts.
+
+## JD coverage and interview feedback
+
+A requirement has original JD text spans, required/preferred status, reviewed topic mapping, expected criteria, and rationale. Report evidence-supported coverage, partial demonstration, uncertainty, and demonstrated gaps separately.
+
+A failed or merely attempted assessment never satisfies a requirement. If extraction finds no usable requirements, request clarification/review rather than inserting defaults. Do not infer work tenure, degrees, or job suitability from quiz performance.
+
+Interview feedback separates conceptual correctness, reasoning/tradeoffs, project evidence, answer structure, and clarity. Personal examples must be grounded in user-provided facts. Interview practice may supply evidence only when its conditions and rubric permit it.
+
+## Learning progression
+
+Prioritise current-module relevance, necessary prerequisites, high-impact uncertainty, available time, and assessed understanding. Avoid mandatory generic tests. Adopted plan changes require review and preserve completed work.
+
+Track retained or transferred understanding with a later/changed task where useful. Reading progress and project progress remain separate from this measure.

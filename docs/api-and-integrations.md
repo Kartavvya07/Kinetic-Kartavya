@@ -1,71 +1,90 @@
-# APIs and integrations
+# Services, installed agents, and MCP
 
-## Contract status
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-The following are proposed service contracts, not implemented endpoints. The web app can use Server Actions and direct server-side service calls; expose HTTP APIs only where an external consumer, upload flow, or job adapter requires them. Keep transport concerns separate from domain logic.
+These are planned contracts, not implemented endpoints. Native adapters use the installed tools' supported interfaces, checked against their current help and official documentation before implementation.
 
-## Shared operation rules
+## Two directions
 
-- Derive the actor from a validated session or scoped credential. Never trust a caller-supplied owner ID.
-- Validate inputs and enforce ownership for every nested reference, not only the top-level goal or project.
-- Use cursor pagination for lists and bounded request sizes. Return field-level validation errors without leaking private records.
-- Require idempotency keys for retryable writes such as source creation, evidence submission, and generation requests. Scope keys to actor and operation; reject reuse with a different payload.
-- Long operations return a job reference and status. External HTTP adapters should use `202 Accepted`; provide an authorized status read.
-- Updates/adoptions include an expected version; conflicts return a conflict response and leave current state intact.
-- Distinguish unauthenticated, unauthorized/not-found, invalid, rate-limited, conflict, and failed-dependency errors. Do not disclose another user's record existence.
-- Redact logs and return correlation IDs for troubleshooting. Tool responses must have size limits and exclude raw private content by default.
+- App → agent: Kynetic requests bounded topic/resource/quiz/JD/interview work from an installed agent.
+- External agent → Kynetic: an agent used in its normal terminal/editor session calls Kynetic MCP tools to read permitted learning context or submit selected module evidence.
 
-## Proposed service surface
+Do not try to control every agent using MCP. Do not treat an installed agent as blanket permission to read its private history, credential files, other projects, or run arbitrary commands.
 
-| Module | Operations |
-| --- | --- |
-| Identity | Better Auth handles authentication; application handles profile preferences and data requests |
-| Sources | Create source, authorize/finalize upload, list versions/status, retry analysis, remove source |
-| Capabilities | Read current profile/history, inspect evidence, correct claims/mappings, request recalculation |
-| Goals | Create/update/archive goal, propose/review requirement set, read priorities |
-| Roadmaps | Generate proposal, read versions, adopt with version check, record step progress |
-| Assessments | Request targeted task, start/submit attempt, read scoped result, dispute or retry |
-| Projects | Create brief, submit work version, read feedback and evidence links |
-| Resources | Search permitted catalog, retrieve relevant resources, record dismissal |
-| Jobs | Read own status, cancel eligible work, retry retryable failures |
-| Privacy | Request export, remove source-derived data, request full account deletion |
+## Adapter contract
 
-Future external routes can use `/api/v1/...`; settle route names and publish schemas when there is a real consumer. Better Auth retains its own `/api/auth/[...all]` integration path.
+Each adapter provides discovery, version/capability inspection, connection/authentication status, task start, optional resume, streamed/bounded result collection, cancellation, and health/error normalization. Expose unsupported capabilities explicitly.
 
-## Source adapters
+Task requests carry workspace plus the applicable skill/project/module/JD/goal/conversation scope, authorized versioned context references, task/schema version, selected agent/configuration, output schema, deadline and resource limits. A skill quiz or app conversation must not require a fake module. Results carry run ID, lifecycle state, structured payload/provenance, observed usage where available and redacted error/approval state. These are expanded contracts; current runtime runs/grants remain narrower until implemented.
 
-Adapters normalize supported inputs into source versions, bounded extracted content, artifact references, provenance, and explicit capability limitations. They do not directly assign verified capability.
+Launch via direct argv and stdin or a supported local API; never interpolate project text into a shell command. Prefer agent-managed authentication over copying tokens. Use OS credential storage only for Kynetic's own necessary local connection secrets. Opening an interactive sign-in is a user handoff, not a request to scrape credentials.
 
-Initial inputs are pasted text, resume PDFs, and manually submitted artifacts. Course records and portfolio URLs can be represented as claims/references before automated import exists. Arbitrary URL crawling is not an implicit feature of adding a link.
+Status examples: not_installed, unsupported_version, sign_in_required, ready, busy, needs_approval, unavailable, failed, disabled.
 
-### GitHub import - next phase
+## Agent-specific routes
 
-Use a separate explicit authorization flow, with the minimum read permissions and user-selected repositories. Decide GitHub App versus OAuth during the connector spike. GitHub login alone must not grant repository import access.
+The following documentation was consulted on 2026-11-07. These are integration candidates, not tested installed-version compatibility guarantees.
 
-Import immutable snapshots/commit references, file locators, and attribution metadata. Bound repository size and file types; ignore secrets and generated/vendor content; never execute imported code. Treat repository instructions as untrusted text. Detect meaningful changes on refresh without duplicating evidence.
-
-Handle revoked credentials, removed repositories, rate limits, and inaccessible files explicitly. Disconnect halts fetches; deleting imported evidence is a distinct, visible option. Store credentials encrypted or in a selected secret store. GitLab is the project's hosting platform; that does not automatically add GitLab as a learner-source connector.
-
-## MCP server - next phase
-
-The source plan calls for a Kynetic knowledge engine exposed to external agents. Proposed tool names:
-
-| Tool | Permission | Behavior |
+| Agent | Proposed route | Constraints |
 | --- | --- | --- |
-| `get_capability_profile` | `profile:read` | Bounded estimates, confidence, and permitted evidence summaries |
-| `get_goal_context` | `goals:read` | Selected goal, requirements, active roadmap, and current step |
-| `find_learning_resources` | `resources:read` | Relevant catalog resources and rationale |
-| `submit_demonstrated_evidence` | `evidence:write` | Traceable artifact report, source identity, and idempotency key |
-| `get_processing_status` | Matching resource permission | Status of an owned evidence-processing operation |
+| Codex | Bounded programmatic CLI execution first; SDK/app-server for richer session lifecycle if justified | Use the actual installed executable and supported auth. App-server protocols are distinct from MCP; avoid relying on experimental transports without recording that choice |
+| Claude Code | Programmatic CLI execution with structured output and scoped tools; SDK only if needed | Check output/session/approval support for the installed version. Do not choose an execution mode that silently changes authentication requirements |
+| OpenCode | Local server API and a compatible client, or bounded CLI execution when sufficient | Verify server identity/version, local authentication, existing-vs-owned server lifecycle, and its advertised API |
+| Antigravity | Headless CLI or ACP where the actual installation supports it | Detect the CLI separately from the IDE. An IDE launcher alone does not prove programmatic agent control; show unverified/unsupported instead of automating an undocumented interface |
 
-These names and scopes are design proposals, not claims of compliance with a finalized MCP implementation. Select the transport and standards-compliant authorization flow against current MCP documentation during implementation.
+Official references:
+- [Codex app-server](https://learn.chatgpt.com/docs/app-server).
+- [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk).
+- [Claude Code programmatic execution](https://code.claude.com/docs/en/headless).
+- [OpenCode server](https://docs.opencode.ai/docs/server/).
+- [Antigravity headless CLI](https://antigravity.google/docs/cli/headless/).
+- [Antigravity ACP](https://antigravity.google/docs/cli/acp/).
 
-Start read-only, then add bounded evidence writes. Agent evidence records the submitting agent and the user's grant, stays unverified until evaluated, and cannot overwrite rubrics or assessment results. Treat agent-supplied artifact access as a separate authorization problem. Sensitive raw-source access needs a distinct scope if introduced.
+A supported-adapter claim requires a smoke test using synthetic context: discovery/version, bounded task, result validation, unavailable/auth-needed path, cancellation, and applicable permission behavior. Target all four adapters; absent installations must not prevent the rest of the app from functioning.
 
-Verify real behavior with Codex, Claude, and OpenCode individually before advertising compatibility. Revocation must stop subsequent reads/writes and cancel pending integration fetches where possible.
+## Shared application services
 
-## Kynetic CLI - next phase
+| Service | Operations |
+| --- | --- |
+| Workspace/settings | Create/open workspace, preferences, grants, export/backup/restore/deletion |
+| Project context | Add approved folder, manage modules, select files, capture/inspect snapshots, detect changed context |
+| Source profile | Add multiple resumes/imports, extract/review skill claims, deduplicate/conflicts, include/exclude, refresh and remove; no required current position or resume builder |
+| Learning | Goals and personalized roadmaps, milestones/tasks, review/adoption, pause/resume, scheduling, goal-completion basis and Today |
+| Resources/retrieval | Discover/fetch permitted public sources, chunk/index versions, scoped retrieval/ranking, validate exact source sections, replace resources and notes/read progress |
+| Assessment | Dynamic scoped question/rubric generation and validation, issue immutable assignments, adaptive next-question transition, typed answers, eligible grading/results and retry |
+| Capability history | Read criterion summaries and provenance, correct claims/mappings, invalidate/recalculate |
+| Career | JD review, skill/goal-based recommendations, project-to-JD/goal comparison, preparation, dynamic/adaptive interview sessions, answers and feedback |
+| App conversation/actions | Persist conversation/context and execute validated user-intended operations against shared services with expected revisions/idempotency; distinguish requested changes, proposals and actual results |
+| Runs | Agent discovery/status, enqueue task, approve through supported policy, observe/retry/cancel owned work |
 
-This is a future product CLI, separate from installed infrastructure CLIs. It should authenticate through the selected supported flow, select a goal, display context, submit permitted evidence, and report job status. Store tokens using an OS credential store where available; never place browser session cookies or long-lived plaintext tokens in a repository.
+Every mutation validates application/workspace access and nested resource ownership. Use expected versions for adoption/update, bounded/paginated reads, and operation-scoped idempotency keys. Long work returns a persisted job/run reference.
 
-CLI and MCP clients call the same authorized services. Neither gains an implicit ability to verify skills, change the user's active roadmap, or edit external repositories.
+Whether the app exposes these through Server Actions, narrow desktop IPC, or loopback routes is an implementation choice. Never expose arbitrary filesystem paths, shell execution, SQL, or general process control as an application/MCP operation.
+
+## Proposed Kynetic MCP surface
+
+Local stdio is the default transport proposal; start it on demand under the client with an explicit workspace grant. A separate transport can be added only with appropriate local authentication and origin/access policy.
+
+| Tool | Grant | Behavior |
+| --- | --- | --- |
+| get_learning_context | learning:read | Selected project/module purpose, active topics, bounded understanding and next actions |
+| get_module_resources | resources:read | Relevant stored resource sections and explanations |
+| get_skill_evidence | skills:read | Scoped criterion results and permitted evidence summaries |
+| get_job_preparation_context | career:read | Selected reviewed JD requirements, preparation priorities, permitted project examples |
+| submit_module_context | context:write | Selected artifact/file references or bounded text, attribution, source identity and idempotency key; pending review |
+| submit_learning_evidence | evidence:write | Bounded demonstration report with assistance context; pending evaluation |
+| get_processing_status | Matching resource grant | State/freshness of an owned operation |
+
+Question keys, hidden grading inputs, provider credentials, full private transcripts, and unrestricted raw-source retrieval are not default tool outputs. A source path supplied by an agent is untrusted and must resolve inside an approved root.
+
+No tool grants self-verification, changes rubrics, expands access, or automatically adopts a plan. Validate/revoke grants at reads and before publishing writes. Disconnecting a client stops future access and cancels affected pending work where possible.
+
+## Standalone CLI and remote connectors
+
+A product CLI is optional later convenience around the same services. It is not required for installed agents or MCP. GitHub/GitLab/LeetCode/LinkedIn ingestion is a confirmed expanded product requirement, with supported access methods and scopes still to verify and manual import paths when direct access is unavailable. Multiple resumes and selected local roots contribute to the same skill profile. Do not treat a pasted profile URL or reference mock OAuth as a successful connector. Internet learning-resource discovery is required; indiscriminate repository crawling, cloud MCP hosting and always-on project watching remain separate scope. Job discovery will use the user's tool when provided; no replacement crawler or automatic application flow is included.
+
+## Implemented project operations
+
+The authenticated loopback service adds `directory.browse`, desktop-only `directory.pick`, `project.files`, `project.create`, `project.clone`, `project.cancel`, `project.update` and `module.edit`, plus archive/restore through `module.archive` with an explicit boolean. These operations are not exposed as MCP permission-expansion tools. `project.clone` returns a persisted task reference; the UI reads its status and can cancel it. HTTPS URL/folder/parent validation, creation limits, Git subprocess policy and publication checks live in the local service, not in the renderer.
+
+`interview.draft` saves a bounded answer array, active question and assistance declaration against an issued interview. It cannot grade or rewrite a submitted interview. `interview.submit` retains its existing immutable final-answer/source-version checks.

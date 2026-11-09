@@ -1,76 +1,81 @@
 # Product definition
 
-## Vision
+## Purpose
 
-**Kynetic. Knowledge in motion.**
+Kynetic is a local, skill-centered learning and career workspace. It combines information from user-selected projects and other sources, generates personal goal roadmaps with precise internet resources, and uses dynamic adaptive quizzes/interviews to assess and develop understanding. Project modules remain an important learning context. People may build with Codex, Claude Code, OpenCode, Antigravity, or other tools; AI assistance is expected.
 
-Help people turn ambition into demonstrated capability by understanding where they are, discovering what their goal requires, and learning through purposeful work.
+The creator will use Kynetic while building projects with AI. Faster learning is an objective to measure, not an established result.
 
-The product spans technology, business, design, finance, science, mathematics, languages, music, research, and professional skills. The capability model must accommodate additional domains without code changes to its core entities.
+## Audience
 
-## Problem
+Primary users are people who are still learning while building applications, including learners choosing their first practical project and builders preparing for technical roles. Initial self-use focuses on software projects. Keep underlying topics, evidence, and goals extensible to other domains; comprehensive domain coverage is not a first-release gate.
 
-Resumes, courses, portfolios, repositories, and completed projects provide fragmented signals about what someone can do. A generic curriculum cannot reliably translate those signals into the next useful step toward a particular goal. Self-reported familiarity, visible work, and assessed performance also carry different levels of confidence.
+Job-description comparison and interview preparation are part of the core product, connected to the same learning history.
 
-Kynetic connects those signals to a goal and keeps the resulting plan responsive to new evidence.
+Skills, goals and eligible evidence drive personalization. A current position/title is not a proxy for ability or a required profile field. Multiple resumes and sources contribute together, with provenance, conflicts and duplicates retained appropriately. Sources may be added later; importing documents or completing an assessment is not required to start planning. Imported skill claims remain unverified and unscored until assessed.
 
-## Users and jobs
+## Learning workflow
 
-| User | Job to be done |
-| --- | --- |
-| Learner exploring a field | Understand current strengths and a realistic next step |
-| Person pursuing a career transition | Compare existing capabilities with a target role and prioritize gaps |
-| Builder with a project goal | Learn the concepts needed to produce a working outcome |
-| Practitioner improving an existing skill | Verify uncertain areas and demonstrate progress through work |
-| User of an external AI agent | Carry learning context into their tools and return evidence to Kynetic |
+1. Add a local project folder and describe the intended outcome.
+2. Define a module, such as authentication, search, payments, or background jobs; optionally review agent-suggested boundaries and relevant files.
+3. Review topics needed for that module, necessary prerequisites, and optional deeper material. Existing demonstrated understanding can reduce redundant learning.
+4. Adopt/revise a personalized roadmap of needed skills/topics and precise documentation sections, articles, papers or video chapters from around the internet. Chunking and RAG are proposed retrieval mechanisms; no ready-made curriculum browser is required.
+5. Take a dynamic quiz or interview generated from selected skills, project/module context or a JD. Adapt questions to answers within the declared basic/advanced scope; explain decisions, debug scenarios or describe changes where appropriate.
+6. Review criterion-level feedback and uncertain areas, then continue building or revisit a focused topic.
+7. Keep the module's code/context version, learning plan, attempts, assistance conditions, and resulting learning history.
 
-Initial validation should use individual learners and builders. Team administration, hiring workflows, and institution-wide reporting are outside the proposed first release.
+Only relevant topics means relevant topics plus necessary prerequisites and requested advanced depth. It does not mean omitting foundations needed to understand the module. A plain Python claim receives a basic language assessment with overall/subtopic scores; advanced assessment is optional and separate.
 
-## Core experience
+Users can maintain multiple goals and revisable roadmaps, pause/resume and switch scheduling approaches with the agent. Track completion per goal/roadmap and show it on Today alongside actionable tasks. Project progress tracking was explicitly withdrawn: projects provide context and comparisons, without a separate project-completion system. Task completion and assessed skill remain different measures.
 
-1. **Know:** add claims and evidence from prior learning and work. Review the extracted capabilities and their provenance.
-2. **Plan:** describe a career or project goal. Review its required capabilities and compare them with the profile.
-3. **Focus:** identify high-impact gaps and uncertainties. Verify relevant capabilities with targeted assessments when useful.
-4. **Build:** follow a roadmap of resources, practice, and projects, with contextual AI guidance.
-5. **Prove and grow:** submit work, review feedback, update the profile, and propose the next roadmap revision.
+## Interview workflow
 
-Users can begin with a goal and a sparse profile. Importing a resume, linking GitHub, or taking an assessment must not be mandatory just to explore a path.
+1. Paste a job description and optionally specify role, company, timeline, and interview focus.
+2. Review extracted requirements with original text spans and required/preferred labels.
+3. Compare each requirement with demonstrated, partial, conflicting, or missing evidence, including relevant selected projects. Projects can also be compared against explicit goal outcomes. Artifact coverage and the learner's understanding are distinct; unknown ability stays unknown.
+4. Adopt a focused preparation plan using existing project modules, resources, and practice.
+5. Practise dynamically generated technical questions, project walkthroughs, design tradeoffs and relevant behavioural answers. Adapt follow-ups to answers within the session's scope.
+6. Review feedback, retain useful evidence, and choose follow-up learning.
 
-## Product principles
+Do not infer years of professional experience, credentials, or hiring suitability from project quizzes. Generated interview answers must not invent achievements.
 
-- Evidence is inspectable; estimates are explainable and correctable.
-- Unknown capability is visible instead of being scored as failure.
-- Learning serves the user's goal, available time, and constraints.
-- Practical work and targeted assessment provide better signals than course completion alone.
-- The profile evolves without erasing the history behind its changes.
-- The user controls source inclusion, corrections, integration permissions, and roadmap adoption.
-- Agent integrations extend the same knowledge engine used by the web application.
+## Local application
+
+The product runs on the user's machine, connects to selected local projects, and keeps application data locally by default. Proposed packaging is an installed desktop app backed by a local service and database. Agent discovery and interaction use supported interfaces of the installed tools.
+
+User-added local project directories are a main source, alongside the optional resume, GitHub, GitLab, LeetCode and LinkedIn inputs confirmed in the [product expansion](product-expansion-proposal.md). Projects do not need Git or a hosted repository. Use approved roots and selected files for source observations, module planning, contextual learning and assessments; detecting code or dependencies does not verify the learner's skill. Adding a root does not authorize reading the entire repository or disk.
+
+Kynetic invokes agents for bounded learning tasks. Existing agents can also access Kynetic through a local MCP interface. These directions share services and rules but use different integration protocols.
+
+Agent/model calls and resource retrieval may need internet access. Show selected context and relevant provider behavior; local storage is not a promise of offline inference.
+
+## Experience principles
+
+- Start with the current project/module, not a mandatory resume or placement test.
+- Guidance and resources explain why they matter for the current module.
+- Users control the depth of help and adoption of generated plans.
+- Practice, assistance, artifact completion, and assessed understanding are distinct.
+- Suggestions and grades explain their source, criteria, and limitations.
+- Resource completion records effort; tests provide bounded evidence of understanding.
+- The next useful action is visible without interpreting a capability chart.
+- Avoid a generic chat screen as the only route to structured learning.
 
 ## Example
 
-A user wants to build a distributed job queue. Their work already supports backend and React capability, while system design is uncertain. Kynetic proposes a focused system-design assessment, then a project path covering concurrency, Redis, and fault tolerance. Work artifacts and assessment results refine the profile. New recommendations reference those changes rather than restarting a generic course.
+A builder adds their app's job-processing module and selects its worker and retry files. Kynetic proposes retries, idempotency, failure handling, and concurrency as relevant topics, then recommends exact resource sections. A quiz asks why a job can run twice; a follow-up asks how the design prevents duplicate side effects.
 
-Equivalent paths must work for designing a product, starting a business, conducting research, or learning a language, with appropriate evidence and rubrics.
-
-## Proposed release boundary
-
-The first usable release should complete the Know → Plan → Build → Prove loop in the web application. Begin with user-entered claims, pasted evidence, resume PDF uploads, and manually attached project artifacts. Ship a deliberately small curated capability/resource catalog with both a technology and a non-technology example path; do not claim comprehensive coverage of every field.
-
-GitHub synchronization and MCP/CLI connectivity follow after the core evidence and authorization model works. These remain part of the product vision. See [features.md](features.md) and [roadmap.md](roadmap.md).
+Later, a JD requires reliable asynchronous processing. Kynetic links that requirement to the module and quiz results, flags remaining uncertainty, and practises an interview question about the builder's actual design.
 
 ## Success measures
 
-Instrument these before setting numerical launch targets:
+Measure time to a useful module plan, relevance of topics/resources, completed learning loops, recurring use while building, quiz corrections, later application of concepts, and review/import overhead.
 
-- Activation: proportion of new users who review a profile, adopt a goal roadmap, and start a step.
-- Time to first useful plan: elapsed time from goal submission to user adoption, with import wait time measured separately.
-- Learning loop completion: proportion of adopted roadmaps with a work submission and resulting profile update.
-- Recommendation usefulness: user acceptance, dismissal reasons, and corrections.
-- Evidence quality: proportion of capability estimates with valid source citations and an explanation.
-- Trust and reliability: unsupported verification claims, cross-user data exposure, failed jobs, and recovery rates.
+Compare active learning/building time on comparable tasks under recorded assistance conditions before making learning-speed claims. Faster artifact completion and subjective confidence are insufficient alone. Self-use guides iteration; broader claims require other learners and reviewed outcomes.
 
-Define event denominators and reporting windows before interpreting results. Engagement alone does not demonstrate improved capability. Research should combine these measures with rubric-based work evaluation and user interviews.
+## Scope boundaries
 
-## Outside the initial scope
+Primary tabs, in confirmed order: **Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview**. Project/module details, Sources, Settings and Setup are supporting views. Quiz is a direct assessment surface; do not add a separate assessment hub or curriculum browser. Sources support multiple resumes, local project roots and verified GitHub/GitLab/LeetCode/LinkedIn imports.
 
-Accredited certification, guaranteed employment or mastery, automated hiring decisions, a course marketplace, social feeds, enterprise organizations, and autonomous agents editing a user's external repositories. Monetization and public profile sharing remain open product decisions.
+A native code editor replacement, automatic background surveillance, arbitrary code execution, voice interviews, mandatory resume-first onboarding, hiring decisions, credentials, teams, marketplace, cloud sync, billing and public profiles are outside the initial build. Ready-made roadmap recommendations, curriculum browsing, a separate assessment hub, resume building/improvement, theme switching and project progress tracking are outside the current feature scope. Feature implementation takes priority over visual redesign; preserve the existing Projects flow, which the user distinguished from the other unsatisfactory screens. A standalone product CLI may follow when it adds value beyond MCP and the app.
+
+This is a fresh implementation. Reuse reviewed components and data from implementation/ without inheriting its application structure or scoring assumptions.

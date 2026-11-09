@@ -1,119 +1,92 @@
-# Architecture
+# Local application architecture
 
-## Status and decisions
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-Planning design, not an implemented system. Confirmed stack: Next.js, Better Auth, PostgreSQL on Neon. Proposed defaults: TypeScript throughout, Drizzle ORM, Node.js runtime, a modular application, and Vercel hosting. Exact versions will be pinned together when the application is scaffolded.
-
-The source plan allows Node.js or FastAPI. Start with Next.js server-side TypeScript to keep the initial deployment and shared types simple. Add a dedicated Python or other service only if parsing, model workloads, or runtime constraints justify it.
+Status: design proposal for a fresh app, 2026-11-07. See decisions.md for authority and unresolved implementation choices.
 
 ## System shape
 
-```mermaid
-flowchart TD
-    User[Web user] --> Web[Next.js App Router]
-    Web --> Auth[Better Auth]
-    Web --> Services[Domain services and authorization]
-    Auth --> DB[(Neon PostgreSQL)]
-    Services --> DB
-    Services --> Files[Private object storage - provider TBD]
-    Services --> Jobs[Durable job runner - provider TBD]
-    Jobs --> Workers[Ingestion and AI workers]
-    Workers --> Services
-    Workers --> Models[Model provider adapter - provider TBD]
-    Workers --> Sources[Approved source connectors]
-    Agents[External agents and Kynetic CLI - later] --> MCP[MCP and API adapters - later]
-    MCP --> Services
-```
+    Local app interface
+        → local application services
+            → local database, selected files, resource cache
+            → durable jobs and run manager
+                → adapters → installed coding agents → configured model providers
 
-The job runner and private storage are required capabilities for the upload/AI release. Their providers are open; they are not assumed to be bundled with Vercel or Neon. A worker may be a bounded hosted function or a separate runtime depending on measured workload and the selected runner.
+    External coding agents
+        → Kynetic local MCP interface
+            → the same application services
 
-## Runtime and module boundaries
+There are two integration directions: Kynetic invoking an installed agent, and an externally used agent invoking Kynetic tools. MCP is not assumed to be the control protocol for every agent.
 
-| Layer | Responsibilities |
+## Nine meta-modules
+
+| Meta-module | Owns |
 | --- | --- |
-| UI | Server-rendered private views, accessible forms, client interactions, explicit status and review screens |
-| Entry points | Server Actions for web mutations; Route Handlers for auth, uploads, job callbacks, and future external interfaces |
-| Domain services | Capability rules, source lifecycle, goal requirements, roadmap versions, assessment policy, ownership enforcement |
-| Persistence | Drizzle repositories, SQL constraints, migrations, transactional updates and event/outbox records |
-| AI adapters | Prompt/output schemas, provider calls, grounding, run metadata, cost and timeout limits |
-| Jobs | Durable dispatch, retries, leases, cancellation checks, parsing, evaluation, and downstream recalculation |
-| Integrations | Source adapters and future MCP/CLI transport; no duplicated domain logic |
+| Source and project context | Approved roots/files, modules, multiple resumes/imports, source versions/locators, extraction/review, conflicts and scoped context retrieval |
+| Learning planner | Goals, personalized roadmaps, tasks/milestones, canonical topics/prerequisites, time/depth constraints, versioning, goal completion and Today |
+| Resource selector | Internet discovery, bounded permitted fetches, source chunks/index/retrieval, exact section validation, resource provenance, notes and read progress |
+| Assessment engine | Dynamic question generation/validation, issued sessions/questions/rubrics, adaptive sequencing within basic/advanced scope, grading, attempts and retry rules |
+| Capability history | Claims, artifact observations, eligible demonstrations, uncertainty, revisions, invalidation |
+| Career preparation | JDs, reviewed requirements, project-to-JD/goal comparison, skill-based opportunity recommendations, dynamic adaptive interviews and follow-ups |
+| Agent gateway | Discovery, supported native configuration, typed requests/results, conversation lifecycle, validated user-intended application actions and authentication handoff |
+| Local runtime and storage | Database/files, migrations, settings, access grants, durable jobs, leases, recovery, export/backup/deletion |
+| Kynetic MCP interface | Local transport, client/workspace grants, bounded context reads and pending evidence writes using shared services |
 
-Server Components should call authorized services directly rather than make HTTP calls back into the same application. Use Client Components only where interaction requires them. Validate a real Better Auth session at each protected entry point and check ownership inside services. Navigation redirects alone are insufficient authorization.
+Interview sequencing and evaluation live inside Career preparation; they reuse the Assessment and Capability services. These boundaries are modules in one app, not nine independently deployed services.
 
-Auth mounts at `/api/auth/[...all]` following Better Auth's Next.js integration. Use the supported Drizzle adapter and generate its auth schema for the selected library version; avoid hand-maintaining guessed auth columns. Keep application profile data outside auth-owned tables.
+The latest seven-tab navigation is Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview. Supporting project/source/settings views reuse the same services. Personalization centers on skill evidence across all eligible sources, not a required current position or latest resume. Track goal/roadmap completion; the user withdrew separate project progress tracking. Future visual redesign does not block functional implementation.
 
-## Proposed repository layout
+## Retrieval and adaptive-session boundaries
 
-```text
-src/
-  app/
-    (marketing)/
-    (auth)/
-    (workspace)/
-    api/auth/[...all]/route.ts
-  components/
-  modules/
-    sources/ capabilities/ goals/ roadmaps/
-    assessments/ projects/ resources/
-  server/
-    auth/ db/ ai/ jobs/ integrations/ observability/
-  lib/                 # Small shared utilities and schemas
-drizzle/               # Generated, reviewed SQL migrations
-tests/                 # Integration and end-to-end tests
-docs/
-```
+Proposed retrieval pipeline: discover permitted internet resources, fetch with bounded safe networking/parsing, retain source versions and exact section locators, chunk/index locally, retrieve relevant candidate sections against the learning outcome and user prerequisites, validate and publish task/resource links. Choose storage/embedding/ranking tools during implementation; no cloud vector store is assumed. Keep public content discovery separate from workspace-private source retrieval. Personal context spans multiple resumes, local projects and connected sources with explicit inclusion and deduplication. Indexing does not expand filesystem or provider permissions.
 
-Colocate domain services, schemas, and focused unit tests within modules. This is a proposed single-application layout; create workspaces only when an independently shipped MCP server or CLI needs them.
+Dynamic quiz/interview sessions may be skill-only, project/module-scoped, JD-scoped or a reviewed combination. Persist scoped context and adaptive state; do not require a fake module for a general skill check. Issue immutable question/rubric versions before accepting answers, keep grading inputs protected, evaluate under shared policy and choose subsequent questions within declared depth. Cancellation, restart and retry cannot duplicate issuance or publish against stale sources. These are expanded target contracts, not existing runtime capabilities.
+
+## Proposed stack and packaging
+
+Retain Next.js App Router, React, and TypeScript for the application interface. Proposed defaults: local Node.js runtime, SQLite, and Drizzle if its driver/migration fit is validated. Persist data in the platform's user-data directory, not the repository.
+
+An installed desktop shell should own startup and shutdown. Default candidate: Electron around a loopback-only local Next.js/Node service. This is a candidate, not a settled dependency. First validate packaged Next.js output, Node runtime availability, SQLite driver compatibility, subprocess lifecycle, and current-machine operation. Record the selected shell/runtime in decisions.md before expanding the app. Use development browser access during implementation.
+
+The renderer has no direct filesystem, subprocess, database, or credential access. A narrow bridge/local service handles approved operations. Validate app-local authorization and origins, not just binding to localhost. Do not expose a remote service by default.
+
+Earlier cloud accounts, Better Auth, Neon, hosted storage/queues, Vercel deployment, and GitHub OAuth are not dependencies of this local build. A later sync/account feature requires a separate design.
+
+## Proposed source layout
+
+    src/app/          Routes and views
+    src/components/   Small reused/new interaction components
+    src/modules/      Domain services, schemas, focused tests
+    src/server/       Local database/files, access, jobs, diagnostics
+    src/agents/       Shared adapter contract and provider adapters
+    src/mcp/          MCP transport and tool schemas
+    desktop/          Selected launcher/shell integration
+    migrations/       Reviewed local database migrations
+    resources/        Reviewed public topic/resource/question fixtures
+    tests/            Service/database, adapter-contract, E2E tests
+    docs/             Product and engineering source of truth
+    implementation/   Reference checkout; not imported wholesale
+
+Avoid a multi-package monorepo until an independently shipped adapter/CLI requires one. Create modules as working behavior needs them, not empty future directories.
 
 ## Main flows
 
-### Evidence to profile
+Module learning: select project/module → capture approved snapshot → enqueue plan task → agent proposes topic map → validate sources/prerequisites → user adopts version → select resources → issue assessment → validate/grade answers → publish bounded understanding → choose next action.
 
-1. Validate the actor and source metadata; issue a bounded upload authorization when needed.
-2. Store a private object and source version; commit a processing request and an outbox event together.
-3. A durable dispatcher enqueues the job. A worker loads only the owner's authorized source version, validates file content, and extracts bounded text.
-4. AI proposes structured observations with source spans. Schema and provenance checks reject unsupported output; users can review and correct accepted suggestions.
-5. Deterministic policy aggregates eligible observations and assessment results into a versioned profile. A freshness token prevents old work from replacing newer state.
-6. Goal analysis may propose a new roadmap version. The user reviews and adopts it.
+Career: paste JD → extract requirements with text spans → user reviews version → map eligible evidence → adopt preparation plan → interview session → criterion feedback → proposed learning follow-ups.
 
-The dispatcher must recover undispatched outbox records. Jobs must re-check source deletion, ownership, and generation/version before reading or publishing results.
+MCP: validate client/workspace grant → load bounded context or accept an idempotent evidence submission → call shared services → return a size-limited response/job reference. Submissions remain pending evaluation.
 
-### Goal to roadmap
+## Durability and version checks
 
-Normalize the goal → propose capability requirements → user review → compare with current profile → prioritize gaps and verification needs → generate milestones → validate dependencies/resources → user adoption. Store the goal requirements, profile version, and generation-policy versions used for every roadmap.
+Use persisted local jobs with deduplication keys, attempts, leases, expiry, cancellation and terminal states. Record job creation atomically with the state change requesting it; a dispatcher recovers work after restart.
 
-### Work to demonstrated capability
+Do not hold database transactions during agent or network calls. Publish only if the workspace grant, source snapshot, plan generation, and expected current revision are still valid. A cancelled, deleted, or stale run cannot overwrite newer state. Preserve the last valid result on failure.
 
-Submit an artifact → create evidence → evaluate against applicable criteria → retain feedback and limitations → update estimates or scoped verification → propose plan changes. Step completion and work evaluation remain separate operations.
+Local background execution means an app-owned worker/process with explicit lifecycle, not an always-on project watcher. Start with deliberate refresh/capture; add automatic watching only after measured need and user-controlled scope.
 
-## Persistence and connections
+## Operations
 
-Neon PostgreSQL holds auth and application records. Use its pooled connection endpoint for application traffic. Proposed driver: `pg` with Drizzle in the Node.js runtime; validate adapter transaction behavior in the implementation spike. Use a controlled migration connection and migration role, with a direct endpoint where the selected tool requires it. Keep TLS enabled and credentials server-only.
+Stop owned processes and local listeners when the app exits; offer explicit ongoing-job behavior rather than leaving orphan workers. A renderer reload must not kill durable work. Bound job/process concurrency, outputs, disk use, and context size.
 
-Do not depend on connection-local session state persisting across pooled requests. Bound pool sizes per runtime instance, reuse pools according to the hosting runtime's guidance, and keep transactions short; do not hold a transaction during an LLM or network call.
-
-Raw uploads belong in private object storage. PostgreSQL stores object references, extraction metadata, and application data. Start resource discovery with curated records and metadata filtering. Add embeddings/pgvector only after retrieval quality needs justify them and isolation/deletion behavior is tested.
-
-## Hosting and environments
-
-GitLab is the planned repository/CI host; Vercel hosts the web app. Neon holds separate development, preview/staging, and production data. Preview deployments must use synthetic data and isolated database/storage credentials, not production secrets or raw copies of private production evidence.
-
-Migrations run in a controlled CI/release step before compatible application rollout, never during every serverless cold start or automatically on each untrusted preview. Use additive migrations for normal releases and a documented recovery plan for destructive changes.
-
-Long-running ingestion cannot rely on a browser connection or fire-and-forget work after a response. Keep the UI responsive with job polling initially; streaming is optional for guidance and is not the source of job durability.
-
-## Reliability and observability
-
-Use request/job/run correlation IDs; structured redacted logs; job failure and latency metrics; model usage/cost tracking; and explicit retry/cancel states. The last valid profile remains available when processing fails. Audit source deletion, assessment decisions, credential use, and roadmap adoption without logging private content.
-
-Operational readiness includes database restore testing, deletion across derived data, queue recovery, rate limiting, and a model-provider outage test. Numeric SLOs follow the first measured pilot; no latency or uptime guarantee is implied by this design.
-
-## Official implementation references
-
-- [Next.js App Router](https://nextjs.org/docs/app): component, routing, and server-entry conventions.
-- [Better Auth Next.js integration](https://better-auth.com/docs/integrations/next): handler mounting, session checks, and cookie handling.
-- [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/drizzle): adapter and generated auth schema.
-- [Neon connection pooling](https://neon.com/docs/connect/connection-pooling): pooled endpoint behavior and restrictions.
-
-These references were consulted on 2026-10-28. Recheck compatibility and current guidance during scaffolding.
+Provide redacted run diagnostics, startup failure recovery, migration history, portable export, and tested backup/restore. The first packaged release must work without a separate global Node installation unless that prerequisite is explicitly chosen and disclosed.

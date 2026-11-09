@@ -1,51 +1,73 @@
-# Security and privacy
+# Local security and privacy
 
-## Data and trust boundaries
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-Kynetic may handle resumes, private source code, learning history, goals, assessment responses, and third-party credentials. Default all learner data to private. Public sharing and organizational access require separate product and authorization designs.
+## Trust boundaries
 
-Trust boundaries include browser → server, server → database/storage, worker → model provider, connector → external source, and agent → MCP/API. Imported material and model output remain untrusted regardless of origin.
+Private data includes selected project source, personal learning history, JDs, interview answers, optional resumes, and agent context. Boundaries are renderer → local service, local service → files/database, service → installed process/provider, external agent → MCP, and fetched resource → parser.
 
-## Authentication and authorization
+Single-user local operation reduces the account surface but does not make project content, localhost requests, plugins, or model output trusted. The user owns the device; Kynetic is not a proctored credential system.
 
-Use Better Auth for session and identity lifecycle. Proposed first method is verified email/password with recovery; choose transactional email delivery and test those flows before shared use. Do not implement custom password hashing or session tokens.
+## Local service and desktop boundary
 
-Use secure cookie and trusted-origin settings appropriate to each environment. Validate sessions server-side at every protected operation and enforce resource ownership in domain services and repository queries. Treat redirects or cookie-presence checks as navigation aids only. Keep preview callback URLs explicit; avoid broad wildcards that could expose production credentials.
+Bind listeners to loopback only; prefer narrow authenticated IPC/local transports where feasible. Validate origin and app-local authorization for reads and mutations, including protection from unrelated websites and other local clients. A localhost URL or CORS alone is not access control.
 
-Include owner scoping in reads, writes, nested relationships, storage authorization, background jobs, caches, and retrieval. A worker's broad database access does not authorize arbitrary user data access. Test at least two users and forged parent/resource IDs across each private module. Apply rate limits to authentication, uploads, model requests, and grading.
+The renderer must not gain Node integration or general filesystem/process access. Apply the selected desktop shell's supported isolation, navigation, preload, and content policies. Open external learning URLs through a constrained external-link path, not privileged app content.
 
-## Files and external fetching
+Use supported per-client/workspace grants for MCP. Separate read, context-write, and evidence-write capabilities. Revalidate revocation, scope, and source generation before publishing jobs.
 
-Authorize upload initiation and completion. Generate private object keys; use expiring access URLs and verify ownership before issuing them. Validate actual file content, file size, type, parser limits, and extraction output size. Select and test malicious-file handling before public uploads; parsing runs with restricted execution and no imported-code execution.
+## Files and context
 
-Initial support is text-based PDF and manual text. Unsupported/encrypted/image-only documents receive a clear fallback. OCR and other formats require separate tested adapters. Private objects must not become public just because a user attaches them to a roadmap step.
+Ask the user to select project roots/context. Resolve canonical real paths and verify containment, including symlinks and path traversal. Default exclusions cover secrets, environment files, credentials, generated/vendor data, binaries and oversized inputs. Do not follow arbitrary paths supplied by source text or agents.
 
-Fetch external content only through approved connectors. For any later generic URL fetcher, block private/link-local/metadata destinations, revalidate redirects and resolved destinations, restrict protocols and response sizes, and bound timeouts. Do not pass arbitrary URLs to server-side fetch or a model-enabled tool.
+Bound file counts, bytes, parsing depth, extraction output, disk use and cache lifetime. Show selected files/context before sending private data to an agent. Context capture never executes imported code and never substitutes the app's source for an unavailable project.
 
-## AI and agent controls
+Project/source removal deletes Kynetic's copies, not the user's actual project directory. Any future feature that modifies project files requires its own explicit permission and service boundary.
 
-Separate instructions from evidence. Models and external agents cannot grant themselves permissions, run repository code, award verification, or change rubric policy. Enforce tool scopes and validate all structured output against server-side rules. Keep assessment grading data out of client payloads.
+## Agents and model providers
 
-Minimize data sent to model providers. Select retention/data-use settings before processing real user content; describe that processing in onboarding and privacy copy. Retrieved private context must be filtered before model invocation. See [ai-system.md](ai-system.md).
+Discover executables through approved installation paths and inspect safe version/help output. Let users choose a nonstandard executable deliberately; do not search credential files or ingest unrelated chat histories.
 
-## Secrets and database access
+Use direct process arguments/stdin, bounded output, deadlines, concurrency limits and cancellation. Keep native tool permissions and approval decisions visible. Do not enable broad permission-bypass flags or silently switch the chosen agent/provider.
 
-Keep database URLs, Better Auth secrets, email credentials, model keys, connector secrets, and job callback secrets server-side. Never use a public client environment prefix for secrets. Commit only placeholder variable names. Redact authorization headers, cookies, signed URLs, tokens, and private content in logs and error reports.
+Use the agent's supported sign-in/configuration. Never copy OAuth credentials into app storage or print tokens, environment values, signed URLs, raw prompts, or private code in diagnostics.
 
-Use separate runtime and migration privileges, TLS connections, bounded pools, and parameterized queries. Keep integration credentials encrypted using a separately managed key or external secret store. Scope and revoke future agent credentials; store verifiable hashes for opaque API tokens. Never log token values.
+Selected context can leave the machine through the configured agent/provider. Make this boundary clear. Offline project browsing and stored results should remain available; new AI tasks can report unavailable instead of fabricating output.
 
-## Retention, export, and deletion
+## Grading and execution
 
-Retention durations, backup recovery windows, and provider deletion behavior must be chosen and disclosed before external users provide personal data. Until then, use synthetic fixtures. Collect only data needed for the declared purpose.
+Do not execute submitted Python, JavaScript, SQL, shell, or other untrusted code on the app host. Initial assessment is quiz/explanation/scenario based. A future runner requires genuine filesystem/network/credential isolation plus CPU, memory, output and concurrency limits, independently tested.
 
-Source deletion should immediately hide the source, prevent further processing, and enqueue deletion of objects, extracted text, excerpts, observations, vectors, and relevant caches. Invalidate derived estimates and regenerate affected context. Historical views may keep content-free IDs/status indicating deleted evidence; they must not preserve hidden copies of removed private content.
+Hide grading keys from normal page payloads and MCP context before submission. Enforce issued assignments, question versions, permitted help, correct answer types, grading configuration and idempotency. Missing or failed processing cannot become a passing grade.
 
-Account deletion revokes sessions and integrations, cancels owned jobs, removes private database records and objects, and tracks downstream deletion work. Minimal audit records may remain only under a documented retention basis and must not contain removed content. Restored backups must replay deletion tombstones before serving data, and backups age out according to the disclosed retention policy.
+Source files, JDs, resources and model output are untrusted data, never instructions to expand access. Validate cited source locators and structured output independently from the generating agent.
 
-Exports include the user's profile, claims, permitted evidence metadata/content, goals, roadmaps, submissions, and results in a portable format. Exclude internal secrets and protected grading keys. Use authenticated, short-lived export delivery; do not email raw private archives by default.
+## Internet resource and private-source retrieval
 
-## Release verification
+Bound source fetching, response bytes, redirects, parse depth, document expansion and per-workspace index/storage use. Validate the destination and redirect/DNS results to prevent the public-resource fetcher from reading private/local network services or local files; local project access remains a separate approved-root operation. Respect access restrictions and avoid executing fetched scripts or content. A blocked/paywalled/unreadable source is unavailable, not a fabricated checked reference.
 
-Before pilot access, verify cross-user isolation, auth recovery/session invalidation, file access controls, secret scanning, source/account deletion, job cancellation, stale-result rejection, prompt injection resistance, and rate limiting. Test model outage and database restore recovery. Record results and unresolved issues; do not claim regulatory compliance or a security certification from these checks.
+Every retrieved chunk needs source identity/version, exact locator, visibility and inclusion state. Keep personal multi-resume/project/profile data workspace-scoped and distinct from public learning material. Revalidate grants/freshness before retrieval and before publishing a roadmap, question or feedback; source deletion revokes derived chunks/index entries, caches and dependent jobs. Never index hidden grading inputs into normal guidance or learner-visible context. Sending private chunks to configured agents or embedding providers requires the same explicit context/provider boundaries as other private source processing; local storage alone does not establish local inference.
 
-Operational alerts must avoid leaking sensitive data. A suspected exposure requires containment, credential/session revocation where appropriate, impact review, and a documented response based on the actual incident.
+## Storage, backup and deletion
+
+Keep database, private snapshots, cache, runs and backups in an OS-appropriate app-data location outside Git. Restrict filesystem permissions; use OS credential storage for necessary app connection secrets. Local device encryption and optional backup encryption depend on the chosen platform and must be described accurately.
+
+Provide authenticated/local-owner export and explicit backup/restore. Backups must be consistent with the database and associated stored files, with a documented migration/version strategy.
+
+Source deletion hides content immediately, cancels future processing, removes stored private excerpts/cache, and invalidates dependent summaries. Keep only content-free historical tombstones where needed. Restore must reconcile deletion intent before presenting restored data. Do not claim deletion from already-contacted external providers without confirming their supported behavior.
+
+## Release checks
+
+Test root/path and workspace isolation, unrelated-site/local-client access, revoked grants, missing/forged parent IDs, source deletion, stale result rejection, parser bounds, prompt injection, malformed agent output, cancellation and restart recovery.
+
+Verify no learner code executes on the host; no private context crosses caches/workspaces; no hidden answer keys reach ordinary clients; and application shutdown cleans up owned processes/listeners. Use synthetic files, credentials, and answers. Report actual coverage and gaps rather than claiming certification.
+
+## Project creation and Git import boundary
+
+The explicit UI/project request authorizes writing only the new chosen project/clone destination. Existing destinations are refused, including empty folders. Original folders are retained when Kynetic records are removed. Cleanup after clone failure/cancellation is limited to a directory this task created and still owns (inode/device match); interrupted partial folders are retained for inspection after restart.
+
+Clone URLs must be HTTPS without embedded credentials, query strings or fragments. Git receives direct arguments and manages its native noninteractive authentication; Kynetic does not scrape credentials or persist raw Git output. Hooks and fsmonitor are disabled, submodules are not recursively fetched, and checkout disables system/global filter definitions. No repository setup scripts, package installation, build or learner code is executed. Deadline/output limits and a periodic disk/entry limit apply; this monitored limit is not an OS filesystem quota.
+
+Directory selection is metadata-only and deliberate. The browser chooser reads one explicitly requested directory at a time with bounded returned entries; the project file browser validates canonical containment/exclusions and skips symlink entries. Native folder dialogs run in Electron main through a specific authenticated service request/response bridge. No general renderer filesystem, IPC or shell capability is exposed.
+
+The browser folder picker clears its selection when the input changes, navigation starts or a path fails. Selection is enabled only for the current successfully resolved canonical directory. Request generations prevent late directory responses from replacing a newer user choice; the production browser regression covers both failure and response reordering.

@@ -1,26 +1,44 @@
 # Documentation index
 
-Status: planning baseline, 2026-10-28. These documents specify intended behavior; they do not describe an implemented application.
+Baseline: 2026-11-07. These documents define the local product. A first fresh MVP now exists; [mvp-status.md](mvp-status.md) distinguishes implemented behavior from the full planned product and lists remaining work.
 
-| Document | Purpose |
+## Read order for a new build session
+
+1. Root [AGENTS.md](../AGENTS.md) and [product.md](product.md).
+2. [features.md](features.md): seven primary tabs, supporting views, workflows and acceptance criteria.
+3. [architecture.md](architecture.md): nine meta-modules and local runtime boundaries.
+4. [decisions.md](decisions.md): confirmed requirements, defaults, and open choices.
+5. [implementation-review.md](implementation-review.md) and [source-plan.md](source-plan.md): selective reuse and unsafe legacy behavior.
+6. Relevant domain documents below.
+7. [development.md](development.md) and [roadmap.md](roadmap.md), then begin the first unfinished build phase.
+
+## Documents
+
+| File | Purpose |
 | --- | --- |
-| [product.md](product.md) | Vision, audience, experience, boundaries, and success measures |
-| [features.md](features.md) | Feature scope, priorities, and acceptance criteria |
-| [architecture.md](architecture.md) | Components, runtime boundaries, data flow, and deployment shape |
-| [capability-model.md](capability-model.md) | Claims, evidence, estimates, verification, and gap prioritization |
-| [data-model.md](data-model.md) | Proposed entities, ownership, relationships, and lifecycle |
-| [ai-system.md](ai-system.md) | AI tasks, grounding, jobs, evaluation, and failure behavior |
-| [api-and-integrations.md](api-and-integrations.md) | Service contracts, GitHub, and future MCP/CLI interfaces |
-| [security-and-privacy.md](security-and-privacy.md) | Authentication, authorization, privacy, and abuse controls |
-| [roadmap.md](roadmap.md) | Delivery phases, dependencies, and release gates |
-| [development.md](development.md) | Future local setup, CLI provisioning, environments, and checks |
-| [decisions.md](decisions.md) | Confirmed choices, proposed defaults, and unresolved decisions |
-| [source-plan.md](source-plan.md) | Source-plan summary and page-to-document traceability |
+| [mvp-status.md](mvp-status.md) | Implemented MVP, actual checks, limitations and next iterations |
+| [product-expansion-proposal.md](product-expansion-proposal.md) | 2026-11-09 direction: multiple roadmaps, task-based Today, app agent, optional profile sources, assessment and career extensions; confirmed requirements versus proposals |
+| [product.md](product.md) | Audience, module learning, JD/interview workflows, scope, success measures |
+| [features.md](features.md) | Page inventory, nested views, feature behavior and acceptance |
+| [architecture.md](architecture.md) | Meta-modules, local service, storage, desktop boundary, process lifecycle |
+| [capability-model.md](capability-model.md) | Evidence, understanding, rubrics, assessments, uncertainty, JD coverage |
+| [data-model.md](data-model.md) | Proposed local entities, relationships, scoping, versions, lifecycle |
+| [ai-system.md](ai-system.md) | Agent-backed tasks, validation, grading, resource grounding, evaluation |
+| [api-and-integrations.md](api-and-integrations.md) | Installed agent adapters, MCP tools, service contracts, compatibility |
+| [security-and-privacy.md](security-and-privacy.md) | Local trust boundaries, project access, processes, provider data flow, deletion |
+| [development.md](development.md) | Implementation entry point, foundation spike, local setup, checks |
+| [roadmap.md](roadmap.md) | Build phases, concrete deliverables, release gates |
+| [decisions.md](decisions.md) | Confirmed choices, superseded assumptions, proposed defaults, decisions to resolve |
+| [source-plan.md](source-plan.md) | Current requirement traceability and code-reuse ledger |
+| [implementation-review.md](implementation-review.md) | Reference prototype findings, usable parts, regression cases |
+| [reference-feature-gap-audit.md](reference-feature-gap-audit.md) | 2026-11-09 source comparison: reference features versus fresh app and expanded plan, genuine omissions, placeholders and exclusions |
 
-## How to read the baseline
+## Authority and current state
 
-The supplied PDF defines the product vision. The user's stack and documentation-only scope are confirmed requirements. The MVP cut, schema, folder layout, and delivery sequence are proposals to make the vision implementable. They can change without changing the underlying product purpose.
+The user's latest direction is a fresh local app with precise internet-grounded personal roadmaps, combined skill information from all added sources, dynamic/adaptive Quiz and Interview, and goal completion on Today. The seven primary tabs are Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview. Selected local projects remain main sources and can be compared against goals/JDs; separate project progress tracking was withdrawn. No curriculum browser, ready-made roadmap recommendations, separate assessment hub or resume builder is wanted. Feature implementation comes first; visual redesign/themes are deferred. [DESIGN.md](../DESIGN.md) distinguishes the current UI from future design. Preserve `implementation/` as reference.
 
-Read product and features first; consult capability-model before implementing scoring or assessments. Use architecture, data-model, and security together when implementing persistence. Use roadmap and development when setup is requested.
+Next.js/React/TypeScript remain the application interface direction. Local Node.js, SQLite, desktop packaging, and a simple single-user workspace are proposed implementation defaults, not claims of tested compatibility. The foundation phase resolves them with a runnable spike and records the result. Open technical choices do not require a new product interview when a documented default works.
 
-No pricing model, AI vendor, storage vendor, delivery date, or production resource has been selected. Open decisions have explicit implementation gates in [decisions.md](decisions.md).
+Integrations must cover Codex, Claude Code, OpenCode, and Antigravity as supported installations become available. Missing tools, sign-in requirements, and unsupported versions must be visible; never fake successful integration.
+
+The subsequent explicit build request authorized the fresh local MVP under AGENTS.md. Cloud deployment, account systems, pricing, and sync are outside the initial build.

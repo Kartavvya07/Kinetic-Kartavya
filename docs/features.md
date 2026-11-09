@@ -1,77 +1,111 @@
-# Feature specification
+# Pages and feature specification
 
-All features below are planned. **Core** means required for the proposed first usable web release; **Next** follows that release; **Later** extends the long-term vision. This sequence is a proposal, not a feature promise or schedule.
+Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-## F01 - Accounts and private workspace · Core
+The latest 2026-11-09 requirements below define the expanded target; [product-expansion-proposal.md](product-expansion-proposal.md) explains the flows and open implementation choices. Delivery is incremental as defined in roadmap.md. Feature implementation and accessible states take priority; visual redesign is deferred and the existing Projects flow should be preserved.
 
-Better Auth manages sign-up, sign-in, sign-out, sessions, and account recovery. Proposed launch method: verified email and password. Delivery provider must be selected before enabling that flow in a shared environment. Social login is optional later and separate from source-import authorization.
+## Page inventory
 
-Acceptance: unauthenticated requests cannot access private data; a user cannot read or modify another user's records by changing an identifier; logout invalidates the relevant session; recovery does not reveal account existence. Users can request export and account deletion.
+The seven primary tabs and their order are confirmed: **Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
 
-## F02 - Onboarding and sources · Core
+| Page | Proposed route | Responsibilities |
+| --- | --- | --- |
+| 1. Agent | /agent and /agent/{conversationId} | Configured installed-agent conversation, planning and validated actions across the app; saved context, results, cancellation and recovery |
+| 2. Today | /today | Actionable tasks, active roadmaps, goal completion, resume, blockers and chosen scheduling approach |
+| 3. Goals/Roadmaps | /roadmaps and goal/roadmap details | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress |
+| 4. Jobs | /jobs and /jobs/{jobId} | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and later supplied discovery tool |
+| 5. Skills | /skills and /skills/{topicId} | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history |
+| 6. Quiz (assessment) | /quiz and /quiz/{sessionId} | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry |
+| 7. Interview | /interview and /interview/{sessionId} | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks |
+| Supporting: Setup | /setup | Procedural workspace/agent setup and skippable sources/goals; no required position/title |
+| Supporting: Sources | /profile | Multiple resumes, local projects and connected/imported sources; review, conflicts, refresh and removal, without a resume builder |
+| Supporting: Projects/modules | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Sources, Goals/Roadmaps and Jobs; no separate project-progress tracker |
+| Supporting: Settings | /settings | Agents, grants, runs, local data and diagnostics; theme switching deferred |
 
-Collect interests, optional prior experience, available time, and an initial career or project goal. Support manual claims, pasted evidence, resume PDF uploads, and manually submitted project artifacts or references. Store source type, provenance, and processing state.
+Project/module detail, resources, results and source reviews are nested/supporting views. No separate curriculum browser, ready-made roadmap library, assessment hub or primary Projects destination is required. Each screen must contain actual relevant work and functioning controls, rather than unrelated dashboard sections.
 
-Acceptance: users can skip imports; see pending, failed, unsupported, and completed states; retry safely; inspect and correct extracted suggestions; and remove a source. Duplicate retries do not duplicate evidence. Unsupported or image-only PDFs get a clear explanation and a text-entry fallback until OCR is selected. External URLs are references until an explicitly supported connector fetches them.
+## F01 — Local workspace and setup
 
-## F03 - Knowledge and capability profile · Core
+On first launch, show procedural workspace and coding-agent setup, with optional goals/time constraints and source steps. Local project directories, resumes, GitHub, GitLab, LeetCode and LinkedIn can be skipped and added later. Show relevant fields per step, support Back, and persist completion after successful save. Setup is not a workspace-menu option; later configuration belongs in supporting Sources/Settings. Existing saved preferences count as completed setup. No account system or required current position is introduced. The implemented MVP currently has two steps; this is the expanded target.
 
-Organize capabilities by domain with strengths, growth areas, evidence, estimates, and assessment-backed results. Present confidence and source dates next to any level.
+Create/open a local workspace and data store. Let users add a selected project folder and skip unavailable agent setup. Authentication to an agent stays with that tool's supported flow.
 
-Acceptance: every estimate has evidence links or is explicitly unknown; claims and verified results have distinct labels; corrections are retained with provenance; source removal triggers recalculation. The profile supports at least one non-technology example without schema changes. See [capability-model.md](capability-model.md).
+Acceptance: setup can recover from an unavailable path/agent; missing tools and sign-in requirements are explicit; existing project files are not modified; restarting preserves workspace configuration. Local-only records remain usable when agents are offline. No cloud signup is required.
 
-## F04 - Goals and capability requirements · Core
+## F02 — Projects, modules, and source context
 
-Support free-text career and project goals, desired outcomes, optional time horizon, time budget, and constraints. AI proposes required capabilities, target levels, rationale, and prerequisites; users review them before adopting a plan.
+Users define module boundaries through purpose, selected files, and relevant project changes. Agents can suggest boundaries, but users review them. Capture a bounded immutable context version with file locators and content hashes; a Git commit is optional for uncommitted/non-Git work.
 
-Acceptance: a user can edit or reject proposed requirements; ambiguous goals produce a clarification step; unknown current levels remain unknown; target levels are recommendations with a versioned rationale, not universal facts about a career.
+Acceptance: users can add/edit/archive modules, inspect selected context, exclude files, refresh deliberately, and see when files changed. Changes create new snapshots rather than overwriting assessment provenance. No implicit full-disk or full-repository ingestion.
 
-## F05 - Gap analysis and roadmap · Core
+Use selected projects as comparison context for reviewed JDs and explicit goal outcomes. Cite observed files/decisions and eligible learner demonstrations separately. Do not add project progress tracking or interpret a working project as verified personal skill.
 
-Compare the adopted goal requirements with the profile. Produce ordered milestones containing resources, practice, projects, dependencies, and evidence or assessment checkpoints.
+## F03 — Focused topic plans
 
-Acceptance: each step explains which capability and goal outcome it serves; missing prerequisites precede dependent work; workload reflects the user's time budget; uncertain high-impact areas can produce verification steps. Replanning creates a reviewable version and preserves completed work and prior versions.
+Generate personalized roadmaps from goals, skills, module/JD context, necessary prerequisites, target depth, available time and applicable demonstrations. Show the skills/topics the user will learn, their order, concrete tasks and exact resources. Reuse canonical topics across sources/projects; do not recommend a prebuilt curriculum as the personal roadmap.
 
-## F06 - Targeted assessment · Core
+Acceptance: explain each topic's module relevance; allow edit/reject/adopt; detect prerequisite cycles; retain adopted versions and completed work. Start with a sparse profile. No mandatory generic exam or entire language curriculum before useful building.
 
-Assess the capabilities most relevant to the goal or most uncertain in the profile. Use bounded tasks, short explanations, artifact reviews, or practical exercises with a declared rubric.
+## F04 — Resource selections and guidance
 
-Acceptance: users see purpose and expected effort before starting; each result includes criterion-level feedback, provenance, rubric version, and limitations. An incomplete or ungradable attempt does not award verification. Users can dispute a result and retry under a recorded policy. Assessment scope is disclosed when displaying verification.
+Find precise learning material around the internet: documentation sections, articles, paper sections and available video chapters/transcripts. Provide relevance, source/version/locator, format, language, known cost and effort. Chunking/RAG is the proposed retrieval approach: preserve section context and citations, retrieve/rank against the exact outcome and learner's prerequisites, then validate the selection. Public learning-resource discovery and private profile/project retrieval have separate permission boundaries. Reviewed fixtures are a fallback/evaluation aid, not the resource scope limit. Users can replace, save, dismiss, annotate and mark resources read.
 
-## F07 - Guided learning and projects · Core
+Acceptance: no fabricated URLs; distinguish reviewed/reachable references from unchecked links; unavailable resources have a replacement/manual path. Read completion never awards capability. Guidance supports hints, explanation, worked examples, and deeper help while respecting assessment conditions.
 
-Provide a focused workspace for roadmap steps, resources, contextual AI guidance, notes, and work submissions. Guidance explains relevant concepts and suggests next actions while the user builds.
+## F05 — Dynamic adaptive quizzes
 
-Acceptance: a user can start, pause, and complete steps; guidance uses the selected goal and authorized context; a work submission can create evidence and trigger profile recalculation. Marking a step complete never independently raises a verified level. At least one project path closes the full loop in a release demonstration.
+Generate questions from selected skills, project/module context and/or JD requirements. Support reviewed multiple-choice, explanations, output/debugging scenarios and descriptions of changes. Issue and bind each generated question and rubric to its session/context before accepting an answer; a skill-only assessment does not require a fake module. Adapt follow-ups from eligible prior answers and uncertain subtopics within the chosen basic/advanced scope. State purpose, effort, criteria and permitted help before starting. A basic Python claim tests basic language skills and yields an overall/subtopic score; advanced scope is optional and separate.
 
-## F08 - Resource recommendations · Core, expand Next
+Acceptance: validate answers by question type; accept only assigned questions; reject missing grading configuration; deduplicate retries; distinguish process failure from learner performance. Grading is criterion-based and can abstain. Empty or irrelevant text must not pass based on length or keywords. Do not run submitted code on the host.
 
-Begin with a small reviewed catalog of learning resources, practice tasks, and project suggestions tagged by capability, prerequisites, format, cost, language, and estimated effort where known.
+Acceptance also includes no scope expansion into advanced/unrelated topics, reviewed generation/evaluation policy, durable adaptive state, no duplicate question issuance on retry, hidden grading inputs and recoverable generation failure. Dynamic generation is required target behavior; a fixed catalog alone does not satisfy it.
 
-Acceptance: recommendations explain relevance; displayed links come from stored or fetched sources rather than invented citations; unknown price or availability is labeled; users can dismiss unsuitable resources. Completion records effort, not proof of mastery. Broader retrieval and embeddings are later enhancements.
+## F06 — Evidence and learning history
 
-## F09 - Continuous profile and plan updates · Core
+Preserve claims, source observations, attempts, results, corrections, assistance context, and bounded understanding summaries. Show why a topic is demonstrated, partial, uncertain, stale, or not yet assessed.
 
-New evidence, assessment results, corrections, and removals trigger profile updates and may suggest roadmap changes.
+Combine eligible information from all added resumes/sources, deduplicate overlapping claims and retain disagreements/provenance rather than selecting only the latest resume. Imported skills are unverified and unscored until assessed. Show basic overall/subtopic scores, criterion feedback, tested scope and optional advanced results. A current job position/title cannot award skill, determine a score or replace evidence.
 
-Acceptance: show what changed and why; stale jobs cannot overwrite newer decisions; plan adoption is explicit; the previous plan remains inspectable; duplicate events do not inflate capability. Failed processing preserves the last valid state with a visible freshness warning.
+Acceptance: unknown is not numerical zero; source removal invalidates dependent summaries; repeated imports do not inflate understanding; practice and assessed demonstrations have distinct labels. Do not infer personal proficiency from dependency detection or agent completion.
 
-## F10 - GitHub and richer sources · Next
+## F07 — Job-description comparison
 
-Add explicit repository selection, least-privilege read access, snapshot-based imports, refresh, and disconnect. Extend later to portfolios, courses, and other sources through adapters.
+Store pasted JDs, extract requirements with source spans, distinguish required/preferred items, and let users review mappings and priorities. Explain coverage from eligible topic/module results and other relevant evidence.
 
-Acceptance: login does not imply repository access; private content stays private; ownership and attribution are checked; stars, languages, and commit counts alone do not verify capability. Revocation stops future fetches and users can separately delete imported data. Repository content is never executed by the ingestion pipeline.
+Compare selected projects against JD requirements or explicit goal outcomes, separating observed artifacts from assessed learner understanding. Recommend jobs from skills, goals and explicit constraints across eligible sources; the user will supply the discovery tool later. Keep unavailable discovery honest and preserve pasted-JD use. Current position is not a prerequisite or ability signal.
 
-## F11 - MCP server and Kynetic CLI · Next
+Acceptance: failed attempts are never marked passed; unknowns are separate from demonstrated gaps; no invented default skills when extraction fails. Do not infer employment duration from projects. Prefer an explained requirement matrix to a universal match percentage.
 
-Let authorized external agents read a bounded capability/goal context, retrieve relevant Kynetic resources, and submit demonstrated-work evidence. Target interoperability with Codex, Claude, and OpenCode; verify each client before claiming support.
+## F08 — Interview preparation and practice
 
-Acceptance: credentials are scoped and revocable; read access and evidence writes are separate permissions; duplicate submissions are safe; agent submissions remain evidence pending evaluation. The same service and authorization rules apply as in the web app. See [api-and-integrations.md](api-and-integrations.md).
+Generate questions and adaptive follow-ups from selected skills, project decisions and/or reviewed JD requirements. Sessions can start without a JD. Adapt within declared scope, preserve issued questions/criteria and recorded assistance, and connect eligible feedback to skill history and roadmap tasks. Preparation uses available time and learning history. Text comes first; current saved generic review prompts do not satisfy the dynamic/evaluated target.
 
-## F12 - Expanded domains and personalization · Later
+Acceptance: retain session state and feedback; reveal coaching/hints only in an appropriate mode and mark assistance; link follow-up tasks to specific gaps. Separate technical understanding from answer clarity. Never fabricate personal accomplishments. Voice is a later option.
 
-Expand curated catalogs, domain-specific rubrics, adaptive assessment, resource retrieval, and cross-goal insights using measured user outcomes. Add additional source connectors only with clear provenance and consent. Collaboration, billing, public sharing, and mobile-native apps require separate scope decisions.
+## F09 — Agent invocation and MCP access
 
-## Cross-cutting acceptance
+Detect installed Codex, Claude Code, OpenCode, and Antigravity. Use a shared typed task/result contract and provider-specific adapters. Expose selected Kynetic learning context and bounded evidence submission through MCP for agents used outside the app.
 
-All private workflows require authorization, accessible interactions, clear empty/loading/error states, bounded AI work, and observable recovery. Profile views must be usable without interpreting a chart. Security, evaluation, and delivery gates are defined in [security-and-privacy.md](security-and-privacy.md), [ai-system.md](ai-system.md), and [roadmap.md](roadmap.md).
+The Agent tab is also a conversation interface for app-wide reads and validated user-intended actions. Retain conversation/action state privately, show actual execution results, support cancellation/retry, and preserve supported native configuration/permissions. Broad in-app action access does not expand a module-scoped external MCP grant. Generated plan review/adoption can happen conversationally.
+
+Acceptance: installed-version checks, meaningful connection errors, cancellation, bounded retries, scoped project context, and visible task status. Respect native permissions. Each advertised adapter and MCP client gets a real synthetic smoke test; unavailable clients remain unverified. MCP evidence writes cannot award grades or adopt plans.
+
+## F10 — Goals, roadmaps and Today
+
+Support multiple goals and editable/versioned roadmaps, pause/resume, milestones, tasks, priorities and flexible scheduling agreed through conversation. Preserve retained task IDs, completed work and assessment history across revisions. Track each goal/roadmap separately; Today shows its completed work and next tasks. Define/display the progress basis against the current adopted scope and explain revision-induced changes. No project completion system is required. Reading/task completion never writes skill scores.
+
+## F11 — Multi-source ingestion and retrieval
+
+Sources include selected local project directories, any number of added resumes and supported GitHub/GitLab/LeetCode/LinkedIn inputs. Use bounded imports/pagination/quotas without a one-source or latest-resume-only product rule. Preserve source versions/locators, extractor provenance, user corrections, conflicts and source eligibility. Retrieve only relevant authorized context per action; every source need not be included in every prompt. Source deletion revokes retrieval and invalidates derived chunks, summaries and pending work. Resume building/improvement is deferred.
+
+## Cross-cutting behavior
+
+Every page has useful loading, empty, error, retry, and offline/unavailable states as applicable. Long work continues durably outside the view and is recoverable after restart. Plan adoption is explicit. The same rules apply through app, jobs, and MCP.
+
+Settings support portable export and tested backup/restore. Deletion clearly distinguishes removing Kynetic's copies from deleting a user's actual project; the latter is outside ordinary source-removal behavior.
+
+## Implemented project/UI revision
+
+The later supplied UI references authorize this interface revision. Projects now supports Open local folder, Clone from Git (HTTPS), Create new project, search and list/grid views. Clone/create always use a new chosen folder and refuse existing destinations. Folder selection has a desktop native dialog and browser directory chooser; connecting a root does not capture all files. Clones show persisted task state, cancellation and retry paths.
+
+Project detail has Modules, Project files and Activity tabs, metadata editing and confirmed Kynetic-record removal. Module add/refresh has a scoped file browser and manual relative-path input. Module metadata editing requires a new plan; archive/restore preserves history. The other primary pages use the same dark navigation, tabs, evidence tables and question/feedback layouts. Interview drafts and their active question persist before final submission.
