@@ -1,0 +1,56 @@
+{
+  "name": "kynetic-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev": "tsx src/server/main.ts --dev",
+    "start": "node dist/server.cjs",
+    "open": "tsx scripts/open.ts",
+    "build": "next build --webpack && tsx scripts/bundle.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests scripts desktop",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "agent:smoke": "tsx scripts/agent-smoke.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "mcp": "tsx src/mcp/main.ts",
+    "desktop": "electron desktop/main.cjs",
+    "package": "tsx scripts/package.ts",
+    "backup:restore": "tsx scripts/restore.ts",
+    "desktop:smoke": "tsx scripts/desktop-smoke.ts",
+    "format": "prettier --write src resources tests scripts desktop *.json *.mjs playwright.config.ts",
+    "desktop:picker-smoke": "tsx scripts/desktop-picker-smoke.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "next": "16.4.5",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@electron/packager": "^19.0.0",
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^25.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "electron": "45.2.3",
+    "esbuild": "^0.27.0",
+    "eslint": "^9.39.0",
+    "prettier": "3.8.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.57.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  }
+}

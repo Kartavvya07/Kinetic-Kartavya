@@ -1,0 +1,268 @@
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  readFileSync,
+  writeFileSync,
+  unlinkSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  chmodSync,
+} from "node:fs";
+import { join } from "node:path";
+import { backup } from "node:sqlite";
+import { z } from "zod";
+import { Store, json } from "./db";
+import { LearningService } from "../modules/service";
+import { Gateway } from "../agents/gateway";
+import { operations } from "../modules/contracts";
+import { DomainError } from "./files";
+import { ProjectManager, browseDirectory, projectFiles } from "./projects";
+const equal = (a: string, b: string) => {
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+export function authorized(
+  request: IncomingMessage,
+  origin: string,
+  session: string,
+) {
+  if (request.headers.host !== new URL(origin).host) return false;
+  if (request.headers.origin && request.headers.origin !== origin) return false;
+  if (
+    request.headers["sec-fetch-site"] &&
+    !["same-origin", "none"].includes(String(request.headers["sec-fetch-site"]))
+  )
+    return false;
+  const cookie =
+    request.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("kynetic="))
+      ?.slice(8) || "";
+  return equal(cookie, session);
+}
+function send(res: ServerResponse, status: number, value: unknown) {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+  });
+  res.end(JSON.stringify(value));
+}
+async function body(request: IncomingMessage) {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 128000) throw new DomainError("Request exceeds 128 KB.", 413);
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+}
+export async function createRuntime(options: {
+  store: Store;
+  handler?: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+  port?: number;
+  lock?: boolean;
+  chooseDirectory?: () => Promise<string | null>;
+}) {
+  const { store } = options;
+  const bootstrap = randomBytes(32).toString("hex"),
+    session = randomBytes(32).toString("hex");
+  let origin = "";
+  const lockFile = join(store.directory, "runtime.json");
+  if (options.lock && existsSync(lockFile)) {
+    const previous = json<{ pid: number }>(readFileSync(lockFile, "utf8"));
+    let alive = false;
+    try {
+      process.kill(previous.pid, 0);
+      alive = true;
+    } catch {}
+    if (alive)
+      throw new Error(
+        "Kynetic is already running for this data directory. Use pnpm open.",
+      );
+  }
+  const service = new LearningService(store),
+    gateway = new Gateway(store, service);
+  const projects = new ProjectManager(store, service);
+  const server = http.createServer(async (req, res) => {
+    res.setHeader("referrer-policy", "no-referrer");
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("x-frame-options", "DENY");
+    const url = new URL(req.url || "/", origin);
+    try {
+      if (
+        req.headers.host !== new URL(origin).host ||
+        (req.headers.origin && req.headers.origin !== origin)
+      ) {
+        send(res, 403, { error: "Local origin rejected." });
+        return;
+      }
+      if (url.pathname === "/connect" && req.method === "GET") {
+        if (
+          !equal(url.searchParams.get("key") || "", bootstrap) ||
+          (req.headers["sec-fetch-site"] &&
+            !["none", "same-origin"].includes(
+              String(req.headers["sec-fetch-site"]),
+            ))
+        ) {
+          send(res, 403, { error: "Open Kynetic through its local launcher." });
+          return;
+        }
+        res.writeHead(303, {
+          "set-cookie": `kynetic=${session}; HttpOnly; SameSite=Strict; Path=/`,
+          location: "/today",
+          "cache-control": "no-store",
+        });
+        res.end();
+        return;
+      }
+      if (!authorized(req, origin, session)) {
+        send(res, 401, {
+          error: "Open this workspace with pnpm open or the desktop app.",
+        });
+        return;
+      }
+      if (url.pathname === "/api/state" && req.method === "GET") {
+        send(res, 200, {
+          ...(await service.view()),
+          agents: gateway.statuses,
+          nativeDirectoryPicker: !!options.chooseDirectory,
+        });
+        return;
+      }
+      if (url.pathname === "/api/snapshot" && req.method === "GET") {
+        send(
+          res,
+          200,
+          service.snapshot(z.string().uuid().parse(url.searchParams.get("id"))),
+        );
+        return;
+      }
+      if (url.pathname === "/api/action" && req.method === "POST") {
+        if (
+          req.headers.origin !== origin ||
+          !String(req.headers["content-type"]).startsWith("application/json")
+        )
+          throw new DomainError("Same-origin JSON requests are required.", 403);
+        const action = operations.parse(await body(req));
+        let result: unknown;
+        if (action.op === "directory.browse")
+          result = await browseDirectory(action.path);
+        else if (action.op === "directory.pick") {
+          if (!options.chooseDirectory)
+            throw new DomainError("Use the folder browser in this window.");
+          result = { path: await options.chooseDirectory() };
+        } else if (action.op === "project.files")
+          result = await projectFiles(
+            service,
+            action.projectId,
+            action.directory,
+          );
+        else if (action.op === "project.create")
+          result = await projects.create(
+            action.name,
+            action.parent,
+            action.folder,
+            action.purpose,
+          );
+        else if (action.op === "project.clone")
+          result = await projects.clone(
+            action.name,
+            action.url,
+            action.parent,
+            action.folder,
+          );
+        else if (action.op === "project.cancel")
+          result = projects.cancel(action.taskId);
+        else if (action.op === "agent.discover")
+          result = await gateway.discover();
+        else if (action.op === "run.start")
+          result = await gateway.start(
+            action.moduleId,
+            action.provider,
+            action.kind,
+          );
+        else if (action.op === "run.cancel")
+          result = gateway.cancel(action.runId);
+        else if (action.op === "backup.create") {
+          const dir = join(store.directory, "backups");
+          mkdirSync(dir, { recursive: true, mode: 0o700 });
+          if (readdirSync(dir).length >= 5)
+            throw new DomainError(
+              "Five backups already exist. Move or remove an old backup first.",
+            );
+          const path = join(dir, `kynetic-${Date.now()}.sqlite`);
+          await backup(store.db, path);
+          chmodSync(path, 0o600);
+          result = {
+            path,
+            note: "Contains private local source copies. Keep outside Git. Restore only with the app stopped.",
+          };
+        } else {
+          if (action.op === "project.remove")
+            gateway.cancelProject(action.projectId);
+          result = await service.perform(action);
+        }
+        send(res, 200, result);
+        return;
+      }
+      if (url.pathname.startsWith("/api/")) {
+        send(res, 404, { error: "Unknown operation." });
+        return;
+      }
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        send(res, 405, { error: "Method not allowed." });
+        return;
+      }
+      await options.handler?.(req, res);
+      if (!options.handler) send(res, 200, { ok: true });
+    } catch (error) {
+      if (!res.headersSent)
+        send(res, error instanceof DomainError ? error.status : 400, {
+          error:
+            error instanceof DomainError
+              ? error.message
+              : error instanceof z.ZodError
+                ? "Input does not match the expected schema."
+                : "Operation failed. Check input and retry; previous saved work is preserved.",
+        });
+      else res.end();
+    }
+  });
+  server.requestTimeout = 15000;
+  server.headersTimeout = 10000;
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(options.port ?? 0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("No local listener.");
+  origin = `http://127.0.0.1:${address.port}`;
+  if (options.lock)
+    writeFileSync(
+      lockFile,
+      JSON.stringify({ pid: process.pid, origin, key: bootstrap }),
+      { mode: 0o600 },
+    );
+  await gateway.dispatch();
+  void projects.dispatch();
+  return {
+    origin,
+    bootstrap,
+    service,
+    gateway,
+    projects,
+    server,
+    async close() {
+      await projects.stop();
+      await gateway.stop();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (options.lock && existsSync(lockFile)) unlinkSync(lockFile);
+    },
+  };
+}
