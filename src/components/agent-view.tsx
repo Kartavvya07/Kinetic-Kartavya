@@ -1,0 +1,791 @@
+"use client";
+import { Select } from "./select";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useWorkspace, parse, request, Icon, Modal, stamp } from "./ui";
+import {
+  ContextPicker,
+  contextKinds,
+  emptySelection,
+  type AgentSelection,
+  type ContextKind,
+} from "./agent-context-picker";
+import type { ConversationProvider } from "../agents/configured";
+import type { ModelCatalog } from "../agents/models";
+
+const providers = {
+  codex: "Codex",
+  claude: "Claude Code",
+  antigravity: "Antigravity",
+};
+const starters = [
+  {
+    icon: "project",
+    title: "Understand a project",
+    description: "Make sense of the pieces you’re building.",
+    prompt:
+      "Help me understand a module in my project. Ask me what I’m building and which concepts I want to explore.",
+  },
+  {
+    icon: "roadmap",
+    title: "Plan my learning",
+    description: "Turn a goal into a path forward.",
+    prompt:
+      "Help me plan a personal learning roadmap. Ask about my goal, current understanding, and available time before proposing a plan.",
+  },
+  {
+    icon: "interview",
+    title: "Prepare for an interview",
+    description: "Find what to practise and where to focus.",
+    prompt:
+      "Help me prepare for a technical interview. Ask about the role and the skills or projects I want to practise explaining.",
+  },
+] as const;
+
+export function AgentPage({ conversationId }: { conversationId?: string }) {
+  const { s, act, busy } = useWorkspace();
+  const c = s.conversations.find((x) => x.id === conversationId);
+  const [message, setMessage] = useState("");
+  const [contextOpen, setContextOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selection, setSelection] = useState<AgentSelection>(emptySelection);
+  const [draft, setDraft] = useState<AgentSelection>(emptySelection);
+  const [picker, setPicker] = useState<ContextKind | null>(null);
+  const [starter, setStarter] = useState<(typeof starters)[number] | null>(
+    null,
+  );
+  const [details, setDetails] = useState("");
+  const [profile, setProfile] = useState(c?.profile || "");
+  const [model, setModel] = useState(c?.model || "");
+  const [customModel, setCustomModel] = useState(false);
+  const [catalog, setCatalog] = useState<ModelCatalog | null>(null);
+  const [modelRetry, setModelRetry] = useState(0);
+  const choices = useRef<
+    Partial<
+      Record<
+        ConversationProvider,
+        { model: string; profile: string; custom: boolean }
+      >
+    >
+  >({});
+  const [execute, setExecute] = useState(true);
+  const [sending, setSending] = useState(false);
+  const sendLock = useRef(false);
+  const dropup = useRef<HTMLDivElement>(null);
+  const contextButton = useRef<HTMLButtonElement>(null);
+  const [provider, setProvider] = useState<ConversationProvider>(() => {
+    if (c) return c.provider;
+    const preferred = s.preferences
+      ? parse<{ defaultAgent?: string }>(s.preferences).defaultAgent
+      : "codex";
+    return preferred === "claude" || preferred === "antigravity"
+      ? preferred
+      : "codex";
+  });
+  useEffect(() => {
+    let current = true;
+    setCatalog(null);
+    const timer = setTimeout(() => {
+      void request<ModelCatalog>({
+        op: "conversation.models",
+        provider,
+        profile,
+      })
+        .then((result) => {
+          if (current) setCatalog(result);
+        })
+        .catch(() => {
+          if (current) setCatalog({ models: [], source: "unavailable" });
+        });
+    }, 200);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [provider, profile, modelRetry]);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const modelInput = useRef<HTMLInputElement>(null);
+  const pending = useRef<{ id?: string; key: string }>({
+    key: crypto.randomUUID(),
+  });
+  const turns = s.conversationTurns.filter((t) => t.conversation_id === c?.id);
+  const running = turns.some((t) => ["queued", "running"].includes(t.status));
+  const context = c
+    ? { ...emptySelection, ...parse<AgentSelection>(c.context) }
+    : selection;
+  const contextNames = [
+    ...context.moduleIds.map((id) => s.modules.find((m) => m.id === id)?.name),
+    ...context.sourceIds.map(
+      (id) => s.profileSources.find((source) => source.id === id)?.name,
+    ),
+    ...context.jobIds.map((id) => s.jobs.find((job) => job.id === id)?.title),
+    ...context.documentIds.map(
+      (id) => s.learningResources.find((doc) => doc.id === id)?.title,
+    ),
+    ...context.goalIds.map(
+      (id) => s.goals.find((goal) => goal.id === id)?.title,
+    ),
+    ...context.roadmapIds.map(
+      (id) => s.roadmaps.find((roadmap) => roadmap.id === id)?.title,
+    ),
+  ].filter(Boolean);
+  const locked = busy || sending || !!pending.current.id || !!c;
+  const openPicker = (kind: ContextKind) => {
+    setDraft(context);
+    setPicker(kind);
+    setContextOpen(false);
+  };
+  useLayoutEffect(() => {
+    if (!contextOpen || !dropup.current || !contextButton.current) return;
+    const el = dropup.current;
+    const position = () => {
+      const rect = contextButton.current!.getBoundingClientRect();
+      el.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 312))}px`;
+      el.style.top = `${Math.max(12, rect.top - el.offsetHeight - 10)}px`;
+      el.style.maxHeight = `${Math.max(120, rect.top - 24)}px`;
+    };
+    el.showPopover();
+    position();
+    el.querySelector<HTMLButtonElement>("button")?.focus();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      el.hidePopover();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [contextOpen]);
+  useEffect(() => {
+    if (!contextOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setContextOpen(false);
+        contextButton.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [contextOpen]);
+  async function send(text: string, selected = selection) {
+    if (!text.trim() || busy || running || sendLock.current) return false;
+    if (customModel && !modelInput.current?.reportValidity()) return false;
+    sendLock.current = true;
+    setSending(true);
+    try {
+      let id = c?.id || pending.current.id;
+      if (!id) {
+        const result = await act({
+          op: "conversation.create",
+          title: text.trim().split("\n")[0].slice(0, 150),
+          provider,
+          profile,
+          model,
+          ...selected,
+        });
+        if (!result?.id) return false;
+        id = result.id;
+        pending.current.id = id;
+        setSelection(selected);
+      }
+      const result = await act(
+        {
+          op: "conversation.send",
+          conversationId: id,
+          key: pending.current.key,
+          message: text.trim(),
+          executeRequested: execute,
+          provider,
+          profile,
+          model,
+        },
+        c ? undefined : `/agent/${id}`,
+      );
+      if (!result) return false;
+      setMessage("");
+      pending.current = { key: crypto.randomUUID() };
+      return true;
+    } finally {
+      sendLock.current = false;
+      setSending(false);
+    }
+  }
+  const conversations = s.conversations.filter((item) =>
+    item.title.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  if (conversationId && !c)
+    return (
+      <>
+        <h1>Conversation unavailable</h1>
+        <Link href="/agent" className="button secondary">
+          New conversation
+        </Link>
+      </>
+    );
+
+  const composer = (
+    <form
+      className="agent-composer"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        await send(message);
+      }}
+    >
+      <textarea
+        ref={textarea}
+        aria-label="Message"
+        placeholder={c ? "Ask a follow-up…" : "Ask Kynetic anything…"}
+        value={message}
+        required
+        maxLength={12000}
+        rows={3}
+        disabled={busy}
+        onChange={(event) => setMessage(event.target.value)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }
+        }}
+      />
+      <div className="agent-composer-tools">
+        <button
+          ref={contextButton}
+          type="button"
+          className="agent-quiet-control"
+          aria-expanded={contextOpen}
+          aria-controls="agent-context"
+          onClick={() => setContextOpen(!contextOpen)}
+        >
+          <Icon name={contextOpen ? "close" : "plus"} size={16} />
+          Context
+          {contextNames.length > 0 ? ` · ${contextNames.length}` : ""}
+        </button>
+        <div className="agent-send-tools">
+          <Select
+            aria-label="Installed agent"
+            name="provider"
+            value={provider}
+            disabled={busy || sending || running}
+            onChange={(event) => {
+              choices.current[provider] = {
+                model,
+                profile,
+                custom: customModel,
+              };
+              const next = event.target.value as ConversationProvider;
+              const saved = choices.current[next];
+              setProvider(next);
+              setModel(saved?.model || "");
+              setProfile(saved?.profile || "");
+              setCustomModel(saved?.custom || false);
+              setCatalog(null);
+            }}
+          >
+            {Object.entries(providers).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Model"
+            value={customModel ? "__custom" : model}
+            disabled={busy || sending || running}
+            onChange={(event) => {
+              const selected = event.target.value;
+              setCustomModel(selected === "__custom");
+              setModel(selected === "__custom" ? "" : selected);
+            }}
+          >
+            <option value="">Agent default</option>
+            {(catalog?.models || []).map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+            {model &&
+              !customModel &&
+              !catalog?.models.some((option) => option.id === model) && (
+                <option value={model}>{model}</option>
+              )}
+            <option value="__custom">Custom model…</option>
+          </Select>
+          <button
+            className="agent-send"
+            aria-label={c ? `Send to ${providers[provider]}` : "Send message"}
+            disabled={busy || sending || running || !message.trim()}
+          >
+            <Icon name="send" size={17} />
+          </button>
+        </div>
+      </div>
+      {customModel && (
+        <label className="agent-custom-model">
+          Custom model ID
+          <input
+            ref={modelInput}
+            value={model}
+            required
+            maxLength={200}
+            placeholder="Model ID from your agent"
+            disabled={busy || sending || running}
+            onChange={(event) => {
+              event.target.setCustomValidity(
+                /^(?:[a-zA-Z0-9][a-zA-Z0-9._:/\[\]()+@-]*)?$/.test(
+                  event.target.value,
+                )
+                  ? ""
+                  : "Use the model ID without spaces or command flags.",
+              );
+              setModel(event.target.value);
+            }}
+          />
+        </label>
+      )}
+      {catalog === null ? (
+        <p className="agent-model-note" role="status">
+          Loading models…
+        </p>
+      ) : catalog.source === "unavailable" ? (
+        <p className="agent-model-note" role="status">
+          Model list unavailable.{" "}
+          {catalog.reason || "Use agent default or a custom model."}{" "}
+          <button
+            type="button"
+            className="agent-quiet-control"
+            onClick={() => setModelRetry((n) => n + 1)}
+          >
+            Retry
+          </button>
+        </p>
+      ) : catalog.source === "aliases" ? (
+        <p className="agent-model-note">
+          Model aliases use your Claude configuration; access is checked when
+          you send.
+        </p>
+      ) : null}
+      <div
+        ref={dropup}
+        id="agent-context"
+        className="agent-context-menu"
+        popover="auto"
+        onToggle={(event) => {
+          if (event.newState === "closed") setContextOpen(false);
+        }}
+      >
+        <div className="context-menu-heading">
+          <strong>{c ? "Conversation context" : "Add context"}</strong>
+          <button
+            type="button"
+            className="icon-button ghost"
+            aria-label="Close context menu"
+            onClick={() => {
+              setContextOpen(false);
+              contextButton.current?.focus();
+            }}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+        {contextKinds.map((kind) => (
+          <button
+            key={kind.id}
+            type="button"
+            className="context-menu-item"
+            onClick={() => openPicker(kind.id)}
+          >
+            <Icon name={kind.icon} size={17} />
+            <span>{kind.title}</span>
+            <Icon name="arrow" size={14} />
+          </button>
+        ))}
+        <div className="context-menu-settings">
+          <label>
+            Native profile / agent name (optional)
+            <input
+              value={profile}
+              disabled={busy || sending || running}
+              maxLength={80}
+              pattern="[a-zA-Z0-9_-]*"
+              placeholder="Default configuration"
+              onChange={(event) => setProfile(event.target.value)}
+            />
+          </label>
+          <label className="agent-action-permission">
+            <input
+              type="checkbox"
+              checked={execute}
+              onChange={(event) => setExecute(event.target.checked)}
+            />
+            Carry out requested goal, task, and scheduling actions
+          </label>
+          <p>
+            Goal, roadmap, and task state is included for app control. Only
+            selected files and source excerpts are shared. Generated plans stay
+            reviewable.
+          </p>
+        </div>
+      </div>
+    </form>
+  );
+
+  return (
+    <div className={`agent-surface ${c ? "has-conversation" : "is-new"}`}>
+      <header className="agent-toolbar">
+        <div className="agent-location">
+          <Icon name="agent" size={17} />
+          {c ? <span>{c.title}</span> : <h1>Agent</h1>}
+          <span className="agent-location-divider">/</span>
+          <span>{c ? providers[provider] : "New conversation"}</span>
+        </div>
+        <div className="agent-toolbar-actions">
+          {c && (
+            <Link href="/agent" className="agent-quiet-control">
+              <Icon name="plus" size={15} />
+              New chat
+            </Link>
+          )}
+          <button
+            className="agent-quiet-control"
+            onClick={() => setHistoryOpen(true)}
+          >
+            <Icon name="history" size={16} />
+            <span>History</span>
+          </button>
+          <Link
+            href="/settings"
+            className="agent-quiet-control"
+            aria-label="Agent settings"
+          >
+            <Icon name="settings" size={17} />
+          </Link>
+        </div>
+      </header>
+
+      {!c ? (
+        <div className="agent-welcome">
+          <div className="agent-greeting">
+            <div className="agent-emblem" aria-hidden="true">
+              <Icon name="agent" size={30} />
+            </div>
+            <h2>Where would you like to go next?</h2>
+            <p>A question, a project, a new direction. Start here.</p>
+          </div>
+          {composer}
+          <div className="agent-starters" aria-label="Conversation starters">
+            {starters.map((starter) => (
+              <button
+                key={starter.title}
+                className="agent-starter"
+                disabled={busy || sending}
+                onClick={() => {
+                  setDraft(context);
+                  setStarter(starter);
+                  setPicker(
+                    starter.icon === "project"
+                      ? "projects"
+                      : starter.icon === "roadmap"
+                        ? "goals"
+                        : "jobs",
+                  );
+                  setDetails("");
+                }}
+              >
+                <Icon name={starter.icon} size={18} />
+                <strong>{starter.title}</strong>
+                <span>{starter.description}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="agent-thread">
+          <h1>{c.title}</h1>
+          <div className="agent-messages">
+            {!turns.length && (
+              <div className="agent-thread-empty">
+                <Icon name="chat" size={25} />
+                <p>This conversation is ready for your first message.</p>
+              </div>
+            )}
+            {turns.map((turn) => (
+              <article className="agent-turn" key={turn.id}>
+                <div className="agent-user-message">
+                  <span className="agent-speaker">You</span>
+                  <p>{turn.message}</p>
+                </div>
+                <div className="agent-response">
+                  <div className="agent-response-heading">
+                    <Icon name="agent" size={17} />
+                    <span>{providers[turn.provider || c.provider]}</span>
+                    <span
+                      className="agent-turn-model"
+                      title={
+                        turn.model
+                          ? `Requested model: ${turn.model}`
+                          : "Uses the agent's native model configuration"
+                      }
+                    >
+                      {turn.model || "Agent default"}
+                    </span>
+                    <span className="agent-turn-status" role="status">
+                      {turn.status}
+                    </span>
+                  </div>
+                  {turn.error && <p className="error-text">{turn.error}</p>}
+                  {turn.response && (
+                    <p className="agent-response-text">{turn.response}</p>
+                  )}
+                  {["queued", "running"].includes(turn.status) && (
+                    <p className="agent-working">Working on your request…</p>
+                  )}
+                  {turn.status === "succeeded" &&
+                    parse<{ operation: string; reason: string }[]>(
+                      turn.actions || "[]",
+                    ).map((action, index) => {
+                      const receipt = s.actionReceipts.find(
+                        (r) =>
+                          r.turn_id === turn.id && r.action_index === index,
+                      );
+                      return (
+                        <section className="agent-action" key={index}>
+                          <p>{action.reason}</p>
+                          <details>
+                            <summary>Inspect proposed action</summary>
+                            <pre>{action.operation}</pre>
+                          </details>
+                          {receipt ? (
+                            <p>Actual action result: {receipt.result}</p>
+                          ) : (
+                            <button
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                void act({
+                                  op: "conversation.apply",
+                                  turnId: turn.id,
+                                  index,
+                                })
+                              }
+                            >
+                              Apply this reviewed action
+                            </button>
+                          )}
+                        </section>
+                      );
+                    })}
+                  {["queued", "running"].includes(turn.status) ? (
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        void act({ op: "conversation.cancel", turnId: turn.id })
+                      }
+                    >
+                      Cancel agent turn
+                    </button>
+                  ) : (
+                    ["failed", "cancelled", "stale"].includes(turn.status) && (
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          void act({
+                            op: "conversation.retry",
+                            turnId: turn.id,
+                          })
+                        }
+                      >
+                        Retry with current context
+                      </button>
+                    )
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="agent-thread-composer">
+            {composer}
+            <p className="agent-composer-note">
+              {running
+                ? "An agent turn is in progress. You can cancel it above."
+                : "Enter to send · Shift + Enter for a new line"}
+            </p>
+          </div>
+          <details className="agent-conversation-options">
+            <summary>Conversation options</summary>
+            <button
+              className="secondary danger-text"
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  { op: "conversation.remove", conversationId: c.id },
+                  "/agent",
+                )
+              }
+            >
+              Delete conversation and action records
+            </button>
+          </details>
+        </div>
+      )}
+
+      {picker && (
+        <Modal
+          title={starter ? starter.title : "Choose context"}
+          onClose={() => {
+            setPicker(null);
+            setStarter(null);
+          }}
+        >
+          <form
+            className="agent-context-dialog"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (starter) {
+                const selectedNames = [
+                  ...draft.moduleIds.map(
+                    (id) => s.modules.find((m) => m.id === id)?.name,
+                  ),
+                  ...draft.sourceIds.map(
+                    (id) => s.profileSources.find((d) => d.id === id)?.name,
+                  ),
+                  ...draft.documentIds.map(
+                    (id) => s.learningResources.find((d) => d.id === id)?.title,
+                  ),
+                  ...draft.goalIds.map(
+                    (id) => s.goals.find((g) => g.id === id)?.title,
+                  ),
+                  ...draft.roadmapIds.map(
+                    (id) => s.roadmaps.find((r) => r.id === id)?.title,
+                  ),
+                  ...draft.jobIds.map(
+                    (id) => s.jobs.find((j) => j.id === id)?.title,
+                  ),
+                ].filter(Boolean);
+                const prompt = `${starter.prompt}${selectedNames.length ? `\nFocus on my selected context: ${selectedNames.join(", ")}.` : ""}${details.trim() ? `\n${details.trim()}` : ""}`;
+                if (await send(prompt, draft)) {
+                  setPicker(null);
+                  setStarter(null);
+                }
+              } else {
+                setSelection(draft);
+                setPicker(null);
+              }
+            }}
+          >
+            <p>
+              {starter
+                ? "Choose relevant context, add what you want to focus on, and start the conversation."
+                : c
+                  ? "This conversation uses the context selected when it started. Start a new conversation to change it."
+                  : "Choose the context your installed agent can use."}
+            </p>
+            <ContextPicker
+              selection={draft}
+              onChange={setDraft}
+              kind={picker}
+              onKindChange={setPicker}
+              disabled={locked}
+            />
+            {starter && (
+              <label>
+                {starter.icon === "project"
+                  ? "What would you like to understand?"
+                  : starter.icon === "roadmap"
+                    ? "What do you want to learn?"
+                    : "What interview are you preparing for?"}
+                <textarea
+                  value={details}
+                  onChange={(event) => setDetails(event.target.value)}
+                  maxLength={4000}
+                  placeholder="Add a goal, question, or focus (optional)…"
+                />
+              </label>
+            )}
+            <p className="context-help">
+              {Object.values(draft).flat().length} selected · Goal, roadmap, and
+              task state is included for app control.{" "}
+              {starter && "You can also start without saved context."}
+            </p>
+            <div className="context-dialog-footer">
+              {starter && (
+                <span className="agent-provider-label">
+                  Sends to {providers[provider]}
+                </span>
+              )}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setPicker(null);
+                  setStarter(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={busy || sending}>
+                {sending
+                  ? "Sending…"
+                  : starter
+                    ? "Start conversation"
+                    : c
+                      ? "Done"
+                      : "Use selected context"}
+                {starter && <Icon name="send" size={15} />}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {historyOpen && (
+        <Modal
+          title="Conversation history"
+          onClose={() => setHistoryOpen(false)}
+        >
+          <label className="agent-history-search">
+            Search conversations
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Find a conversation…"
+            />
+          </label>
+          <div className="agent-history-list">
+            {conversations.map((item) => (
+              <Link
+                className="session-card"
+                key={item.id}
+                href={`/agent/${item.id}`}
+                onClick={() => setHistoryOpen(false)}
+              >
+                <Icon name="chat" size={17} />
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>
+                    {providers[item.provider]} · {stamp(item.created)}
+                  </small>
+                </span>
+                <Icon name="arrow" size={15} />
+              </Link>
+            ))}
+          </div>
+          {!conversations.length && (
+            <p className="small-empty">
+              {search
+                ? "No conversations match your search."
+                : "Your conversations will appear here after your first message."}
+            </p>
+          )}
+        </Modal>
+      )}
+    </div>
+  );
+}

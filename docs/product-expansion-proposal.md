@@ -1,6 +1,6 @@
 # Roadmaps, Today, profile sources, and the app agent
 
-Current override (2026-11-10): the UI request promotes Projects to primary and authorizes visual redesign. Current navigation is Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview; Library contains Profile sources and Saved resources. See decisions.md and DESIGN.md. Navigation/visual deferral statements in the dated proposal below are historical.
+Current override (2026-11-10): the UI request promotes Projects to primary and authorizes visual redesign. Current navigation is Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview; Library contains Profile sources and Saved resources. See decisions.md and DESIGN.md. Navigation/visual deferral statements in the dated proposal below are historical.
 
 
 Implementation update (2026-11-10): the root application now implements the connected expansion flows described in [mvp-status.md](mvp-status.md). That status distinguishes working behavior from remaining calibration/integration gates; the proposal text below retains its historical design context.

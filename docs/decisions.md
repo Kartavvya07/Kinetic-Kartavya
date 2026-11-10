@@ -175,3 +175,26 @@ The user explicitly does not need workspaces at this point and requested removal
 The user requested a real Antigravity connection test, with OpenCode as fallback. Official Antigravity documentation explicitly provides headless application integration and ACP. The separately installed `agy` 1.5.4 passed a synthetic JSON response and Kynetic conversation → validated goal action → persisted temporary-database goal. This supersedes the earlier launcher-only finding for this machine.
 
 Use the documented stream-json CLI for the bounded conversation adapter, retaining native authentication and adding plan/sandbox controls. The alternative ACP transport is unnecessary for this one-turn contract. Enable Antigravity on the Agent page; keep module/adaptive/search and external-MCP compatibility claims separate. Do not install packages, change native auth/configuration or substitute the IDE launcher. OpenCode remains untested for real tasks in this revision because Antigravity succeeded.
+
+## Agent tab remake — 2026-11-10
+
+The user supplied Notion AI and Linear Agent references and authorized remaking Agent. Adopt a centered first-message composer with compact agent selection, optional context/profile controls, prompt starters and searchable saved history. Conversation titles derive from the first message instead of requiring a separate setup form. Preserve selected context, native authentication, action review/receipts, cancellation, retry and deletion. Retry a failed initial send against the already-created conversation with the same operation key. Keep the same shared services and database; no new provider integration or remote publishing is part of this visual/interaction change. See DESIGN.md for the implemented surface and mvp-status.md for validation.
+
+## Roadmaps naming and supporting copy — 2026-11-10
+
+Confirmed: the user wants one name for the goals/roadmaps section and its navigation tab, and removal of the sidebar device-storage note and Agent welcome storage/provider note. Implementation choice: use **Roadmaps** throughout navigation, heading, browser title and return links. Retain the existing goal-to-many-roadmaps relationship: a goal describes the outcome; roadmaps contain the steps. Explain that distinction in the empty state instead of presenting two collection totals. The single roadmap count follows the selected status filter.
+
+The user questioned Saved resources and the need for a finder, without explicitly requesting removal. Retain the supporting library and discovery flow for now; clarify that it stores selected learning sections, notes and read status for roadmap tasks. Moving access entirely into roadmaps/modules remains an optional navigation choice awaiting the user's preference. No service, schema, permissions or learning-evidence rules change.
+
+
+## Agent context controls and Documents — 2026-11-10
+
+Confirmed by design feedback: replace browser dropdown menus and checkbox appearance with custom controls; starter cards open selection overlays and send their request when started; Context becomes a drop-up with category overlays; rename Saved resources to Documents and show imported documents used by the app. This supersedes the earlier populate-only starter and Saved resources naming decisions.
+
+Implemented defaults: use staged selections for fresh module files grouped by project, included imported sources, saved document excerpts, goals, roadmaps and jobs. No automatic whole-project read. Goal/roadmap selections mark focus and retain disclosed app-control state. New conversation context supports optional document/goal/roadmap IDs without changing old context records. Document excerpts are bounded to eight sections of up to 3,000 characters each, and the existing total prompt byte limit still applies. Unselected learning documents no longer contribute searched excerpts to conversation prompts. Removing a selected learning document aborts and deletes dependent conversations/turns, matching private-source deletion behavior. Native profile/auth, reviewable plan changes and service-level action validation remain authoritative.
+
+Documents combines imported source records and saved learning documents at the existing `/resources` route. Existing import/review and resource-discovery/section-note flows remain available. No new binary document parser or provider integration is implied.
+
+## Change agent and model within a conversation — 2026-11-10
+
+Confirmed: the user can switch the coding agent mid-conversation and select its model. The conversation remains one saved thread. Adopted implementation: provider/profile/model are per-message snapshots; conversation defaults update only when a send is accepted. No in-flight switch or silent provider fallback. Empty model means native default; historical default runs are not assigned a guessed resolved model. Retry uses the original turn's choices. Additive side tables preserve existing conversations and turns, rather than rewriting their schemas or transcripts. The picker uses native Codex/Antigravity discovery and documented Claude aliases, supports custom IDs, and explains discovery failures. The existing source/action permissions, native authentication and bounded history remain authoritative.

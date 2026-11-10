@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -100,7 +101,7 @@ export function TodayPage() {
             <section className="panel next-list">
               <div className="activity">
                 <div className="object-icon">
-                  <Icon name="checklist" size={27} />
+                  <Icon name="quiz" size={27} />
                 </div>
                 <div>
                   <strong>Check your understanding</strong>
@@ -662,7 +663,7 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
                   href={`/assessments/${se.id}`}
                   key={se.id}
                 >
-                  <Icon name="checklist" />
+                  <Icon name="quiz" />
                   <div>
                     <strong>
                       {se.status === "graded"
@@ -722,7 +723,7 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
             <div className="row">
               <div className="field">
                 <label htmlFor="provider">Agent</label>
-                <select
+                <Select
                   id="provider"
                   name="provider"
                   required
@@ -740,14 +741,14 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
                   <option value="">Choose an agent</option>
                   <option value="codex">Codex</option>
                   <option value="claude">Claude Code (unverified)</option>
-                </select>
+                </Select>
               </div>
               <div className="field">
                 <label htmlFor="kind">Task</label>
-                <select id="kind" name="kind">
+                <Select id="kind" name="kind">
                   <option value="guidance">Explain this module</option>
                   <option value="topics">Propose catalog topics</option>
-                </select>
+                </Select>
               </div>
             </div>
             <small>
@@ -1125,7 +1126,7 @@ export function AssessmentPage({ sessionId }: { sessionId: string }) {
                     <label htmlFor="assistance">
                       Assistance used (self-declared)
                     </label>
-                    <select
+                    <Select
                       id="assistance"
                       value={assistance}
                       onChange={(e) => setAssistance(e.target.value)}
@@ -1134,7 +1135,7 @@ export function AssessmentPage({ sessionId }: { sessionId: string }) {
                       <option value="none">No help</option>
                       <option value="notes">Notes or documentation</option>
                       <option value="ai">AI or other coaching</option>
-                    </select>
+                    </Select>
                   </div>
                 )}
               </section>
@@ -1300,7 +1301,7 @@ export function HistoryPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <select
+        <Select
           aria-label="Filter by project"
           value={project}
           onChange={(e) => setProject(e.target.value)}
@@ -1311,8 +1312,8 @@ export function HistoryPage() {
               {p.name}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Filter by evidence"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -1321,7 +1322,7 @@ export function HistoryPage() {
           <option value="demonstrated">Demonstrated on a task</option>
           <option value="practice">Practice only</option>
           <option value="unknown">Not yet assessed</option>
-        </select>
+        </Select>
       </div>
       {tab === "Topics" ? (
         <div className="panel table-wrap">
@@ -1391,7 +1392,7 @@ export function HistoryPage() {
               className="activity"
               href={`/assessments/${h.session_id}`}
             >
-              <Icon name="clock" />
+              <Icon name="history" />
               <div>
                 <strong>
                   Submitted {s.modules.find((m) => m.id === h.module_id)?.name}{" "}
@@ -1424,7 +1425,7 @@ export function HistoryPage() {
               key={h.id}
               href={`/assessments/${h.session_id}`}
             >
-              <Icon name="clock" />
+              <Icon name="history" />
               <div>
                 <strong>
                   Submitted {s.modules.find((m) => m.id === h.module_id)?.name}{" "}

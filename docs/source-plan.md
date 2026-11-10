@@ -79,3 +79,6 @@ The shell, task/progress views, learning cards and Library presentation are auth
 ## Antigravity adapter provenance — 2026-11-10
 
 Fresh root-app changes in `src/agents/configured.ts` and `gateway.ts` follow installed `agy` 1.5.4 help and the official [headless protocol](https://antigravity.google/docs/cli/headless/). No code, tokens, native configuration or transcripts were copied. The existing conversation schema and validated action bridge are reused. `scripts/conversation-smoke.ts --antigravity` uses synthetic context and deletes its temporary Kynetic database. Native provider-managed synthetic session history may remain under that provider's retention policy.
+
+
+Agent context UI follow-up (2026-11-10): shared custom select, checkbox CSS, category/context picker, starter overlays and combined Documents library are fresh root-app code. No assets, controls or execution code were copied from `implementation/`, and no new UI dependency was installed.

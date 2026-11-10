@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
@@ -75,7 +76,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
             </label>
             <label>
               Work arrangement
-              <select
+              <Select
                 name="remote"
                 aria-label="Work arrangement"
                 defaultValue={s.careerPreferences.remote}
@@ -83,7 +84,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                 {["any", "remote", "hybrid", "onsite"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Explicit opportunity constraints
@@ -359,7 +360,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                   >
                     <div className="field">
                       <label htmlFor="module">Project example (optional)</label>
-                      <select id="module" name="module">
+                      <Select id="module" name="module">
                         <option value="">No selected module</option>
                         {s.modules
                           .filter((m) => !m.archived)
@@ -368,14 +369,14 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                               {m.name}
                             </option>
                           ))}
-                      </select>
+                      </Select>
                     </div>
                     <div className="field">
                       <label htmlFor="mode">Practice mode</label>
-                      <select id="mode" name="mode">
+                      <Select id="mode" name="mode">
                         <option value="practice">Without coaching</option>
                         <option value="coached">Coached practice</option>
-                      </select>
+                      </Select>
                     </div>
                   </ActionForm>
                 ) : (
@@ -490,7 +491,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                 <div className="two-columns">
                   <div className="field">
                     <label htmlFor={`topic-${r.id}`}>Topic mapping</label>
-                    <select
+                    <Select
                       id={`topic-${r.id}`}
                       name={`topic-${r.id}`}
                       defaultValue={r.topic || ""}
@@ -501,18 +502,18 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                           {t.title}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                   <div className="field">
                     <label htmlFor={`priority-${r.id}`}>Priority</label>
-                    <select
+                    <Select
                       id={`priority-${r.id}`}
                       name={`priority-${r.id}`}
                       defaultValue={r.priority}
                     >
                       <option value="required">Required</option>
                       <option value="preferred">Preferred</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
               </fieldset>
@@ -540,7 +541,7 @@ export function InterviewsPage() {
         <section className="panel activity-list">
           {s.interviews.map((i) => (
             <Link className="activity" key={i.id} href={`/interviews/${i.id}`}>
-              <Icon name="chat" size={27} />
+              <Icon name="interview" size={27} />
               <div>
                 <strong>{s.jobs.find((j) => j.id === i.job_id)?.title}</strong>
                 <p>
@@ -646,7 +647,7 @@ export function InterviewPage({ interviewId }: { interviewId: string }) {
           {qs[index].split(":")[0]}
         </span>
         <span>
-          <Icon name="chat" />
+          <Icon name="interview" />
           Question {index + 1} of {qs.length}
         </span>
         <span>
@@ -760,7 +761,7 @@ export function InterviewPage({ interviewId }: { interviewId: string }) {
               <label htmlFor="assistance">
                 Assistance used (self-declared)
               </label>
-              <select
+              <Select
                 id="assistance"
                 value={assistance}
                 onChange={(e) => {
@@ -772,7 +773,7 @@ export function InterviewPage({ interviewId }: { interviewId: string }) {
                 <option value="none">No help</option>
                 <option value="notes">Notes or documentation</option>
                 <option value="ai">AI or other coaching</option>
-              </select>
+              </Select>
             </div>
           )}
           <details className="panel feedback-criteria" open={!!saved}>

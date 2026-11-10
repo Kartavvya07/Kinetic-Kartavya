@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -102,7 +103,7 @@ export function RoadmapCard({
     <article className="learning-card">
       <div className="learning-card-top">
         <span className="course-symbol">
-          <Icon name="layers" size={22} />
+          <Icon name="roadmap" size={22} />
         </span>
         <span
           className={`state-label ${roadmap.status === "active" ? "is-active" : ""}`}
@@ -216,7 +217,7 @@ export function TaskRow({
           <label className="task-status-control">
             <span className="sr-only">Task status</span>
             <StatusMark state={state} />
-            <select
+            <Select
               aria-label="Task status"
               value={state}
               disabled={busy}
@@ -234,7 +235,7 @@ export function TaskRow({
                   {taskLabels[x]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <button
             className="icon-button ghost task-details-button"
@@ -322,13 +323,13 @@ export function TaskRow({
           >
             <label>
               Status
-              <select aria-label="Status" name="state" defaultValue={state}>
+              <Select aria-label="Status" name="state" defaultValue={state}>
                 {taskStates.map((x) => (
                   <option value={x} key={x}>
                     {taskLabels[x]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Blocker / completion note
@@ -414,7 +415,7 @@ function Scheduling({ onClose }: { onClose: () => void }) {
       >
         <label>
           Scheduling approach
-          <select
+          <Select
             aria-label="Scheduling approach"
             name="policy"
             value={policy}
@@ -425,11 +426,11 @@ function Scheduling({ onClose }: { onClose: () => void }) {
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label hidden={policy !== "focus"}>
           Focus roadmap
-          <select
+          <Select
             aria-label="Focus roadmap"
             name="focus"
             defaultValue={s.schedule.focusId || ""}
@@ -440,7 +441,7 @@ function Scheduling({ onClose }: { onClose: () => void }) {
                 {r.title}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {s.roadmaps.map((r, i) => (
           <fieldset key={r.id} className="schedule-fields">
@@ -677,7 +678,7 @@ export function AgendaPage() {
           resume.slice(0, 4).map((x) => (
             <Link className="resume-card" key={x.id} href={x.url}>
               <Icon
-                name={x.label === "Quiz" ? "checklist" : "chat"}
+                name={x.label === "Quiz" ? "quiz" : "interview"}
                 size={18}
               />
               <span>
@@ -818,7 +819,7 @@ export function AgendaPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
+          <Select
             aria-label="Filter by roadmap"
             value={filter}
             onChange={(e) => update("roadmap", e.target.value)}
@@ -829,8 +830,8 @@ export function AgendaPage() {
                 {r.title}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="Filter by task status"
             value={status}
             onChange={(e) => update("status", e.target.value)}
@@ -841,7 +842,7 @@ export function AgendaPage() {
                 {taskLabels[x]}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="muted">{filtered.length} tasks</span>
           {(search || filter !== "all" || status !== "all") && (
             <button
@@ -900,13 +901,12 @@ export function AgendaPage() {
                       <Icon name="arrow" size={15} />
                     </Link>
                     <Link className="button secondary" href="/projects">
-                      <Icon name="folder" size={15} />
+                      <Icon name="project" size={15} />
                       Add a project
                     </Link>
                   </div>
                   <small>
-                    Already have a draft? Open Goals/Roadmaps to review and
-                    adopt it.
+                    Already have a draft? Open Roadmaps to review and adopt it.
                   </small>
                 </div>
               )}
@@ -959,7 +959,7 @@ export function AgendaPage() {
                     href={`/roadmaps/${v.roadmap_id}`}
                     key={v.id}
                   >
-                    <Icon name="layers" size={18} />
+                    <Icon name="roadmap" size={18} />
                     <span>
                       <strong>
                         {s.roadmaps.find((r) => r.id === v.roadmap_id)?.title}

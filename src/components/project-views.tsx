@@ -264,26 +264,28 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     >
       {step === "choose" ? (
         <div className="choice-list">
-          {[
-            {
-              id: "open",
-              icon: "folder",
-              title: "Open local folder",
-              description: "Add an existing project from your computer",
-            },
-            {
-              id: "clone",
-              icon: "git",
-              title: "Clone from Git",
-              description: "Clone a remote repository to your computer",
-            },
-            {
-              id: "create",
-              icon: "plus",
-              title: "Create new project",
-              description: "Start with a new project folder",
-            },
-          ].map((choice) => (
+          {(
+            [
+              {
+                id: "open",
+                icon: "folder",
+                title: "Open local folder",
+                description: "Add an existing project from your computer",
+              },
+              {
+                id: "clone",
+                icon: "git",
+                title: "Clone from Git",
+                description: "Clone a remote repository to your computer",
+              },
+              {
+                id: "create",
+                icon: "plus",
+                title: "Create new project",
+                description: "Start with a new project folder",
+              },
+            ] as const
+          ).map((choice) => (
             <button
               className="choice"
               key={choice.id}
@@ -504,7 +506,7 @@ export function ProjectsPage() {
             return (
               <article className="project-row panel" key={project.id}>
                 <div className="object-icon">
-                  <Icon name="folder" size={25} />
+                  <Icon name="project" size={25} />
                 </div>
                 <Link
                   className="object-description"

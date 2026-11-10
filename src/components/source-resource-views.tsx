@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -135,7 +136,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
                   </label>
                   <label>
                     Interpretation
-                    <select
+                    <Select
                       aria-label="Interpretation"
                       value={c.stance}
                       onChange={(e) =>
@@ -155,7 +156,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
                         Claimed skill (unverified)
                       </option>
                       <option value="disputed">Disputed / correction</option>
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     Correction note
@@ -236,7 +237,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
         description="Bring your experience into focus. Review the claims you want to learn from."
       >
         <Link className="button secondary" href="/projects">
-          <Icon name="folder" size={15} />
+          <Icon name="project" size={15} />
           Project sources
         </Link>
         <Link className="button secondary" href="/skills">
@@ -272,7 +273,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
             >
               <label>
                 Source type
-                <select aria-label="Source type" name="kind">
+                <Select aria-label="Source type" name="kind">
                   {[
                     "resume",
                     "github",
@@ -283,7 +284,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
                   ].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Source name
@@ -320,7 +321,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
             </section>
           ))}
           {!s.profileSources.length && (
-            <Empty title="Your experience has a place here" icon="user">
+            <Empty title="Your experience has a place here" icon="profile">
               <p>
                 Add resume text or permitted profile exports to review your
                 skill claims. Sources are optional; you can start learning from
@@ -338,7 +339,7 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
 }
 export function ResourcesPage({ selectionId }: { selectionId?: string }) {
   const { s, act, busy } = useWorkspace();
-  const [tab, setTab] = useState("Saved sections");
+  const [tab, setTab] = useState("All documents");
   const [query, setQuery] = useState(""),
     [found, setFound] = useState<
       {
@@ -409,8 +410,8 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
   return (
     <>
       <PageHeader
-        title="Saved resources"
-        description="The exact section you need, connected to what you’re learning."
+        title="Documents"
+        description="Imported documents and saved learning material available as context across Kynetic."
       >
         <button onClick={() => setTab("Find & review")}>
           <Icon name="plus" size={15} />
@@ -418,10 +419,80 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
         </button>
       </PageHeader>
       <Tabs
-        items={["Saved sections", "Find & review", "Retrieved sources"]}
+        items={[
+          "All documents",
+          "Saved sections",
+          "Find & review",
+          "Retrieved sources",
+        ]}
         active={tab}
         onChange={setTab}
       />
+      {tab === "All documents" && (
+        <>
+          <div className="documents-intro">
+            <p>
+              Choose documents in Agent to share their excerpts. Imported claims
+              stay unverified until assessed.
+            </p>
+            <Link href="/profile" className="button secondary">
+              <Icon name="plus" size={15} />
+              Import a document
+            </Link>
+          </div>
+          {s.profileSources.length + s.learningResources.length === 0 ? (
+            <Empty title="Your documents, in one place" icon="file">
+              <p>
+                Import a resume or other source text, or save a learning
+                document. Review sources before including them as agent context.
+              </p>
+              <Link href="/profile" className="button secondary">
+                Import your first document
+              </Link>
+            </Empty>
+          ) : (
+            <div className="document-library">
+              {s.profileSources.map((doc) => (
+                <Link
+                  key={doc.id}
+                  href={`/profile/${doc.id}`}
+                  className="document-library-row"
+                >
+                  <Icon name="file" size={20} />
+                  <span>
+                    <strong>{doc.name}</strong>
+                    <small>
+                      {doc.kind} · version {doc.version} ·{" "}
+                      {doc.included
+                        ? "Available as context"
+                        : "Excluded from context"}
+                    </small>
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </Link>
+              ))}
+              {s.learningResources.map((doc) => (
+                <article key={doc.id} className="document-library-row">
+                  <Icon name="book" size={20} />
+                  <span>
+                    <strong>{doc.title}</strong>
+                    <small>
+                      Saved learning document · {doc.chunks.length} sections ·
+                      available as context
+                    </small>
+                  </span>
+                  <button
+                    className="secondary"
+                    onClick={() => setTab("Retrieved sources")}
+                  >
+                    View source
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      )}
       {tab === "Find & review" && (
         <div className="resource-discovery">
           <form
@@ -457,11 +528,11 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
             </label>
             <label>
               Requested depth
-              <select aria-label="Requested depth" name="depth">
+              <Select aria-label="Requested depth" name="depth">
                 <option>basic</option>
                 <option>applied</option>
                 <option>advanced</option>
-              </select>
+              </Select>
             </label>
             <button
               disabled={
@@ -664,7 +735,7 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
               </label>
               <label>
                 Resource format
-                <select name="format" aria-label="Resource format">
+                <Select name="format" aria-label="Resource format">
                   {[
                     "article",
                     "documentation",
@@ -674,7 +745,7 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
                   ].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Language
@@ -702,7 +773,7 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
               {s.resourceSelections.map((x) => (
                 <article className="saved-resource-card" key={x.id}>
                   <div className="block-heading">
-                    <Icon name="book" size={22} />
+                    <Icon name="bookmark" size={22} />
                     <span className="state-label">
                       {x.is_read ? "Read" : "To read"}
                     </span>
@@ -726,10 +797,11 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
               ))}
             </div>
           ) : (
-            <Empty title="Save the part that matters" icon="book">
+            <Empty title="Save the part that matters" icon="bookmark">
               <p>
-                Find a documentation section, article, or video chapter for your
-                learning outcome. Review it, then connect it to a roadmap task.
+                Keep documentation sections, articles and video chapters here
+                with your notes and read status. Find material when you need it,
+                then link a reviewed section to a roadmap task.
               </p>
               <button
                 className="secondary"
@@ -816,26 +888,26 @@ export function ComparisonPanel({ jobId }: { jobId?: string }) {
       >
         <label>
           Selected project
-          <select aria-label="Selected project" name="project" required>
+          <Select aria-label="Selected project" name="project" required>
             <option value="">Choose a project</option>
             {s.projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {!jobId && (
           <label>
             Explicit goal outcome
-            <select aria-label="Explicit goal outcome" name="goal" required>
+            <Select aria-label="Explicit goal outcome" name="goal" required>
               <option value="">Choose a goal</option>
               {s.goals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <button disabled={busy}>Compare selected project</button>

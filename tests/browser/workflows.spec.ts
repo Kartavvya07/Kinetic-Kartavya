@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 import {
   mkdtempSync,
   mkdirSync,
@@ -14,6 +14,32 @@ let directory: string,
   root: string,
   server: ChildProcess,
   connection: { origin: string; key: string };
+async function chooseOption(
+  control: Locator,
+  choice: string | { label: string },
+) {
+  control = control.and(control.page().getByRole("combobox"));
+  const label =
+    typeof choice === "string"
+      ? await control
+          .locator("..")
+          .locator("select")
+          .evaluate(
+            (el, value) =>
+              Array.from((el as HTMLSelectElement).options).find(
+                (option) => option.value === value,
+              )?.textContent || "",
+            choice,
+          )
+      : choice.label;
+  await control.click();
+  const listId = await control.getAttribute("aria-controls");
+  await control
+    .page()
+    .locator(`[id="${listId}"]`)
+    .getByRole("option", { name: label, exact: true })
+    .click();
+}
 async function expectNoHorizontalOverflow(page: Page) {
   await expect
     .poll(() =>
@@ -229,7 +255,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     .fill(
       "Record the operation key with the side effect in one transaction. A crash before acknowledgement may repeat the job; duplicates return the prior result.",
     );
-  await page.getByLabel("Assistance used").selectOption("none");
+  await chooseOption(page.getByLabel("Assistance used"), "none");
   await page.getByRole("button", { name: "Submit issued answers" }).click();
   await expect(
     page.getByRole("heading", { name: "Your feedback", exact: true }),
@@ -265,7 +291,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   await page
     .getByRole("button", { name: "Review requirements", exact: true })
     .click();
-  await page.getByLabel("Topic mapping").first().selectOption("idempotency");
+  await chooseOption(page.getByLabel("Topic mapping").first(), "idempotency");
   await page
     .getByRole("button", { name: "Adopt reviewed requirement set" })
     .click();
@@ -282,9 +308,9 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   await page
     .getByRole("button", { name: "Adopt this preparation plan" })
     .click();
-  await page
-    .getByLabel("Project example")
-    .selectOption({ label: "Background jobs" });
+  await chooseOption(page.getByLabel("Project example"), {
+    label: "Background jobs",
+  });
   await page.getByRole("button", { name: "Start text interview" }).click();
   await page
     .getByLabel("Your answer", { exact: true })
@@ -608,7 +634,7 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     "Agent",
     "Today",
     "Projects",
-    "Goals/Roadmaps",
+    "Roadmaps",
     "Jobs",
     "Skills",
     "Quiz",
@@ -650,16 +676,18 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("article")
-    .filter({
-      has: page.getByRole("heading", {
-        name: "Read and explain a Python function",
-        exact: true,
-      }),
-    })
-    .getByRole("combobox", { name: "Task status", exact: true })
-    .selectOption("done");
+  await chooseOption(
+    page
+      .getByRole("article")
+      .filter({
+        has: page.getByRole("heading", {
+          name: "Read and explain a Python function",
+          exact: true,
+        }),
+      })
+      .getByRole("combobox", { name: "Task status", exact: true }),
+    "done",
+  );
   await page.reload();
   await expect(
     page.getByText("1 / 1 required tasks complete", { exact: false }),
@@ -671,9 +699,10 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
       .getByLabel("Text or exported information")
       .fill("Python: synthetic claimed experience.");
     await page.getByRole("button", { name: "Import for review" }).click();
-    await page
-      .getByLabel("Interpretation", { exact: true })
-      .selectOption("claimed");
+    await chooseOption(
+      page.getByLabel("Interpretation", { exact: true }),
+      "claimed",
+    );
     await page
       .getByRole("button", { name: "Save source review", exact: true })
       .click();
@@ -694,9 +723,10 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   await page.getByRole("button", { name: "Start quiz", exact: true }).click();
   for (let i = 0; i < 8; i++) {
     await page.getByRole("radio").first().check();
-    await page
-      .getByLabel("Assistance used", { exact: true })
-      .selectOption("none");
+    await chooseOption(
+      page.getByLabel("Assistance used", { exact: true }),
+      "none",
+    );
     await page
       .getByRole("button", { name: "Submit answer", exact: true })
       .click();
@@ -723,9 +753,10 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     .getByRole("button", { name: "Start interview", exact: true })
     .click();
   await page.getByRole("radio").first().check();
-  await page
-    .getByLabel("Assistance used", { exact: true })
-    .selectOption("notes");
+  await chooseOption(
+    page.getByLabel("Assistance used", { exact: true }),
+    "notes",
+  );
   await page
     .getByRole("button", { name: "Submit answer", exact: true })
     .click();
@@ -749,17 +780,30 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   );
   await page.goto(`${connection.origin}/agent`);
   await page
-    .getByLabel("Conversation title", { exact: true })
+    .getByLabel("Message", { exact: true })
     .fill("Synthetic saved planning");
+  await page.getByRole("button", { name: "Context", exact: true }).click();
   await page
-    .getByText("Agent profile & selected context", { exact: false })
+    .locator(".agent-context-menu")
+    .getByRole("button", { name: "Documents", exact: true })
     .click();
   await page
-    .getByRole("checkbox", { name: "Resume Beta", exact: true })
+    .getByRole("dialog")
+    .getByRole("checkbox", { name: /Resume Beta/ })
     .check();
   await page
-    .getByRole("button", { name: "Start conversation", exact: true })
+    .getByRole("dialog")
+    .getByRole("button", { name: "Use selected context" })
     .click();
+  // UI persistence does not require calling a real configured provider.
+  await page.route("**/api/action", async (route) => {
+    if (route.request().postDataJSON().op === "conversation.send")
+      await route.fulfill({ json: { ok: true } });
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await page.waitForURL(/\/agent\/[^/]+$/);
+  await page.unroute("**/api/action");
   await expect(
     page.getByRole("heading", {
       name: "Synthetic saved planning",
@@ -902,10 +946,10 @@ test("tracking views share task state, prerequisites, notes, history and schedul
   await page
     .getByLabel("Blocker / completion note", { exact: true })
     .fill("Need an example of a repeated side effect.");
-  await page
-    .getByRole("dialog")
-    .getByLabel("Status", { exact: true })
-    .selectOption("blocked");
+  await chooseOption(
+    page.getByRole("dialog").getByLabel("Status", { exact: true }),
+    "blocked",
+  );
   await page.getByRole("button", { name: "Save task", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
@@ -915,12 +959,14 @@ test("tracking views share task state, prerequisites, notes, history and schedul
     }),
   ).toBeVisible();
   await page.getByRole("tab", { name: "List", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Filter by roadmap", exact: true })
-    .selectOption(roadmap.id);
-  await page
-    .getByRole("combobox", { name: "Filter by task status", exact: true })
-    .selectOption("blocked");
+  await chooseOption(
+    page.getByRole("combobox", { name: "Filter by roadmap", exact: true }),
+    roadmap.id,
+  );
+  await chooseOption(
+    page.getByRole("combobox", { name: "Filter by task status", exact: true }),
+    "blocked",
+  );
   await expect(page.locator(".tracked-task")).toHaveCount(1);
   await page
     .getByRole("textbox", { name: "Search tasks", exact: true })
@@ -939,12 +985,14 @@ test("tracking views share task state, prerequisites, notes, history and schedul
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
   await expect(progress).toHaveAttribute("aria-valuemax", "2");
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Scheduling approach", exact: true })
-    .selectOption("focus");
-  await page
-    .getByLabel("Focus roadmap", { exact: true })
-    .selectOption(roadmap.id);
+  await chooseOption(
+    page.getByRole("combobox", { name: "Scheduling approach", exact: true }),
+    "focus",
+  );
+  await chooseOption(
+    page.getByLabel("Focus roadmap", { exact: true }),
+    roadmap.id,
+  );
   await page
     .getByRole("button", { name: "Save scheduling", exact: true })
     .click();
@@ -996,6 +1044,242 @@ test("tracking views share task state, prerequisites, notes, history and schedul
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("agent composer keeps selected context and recovers a failed first send without duplicating the conversation", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  const state = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (!state.preferences)
+    await page.request.post(`${connection.origin}/api/action`, {
+      headers: { origin: connection.origin },
+      data: { op: "setup", name: "Synthetic agent UI", defaultAgent: "none" },
+    });
+  await page.goto(`${connection.origin}/agent`);
+  await expect(
+    page.getByRole("button", { name: "Send message", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Plan my learning", exact: false })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Plan my learning" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Synthetic composer recovery");
+  await chooseOption(page.getByLabel("Installed agent"), "antigravity");
+  await page.getByRole("button", { name: "Context", exact: true }).click();
+  await page
+    .getByLabel("Native profile / agent name (optional)")
+    .fill("synthetic-profile");
+  await page
+    .getByLabel("Carry out requested goal, task, and scheduling actions")
+    .uncheck();
+  await page.getByRole("button", { name: "Context", exact: true }).click();
+  await capture(page, "test-results/agent-composer-desktop.png");
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectNoHorizontalOverflow(page);
+    await expect(
+      page.getByRole("button", { name: "Send message", exact: true }),
+    ).toBeVisible();
+    if (width === 390)
+      await capture(page, "test-results/agent-composer-mobile.png");
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const sends: {
+    conversationId: string;
+    key: string;
+    message: string;
+    executeRequested: boolean;
+  }[] = [];
+  let creates = 0;
+  await page.route("**/api/action", async (route) => {
+    const operation = route.request().postDataJSON();
+    if (operation.op === "conversation.create") {
+      creates++;
+      await route.continue();
+    } else if (operation.op === "conversation.send") {
+      sends.push(operation);
+      await route.fulfill(
+        sends.length === 1
+          ? {
+              status: 503,
+              json: {
+                error: "Synthetic provider unavailable. Retry your message.",
+              },
+            }
+          : { json: { ok: true } },
+      );
+    } else await route.continue();
+  });
+  await page.getByLabel("Message", { exact: true }).press("Shift+Enter");
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue(
+    "Synthetic composer recovery\n",
+  );
+  await page.getByLabel("Message", { exact: true }).press("Enter");
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "Synthetic provider unavailable",
+  );
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue(
+    "Synthetic composer recovery\n",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Installed agent" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await page.waitForURL(/\/agent\/[^/]+$/);
+  expect(creates).toBe(1);
+  expect(sends).toHaveLength(2);
+  expect(sends[0]).toEqual(sends[1]);
+  expect(sends[1].executeRequested).toBe(false);
+  const conversation = (
+    await (await page.request.get(`${connection.origin}/api/state`)).json()
+  ).conversations.find(
+    (item: { id: string }) => item.id === sends[1].conversationId,
+  );
+  expect(conversation.provider).toBe("antigravity");
+  expect(conversation.profile).toBe("synthetic-profile");
+  expect(JSON.parse(conversation.context)).toEqual({
+    moduleIds: [],
+    sourceIds: [],
+    jobIds: [],
+    documentIds: [],
+    goalIds: [],
+    roadmapIds: [],
+  });
+  await page.unroute("**/api/action");
+  await expect(
+    page.getByRole("heading", {
+      name: "Synthetic composer recovery",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page
+    .getByLabel("Search conversations")
+    .fill("No matching synthetic conversation");
+  await expect(
+    page.getByText("No conversations match your search."),
+  ).toBeVisible();
+  await page
+    .getByLabel("Search conversations")
+    .fill("Synthetic composer recovery");
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: /Synthetic composer recovery/ })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Context", exact: true }).click();
+  await expect(
+    page.getByLabel("Native profile / agent name (optional)"),
+  ).toHaveValue("synthetic-profile");
+  await page.getByRole("button", { name: "Context", exact: true }).click();
+
+  // Exercise the redesigned thread without invoking a model or applying a real action.
+  const turnId = crypto.randomUUID();
+  let turnStatus = "running";
+  let applied = false;
+  const threadOperations: string[] = [];
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    const current = await response.json();
+    current.conversationTurns.push({
+      id: turnId,
+      conversation_id: conversation.id,
+      operation_key: crypto.randomUUID(),
+      message: "Help me plan what to learn next.",
+      status: turnStatus,
+      response:
+        turnStatus === "succeeded"
+          ? "Let’s start with your goal, then work out the next useful step. You can review the proposed action below."
+          : null,
+      actions: JSON.stringify([
+        {
+          operation: JSON.stringify({
+            op: "goal.save",
+            title: "Synthetic learning goal",
+            outcome: "Explain a project module",
+            depth: "basic",
+          }),
+          reason: "Save the learning goal you requested.",
+        },
+      ]),
+      error: null,
+      created: new Date().toISOString(),
+      updated: new Date().toISOString(),
+    });
+    if (applied)
+      current.actionReceipts.push({
+        turn_id: turnId,
+        action_index: 0,
+        result: "Synthetic goal saved",
+      });
+    await route.fulfill({ json: current });
+  });
+  await page.route("**/api/action", async (route) => {
+    const operation = route.request().postDataJSON();
+    if (operation.op === "conversation.models") {
+      await route.fulfill({ json: { models: [], source: "unavailable" } });
+      return;
+    }
+    threadOperations.push(operation.op);
+    expect(operation.turnId).toBe(turnId);
+    if (operation.op === "conversation.cancel") turnStatus = "cancelled";
+    else if (operation.op === "conversation.retry") turnStatus = "succeeded";
+    else if (operation.op === "conversation.apply") {
+      expect(operation.index).toBe(0);
+      applied = true;
+    } else throw new Error(`Unexpected thread action: ${operation.op}`);
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Send to Antigravity", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Cancel agent turn", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Retry with current context", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Let’s start with your goal, then work out the next useful step.",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await page.getByText("Inspect proposed action", { exact: true }).click();
+  await expect(page.locator(".agent-action pre")).toContainText(
+    "Synthetic learning goal",
+  );
+  await page
+    .getByRole("button", { name: "Apply this reviewed action", exact: true })
+    .click();
+  await expect(
+    page.getByText("Actual action result: Synthetic goal saved", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(threadOperations).toEqual([
+    "conversation.cancel",
+    "conversation.retry",
+    "conversation.apply",
+  ]);
+  await capture(page, "test-results/agent-conversation-desktop.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/agent-conversation-mobile.png");
+});
+
 test("navigation preserves the workspace without startup flashes or tab round trips", async ({
   page,
 }) => {
@@ -1044,7 +1328,7 @@ test("navigation preserves the workspace without startup flashes or tab round tr
   for (const name of [
     "Today",
     "Projects",
-    "Goals/Roadmaps",
+    "Roadmaps",
     "Skills",
     "Quiz",
     "Interview",
@@ -1096,4 +1380,403 @@ test("navigation preserves the workspace without startup flashes or tab round tr
         ).kyneticNavigationTest.startupFlashes,
     ),
   ).toBe(0);
+});
+
+test("agent starters send selected context and context drop-up opens focused overlays", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  const base = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (!base.preferences)
+    await page.request.post(`${connection.origin}/api/action`, {
+      headers: { origin: connection.origin },
+      data: { op: "setup", name: "Synthetic pickers", defaultAgent: "none" },
+    });
+  const ids = {
+    project: crypto.randomUUID(),
+    module: crypto.randomUUID(),
+    source: crypto.randomUUID(),
+    document: crypto.randomUUID(),
+    goal: crypto.randomUUID(),
+    roadmap: crypto.randomUUID(),
+    job: crypto.randomUUID(),
+  };
+  let conversation: Record<string, unknown> | null = null;
+  const creates: Record<string, unknown>[] = [],
+    sends: Record<string, unknown>[] = [];
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    state.projects = [{ id: ids.project, name: "Picker project" }];
+    state.modules = [
+      {
+        id: ids.module,
+        project_id: ids.project,
+        name: "Picker module",
+        fresh: true,
+        archived: 0,
+        paths: '["worker.ts"]',
+      },
+    ];
+    state.profileSources = [
+      {
+        id: ids.source,
+        name: "Picker resume",
+        kind: "resume",
+        included: 1,
+        version: 1,
+      },
+    ];
+    state.learningResources = [
+      {
+        id: ids.document,
+        title: "Picker document",
+        chunks: [
+          {
+            id: "section",
+            heading: "Retries",
+            locator: "https://example.com#retries",
+          },
+        ],
+      },
+    ];
+    state.goals = [
+      { id: ids.goal, title: "Picker goal", outcome: "Understand retries" },
+    ];
+    state.roadmaps = [
+      {
+        id: ids.roadmap,
+        title: "Picker roadmap",
+        goal_id: ids.goal,
+        status: "active",
+      },
+    ];
+    state.jobs = [{ id: ids.job, title: "Picker job" }];
+    state.conversations = conversation ? [conversation] : [];
+    state.conversationTurns = [];
+    await route.fulfill({ json: state });
+  });
+  await page.route("**/api/action", async (route) => {
+    const op = route.request().postDataJSON();
+    if (op.op === "conversation.create") {
+      creates.push(op);
+      conversation = {
+        id: crypto.randomUUID(),
+        title: op.title,
+        provider: op.provider,
+        profile: op.profile,
+        model: op.model || "",
+        context: JSON.stringify({
+          moduleIds: op.moduleIds,
+          sourceIds: op.sourceIds,
+          jobIds: op.jobIds,
+          documentIds: op.documentIds,
+          goalIds: op.goalIds,
+          roadmapIds: op.roadmapIds,
+        }),
+        created: new Date().toISOString(),
+      };
+      await route.fulfill({ json: { id: conversation.id } });
+    } else if (op.op === "conversation.send") {
+      sends.push(op);
+      await route.fulfill({ json: { id: crypto.randomUUID() } });
+    } else if (op.op === "conversation.models")
+      await route.fulfill({ json: { models: [], source: "unavailable" } });
+    else await route.continue();
+  });
+  await page.goto(`${connection.origin}/agent`);
+  const provider = page.getByRole("combobox", { name: "Installed agent" });
+  await provider.focus();
+  await provider.press("Enter");
+  await expect(
+    page.getByRole("listbox", { name: "Installed agent" }),
+  ).toBeVisible();
+  await provider.press("End");
+  await provider.press("Enter");
+  await expect(provider).toContainText("Antigravity");
+  await provider.press("Enter");
+  await provider.press("Escape");
+  await expect(provider).toBeFocused();
+  await expect(provider).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Context", exact: true }).click();
+  const dropup = page.locator(".agent-context-menu");
+  await expect(dropup).toBeVisible();
+  const buttonBounds = await page
+    .getByRole("button", { name: "Context", exact: true })
+    .boundingBox();
+  const menuBounds = await dropup.boundingBox();
+  expect(menuBounds!.y).toBeLessThan(buttonBounds!.y);
+  await capture(page, "test-results/agent-context-dropup.png");
+  await dropup.getByRole("button", { name: "Documents", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("checkbox", { name: /Picker resume/ }).check();
+  await dialog.getByRole("checkbox", { name: /Picker document/ }).check();
+  expect(
+    await dialog
+      .getByRole("checkbox", { name: /Picker document/ })
+      .evaluate((el) => getComputedStyle(el).appearance),
+  ).toBe("none");
+  await dialog.getByRole("button", { name: "Use selected context" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Context · 2", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Context · 2", exact: true }).click();
+  await dropup.getByRole("button", { name: "Documents", exact: true }).click();
+  await expect(
+    dialog.getByRole("checkbox", { name: /Picker document/ }),
+  ).toBeChecked();
+  await dialog.getByRole("checkbox", { name: /Picker document/ }).uncheck();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: /Understand a project/ }).click();
+  await dialog.getByRole("checkbox", { name: /Picker module/ }).check();
+  await capture(page, "test-results/agent-starter-project.png");
+  await dialog.getByRole("button", { name: "Start conversation" }).click();
+  await page.waitForURL(/\/agent\/[^/]+$/);
+  expect(creates[0]).toMatchObject({
+    provider: "antigravity",
+    moduleIds: [ids.module],
+    sourceIds: [ids.source],
+    documentIds: [ids.document],
+  });
+  expect(sends).toHaveLength(1);
+  expect(sends[0].message).toContain("Picker module");
+  for (const item of [
+    {
+      card: "Plan my learning",
+      category: "Roadmaps",
+      checkbox: "Picker roadmap",
+      key: "roadmapIds",
+      id: ids.roadmap,
+    },
+    {
+      card: "Prepare for an interview",
+      category: "Jobs",
+      checkbox: "Picker job",
+      key: "jobIds",
+      id: ids.job,
+    },
+  ]) {
+    conversation = null;
+    await page.goto(`${connection.origin}/agent`);
+    await page.getByRole("button", { name: new RegExp(item.card) }).click();
+    await dialog
+      .getByRole("button", { name: item.category, exact: true })
+      .click();
+    await dialog
+      .getByRole("checkbox", { name: new RegExp(item.checkbox) })
+      .check();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(page);
+    await expect(
+      dialog.getByRole("button", { name: "Start conversation" }),
+    ).toBeInViewport();
+    await capture(page, `test-results/agent-starter-${item.key}-mobile.png`);
+    await dialog.getByRole("button", { name: "Start conversation" }).click();
+    await page.waitForURL(/\/agent\/[^/]+$/);
+    expect(creates.at(-1)?.[item.key]).toEqual([item.id]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  expect(sends).toHaveLength(3);
+  await page.goto(`${connection.origin}/resources`);
+  await expect(
+    page.getByRole("heading", { name: "Documents", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /Picker resume/ })).toBeVisible();
+  await expect(
+    page.getByText("Picker document", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("select:visible")).toHaveCount(0);
+});
+
+test("conversation composer switches agents and models without relabelling earlier replies", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  const initial = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (!initial.preferences)
+    await page.request.post(`${connection.origin}/api/action`, {
+      headers: { origin: connection.origin },
+      data: { op: "setup", name: "Synthetic switching", defaultAgent: "none" },
+    });
+  const created = await page.request.post(`${connection.origin}/api/action`, {
+    headers: { origin: connection.origin },
+    data: {
+      op: "conversation.create",
+      title: "Synthetic agent switching",
+      provider: "codex",
+      profile: "",
+      model: "synthetic-code",
+      moduleIds: [],
+      sourceIds: [],
+      jobIds: [],
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const { id } = await created.json();
+  let current = { provider: "codex", profile: "", model: "synthetic-code" };
+  const turns: Record<string, unknown>[] = [
+    {
+      id: crypto.randomUUID(),
+      conversation_id: id,
+      message: "Original question",
+      status: "succeeded",
+      response: "Original Codex explanation",
+      actions: "[]",
+      provider: "codex",
+      profile: "",
+      model: "synthetic-code",
+    },
+  ];
+  const sends: Record<string, unknown>[] = [];
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    state.conversations = state.conversations.map((c: { id: string }) =>
+      c.id === id ? { ...c, ...current } : c,
+    );
+    state.conversationTurns.push(...turns);
+    await route.fulfill({ json: state });
+  });
+  await page.route("**/api/action", async (route) => {
+    const data = route.request().postDataJSON();
+    if (data.op === "conversation.models") {
+      if (data.provider === "codex")
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      await route.fulfill({
+        json:
+          data.provider === "claude"
+            ? {
+                source: "aliases",
+                models: [
+                  { id: "sonnet", label: "Sonnet" },
+                  { id: "opus", label: "Opus" },
+                ],
+              }
+            : data.provider === "antigravity"
+              ? { source: "unavailable", models: [] }
+              : {
+                  source: "installed",
+                  models: [{ id: "synthetic-code", label: "Synthetic Code" }],
+                },
+      });
+    } else if (data.op === "conversation.send") {
+      sends.push(data);
+      current = {
+        provider: data.provider,
+        profile: data.profile,
+        model: data.model,
+      };
+      const turn = {
+        id: crypto.randomUUID(),
+        conversation_id: id,
+        message: data.message,
+        status: sends.length === 1 ? "running" : "succeeded",
+        response: sends.length === 1 ? null : "Synthetic custom-model response",
+        actions: "[]",
+        ...current,
+      };
+      turns.push(turn);
+      await route.fulfill({ json: { id: turn.id } });
+    } else await route.continue();
+  });
+  const choose = async (label: string, option: string) => {
+    await page.getByRole("combobox", { name: label, exact: true }).click();
+    await page
+      .getByRole("listbox", { name: label, exact: true })
+      .getByRole("option", { name: option, exact: true })
+      .click();
+  };
+  await page.goto(`${connection.origin}/agent/${id}`);
+  await expect(
+    page.getByText("Original Codex explanation", { exact: true }),
+  ).toBeVisible();
+  await choose("Installed agent", "Claude Code");
+  await choose("Model", "Sonnet");
+  await expect(
+    page.getByRole("combobox", { name: "Model", exact: true }),
+  ).toContainText("Sonnet");
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Follow up with another agent");
+  await page
+    .getByRole("button", { name: "Send to Claude Code", exact: true })
+    .click();
+  await expect(page.locator(".agent-turn")).toHaveCount(2);
+  await expect(
+    page.getByRole("combobox", { name: "Installed agent" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("combobox", { name: "Model", exact: true }),
+  ).toBeDisabled();
+  expect(sends[0]).toMatchObject({
+    provider: "claude",
+    model: "sonnet",
+    profile: "",
+    conversationId: id,
+  });
+  await expect(
+    page.locator(".agent-turn").first().locator(".agent-response-heading"),
+  ).toContainText("Codex");
+  await expect(
+    page.locator(".agent-turn").first().locator(".agent-turn-model"),
+  ).toHaveText("synthetic-code");
+  turns[1].status = "succeeded";
+  turns[1].response = "Synthetic Sonnet follow-up";
+  await page.reload();
+  await expect(
+    page.getByRole("combobox", { name: "Installed agent" }),
+  ).toContainText("Claude Code");
+  await expect(
+    page.getByRole("combobox", { name: "Model", exact: true }),
+  ).toContainText(/Sonnet|sonnet/);
+  await expect(page.getByText("Synthetic Sonnet follow-up")).toBeVisible();
+  await choose("Model", "Custom model…");
+  await page
+    .getByLabel("Custom model ID", { exact: true })
+    .fill("vendor/custom-model");
+  await choose("Installed agent", "Antigravity");
+  await expect(
+    page.getByRole("combobox", { name: "Model", exact: true }),
+  ).toContainText("Agent default");
+  await expect(
+    page.getByText("Model list unavailable.", { exact: false }),
+  ).toBeVisible();
+  await choose("Installed agent", "Claude Code");
+  await expect(page.getByLabel("Custom model ID", { exact: true })).toHaveValue(
+    "vendor/custom-model",
+  );
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Continue with my custom model");
+  await page
+    .getByRole("button", { name: "Send to Claude Code", exact: true })
+    .click();
+  await expect(page.locator(".agent-turn")).toHaveCount(3);
+  expect(sends[1]).toMatchObject({
+    provider: "claude",
+    model: "vendor/custom-model",
+    conversationId: id,
+  });
+  await expect(
+    page.locator(".agent-turn").nth(1).locator(".agent-turn-model"),
+  ).toHaveText("sonnet");
+  await expect(
+    page.locator(".agent-turn").last().locator(".agent-turn-model"),
+  ).toHaveText("vendor/custom-model");
+  await capture(page, "test-results/agent-models-desktop.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await choose("Model", "Agent default");
+  await page.getByRole("combobox", { name: "Installed agent" }).click();
+  await expect(
+    page.getByRole("listbox", { name: "Installed agent" }),
+  ).toBeVisible();
+  await capture(page, "test-results/agent-models-mobile.png");
+  await page.keyboard.press("Escape");
 });

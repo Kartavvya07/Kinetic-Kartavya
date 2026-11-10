@@ -8,21 +8,21 @@ The latest 2026-11-09 requirements below define the expanded target; [product-ex
 
 ## Page inventory
 
-The eight primary tabs and their order are confirmed: **Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
+The eight primary tabs and their order are confirmed: **Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
 
 | Page                         | Proposed route                                     | Responsibilities                                                                                                                          |
 | ---------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Agent                     | /agent and /agent/{conversationId}                 | Configured installed-agent conversation, planning and validated actions across the app; saved context, results, cancellation and recovery |
 | 2. Today                     | /today                                             | Actionable tasks, active roadmaps, goal completion, resume, blockers and chosen scheduling approach                                       |
-| 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Sources, Goals/Roadmaps and Jobs; no separate project-progress tracker |
-| 4. Goals/Roadmaps            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
+| 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Sources, Roadmaps and Jobs; no separate project-progress tracker |
+| 4. Roadmaps            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
 | 5. Jobs                      | /jobs and /jobs/{jobId}                            | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and later supplied discovery tool                        |
 | 6. Skills                    | /skills and /skills/{topicId}                      | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history  |
 | 7. Quiz (assessment)         | /quiz and /quiz/{sessionId}                        | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry                    |
 | 8. Interview                 | /interview and /interview/{sessionId}              | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks                         |
 | Supporting: Setup            | /setup                                             | Procedural workspace/agent setup and skippable sources/goals; no required position/title                                                  |
 | Supporting: Profile sources  | /profile                                           | Multiple resumes and imported profile context; review, conflicts, refresh and removal, without a resume builder         |
-| Supporting: Saved resources | /resources and resource detail | Reviewed learning sections, discovery, public retrieval, suitability review, notes and read state |
+| Supporting: Documents | /resources and resource detail | Reviewed learning sections, discovery, public retrieval, suitability review, notes and read state |
 | Supporting: Settings         | /settings                                          | Agents, grants, runs, local data and diagnostics; theme switching deferred                                                                |
 
 Module details, resources, results and source reviews are nested/supporting views. Projects is primary under the 2026-11-10 correction. No separate curriculum browser, ready-made roadmap library or assessment hub is required. Each screen must contain actual relevant work and functioning controls, rather than unrelated dashboard sections.
@@ -112,3 +112,12 @@ Settings support portable export and tested backup/restore. Deletion clearly dis
 The later supplied UI references authorize this interface revision. Projects now supports Open local folder, Clone from Git (HTTPS), Create new project, search and list/grid views. Clone/create always use a new chosen folder and refuse existing destinations. Folder selection has a desktop native dialog and browser directory chooser; connecting a root does not capture all files. Clones show persisted task state, cancellation and retry paths.
 
 Project detail has Modules, Project files and Activity tabs, metadata editing and confirmed Kynetic-record removal. Module add/refresh has a scoped file browser and manual relative-path input. Module metadata editing requires a new plan; archive/restore preserves history. The other primary pages use the same dark navigation, tabs, evidence tables and question/feedback layouts. Interview drafts and their active question persist before final submission.
+
+
+### Agent context and starter interactions
+
+Context opens a drop-up category menu with project/module, document, goal, roadmap and job selection overlays. Selections are staged until applied; cancellation preserves prior choices. Starter overlays focus on the clicked workflow and Start conversation submits its prompt directly. Documents lists imported sources and saved learning documents, with visible inclusion status and links to existing review/import flows. Custom combobox/listbox menus and authored checkboxes replace browser-default appearance throughout the app.
+
+### Agent and model controls
+
+Agent and Model are selectable in both new and existing conversation composers. Switching keeps the thread and selected context; per-agent model/profile draft choices are remembered while the page is open. Choices lock during sending or a queued/running turn. Installed model catalogs, native Claude aliases, Agent default and custom IDs are distinguished, with loading, unavailable-reason and retry states. The last accepted choice survives reopening. Each response displays its own agent and requested model; Agent default explicitly leaves resolution to native configuration. Retry retains that turn's execution choices and current eligible context. No new provider, model-access or authentication entitlement is implied.

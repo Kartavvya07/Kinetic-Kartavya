@@ -8,7 +8,8 @@ import { ModulePage, AssessmentPage } from "./learning-views";
 import { JobsPage, InterviewsPage, InterviewPage } from "./career-views";
 import { AgendaPage, RoadmapsPage } from "./planning-views";
 import { SourcesPage, ResourcesPage } from "./source-resource-views";
-import { AgentPage, SkillsPage, PracticePage } from "./practice-agent-views";
+import { SkillsPage, PracticePage } from "./practice-agent-views";
+import { AgentPage } from "./agent-view";
 import { SetupPage, SettingsPage } from "./settings-views";
 export default function Workspace() {
   const route = usePathname(),
@@ -129,15 +130,15 @@ export default function Workspace() {
     job = s.jobs.find((j) => j.id === parts[1]),
     interview = s.interviews.find((i) => i.id === parts[1]);
   const nav = [
-    { url: "/agent", label: "Agent", icon: "spark" },
-    { url: "/today", label: "Today", icon: "calendar" },
-    { url: "/projects", label: "Projects", icon: "folder" },
-    { url: "/roadmaps", label: "Goals/Roadmaps", icon: "layers" },
+    { url: "/agent", label: "Agent", icon: "agent" },
+    { url: "/today", label: "Today", icon: "today" },
+    { url: "/projects", label: "Projects", icon: "project" },
+    { url: "/roadmaps", label: "Roadmaps", icon: "roadmap" },
     { url: "/jobs", label: "Jobs", icon: "briefcase" },
-    { url: "/skills", label: "Skills", icon: "book" },
-    { url: "/quiz", label: "Quiz", icon: "checklist" },
-    { url: "/interview", label: "Interview", icon: "chat" },
-  ];
+    { url: "/skills", label: "Skills", icon: "skills" },
+    { url: "/quiz", label: "Quiz", icon: "quiz" },
+    { url: "/interview", label: "Interview", icon: "interview" },
+  ] as const;
   const onboarding = !s.preferences;
   const content = onboarding ? (
     <SetupPage />
@@ -209,7 +210,7 @@ export default function Workspace() {
             aria-expanded={mobile}
             onClick={() => setMobile(!mobile)}
           >
-            <Icon name="list" />
+            <Icon name="menu" />
           </button>
           {!onboarding && (
             <>
@@ -239,23 +240,15 @@ export default function Workspace() {
                   aria-current={parts[0] === "resources" ? "page" : undefined}
                 >
                   <Icon name="book" size={17} />
-                  Saved resources
+                  Documents
                 </Link>
                 <Link
                   href="/profile"
                   aria-current={parts[0] === "profile" ? "page" : undefined}
                 >
-                  <Icon name="user" size={17} />
+                  <Icon name="profile" size={17} />
                   Profile sources
                 </Link>
-              </div>
-              <div className="sidebar-note">
-                <Icon name="lock" size={14} />
-                <span>
-                  Built around your projects.
-                  <br />
-                  <small>Stored on this device.</small>
-                </span>
               </div>
               <Link
                 className="sidebar-utility"

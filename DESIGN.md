@@ -4,11 +4,13 @@ The 2026-11-10 redesign is an **Operate** surface: a working learning workspace.
 
 ## Navigation and product structure
 
-Eight primary destinations, in order: **Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview**. Projects is primary because learning from selected project code is central to Kynetic. The Library group contains **Saved resources** (`/resources`) and **Profile sources** (`/profile`); Settings is a direct link at the bottom of the sidebar. Resource sections also link directly from tasks/modules. Project files stay in Projects; resume/profile imports stay in Profile sources. Existing module, assessment and plural interview deep links remain valid.
+Eight primary destinations, in order: **Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview**. Projects is primary because learning from selected project code is central to Kynetic. The Library group contains **Saved resources** (`/resources`) and **Profile sources** (`/profile`); Settings is a direct link at the bottom of the sidebar. Resource sections also link directly from tasks/modules. Project files stay in Projects; resume/profile imports stay in Profile sources. Existing module, assessment and plural interview deep links remain valid.
 
 Today defaults to **Overview**, with **Board, List, Progress and Activity** views. Overview puts adopted learning paths and actionable tasks first; scheduling is a focused dialog. Board and List share persistent task state, search and roadmap/status filters. Skipped tasks get a board lane when present. Progress shows required-work completion per goal/roadmap/milestone. Activity retains updates for retired tasks and paused/archived plans, within the service's latest-500-event bound. Filters and Today view have URL state; switching views clears filters to avoid hidden scope.
 
-Roadmaps use goal groups and learning cards, status filters, a goal editor dialog, and Tasks/Progress/Revisions/Project context detail tabs. Changes remain proposals until adopted. Skills separates sourced claims, assessment results and module history. Quiz/Interview setup has core scope controls, optional selected context and saved sessions. Agent setup similarly separates the conversation from optional context and saved conversations. Library resources separates saved sections, discovery/review and retrieved sources.
+Roadmaps use goal groups and learning cards, status filters, a goal editor dialog, and Tasks/Progress/Revisions/Project context detail tabs. Changes remain proposals until adopted. Skills separates sourced claims, assessment results and module history. Quiz/Interview setup has core scope controls, optional selected context and saved sessions. Agent uses a centered first-message composer, optional context drawer and searchable conversation-history dialog. Library resources separates saved sections, discovery/review and retrieved sources.
+
+The Roadmaps heading, navigation and browser title use one name. Goals remain outcome groups within that page; roadmaps contain their task sequences. The collection shows a single roadmap count for the current status filter. The sidebar device-storage note and Agent welcome storage/provider note are removed; Settings stays at the sidebar bottom. Saved resources describes its practical role as a library of learning sections, notes and reading progress for roadmap tasks.
 
 ## Visual system
 
@@ -21,6 +23,8 @@ Roadmaps use goal groups and learning cards, status filters, a goal editor dialo
 - Phone layouts replace the sidebar with labelled expandable navigation, stack cards and side content, and scroll the board inside its own region.
 
 ## Interaction and states
+
+Icons use original Kynetic SVG outlines on a 24px grid with a shared 1.7px stroke and rounded terminals, informed by Pikaicons' outline style. Agent uses a compact assistant, Today a sunrise, Projects a code folder, Roadmaps a connected path, Jobs a briefcase, Skills connected concepts, Quiz an assessment clipboard, and Interview paired conversation bubbles. Documents uses a book and Profile sources an identity document. Reuse these meanings in cards, prompts and empty states; ordinary folder browsing, schedules, task lists and conversations retain their own distinct glyphs. Send uses an upward arrow without CSS rotation, history a rewind clock, and mobile navigation a menu. All icons inherit text color, remain outside the accessibility tree, and preserve visible labels or the enclosing control's accessible name. Names are checked by TypeScript in `src/components/icons.tsx`; no external icon package or paid assets are required. The Kynetic wordmark remains the brand mark.
 
 Every collection has a useful empty state with an action. New workspaces show real zeros and no invented history. Missing skill evidence stays unscored. Loading uses an accessible workspace status and a low-motion skeleton; existing error/retry/cancellation controls remain usable.
 
@@ -41,3 +45,20 @@ The workspace mounts in the static `(workspace)` App Router layout above the cat
 ## Single local app, no workspace interface
 
 The user removed workspaces from the current interface. There is no workspace name, switcher, avatar/menu, global breadcrumb bar or global Ask agent control. Pages start directly with their own heading and actions. Settings is directly accessible in the sidebar and the primary Agent destination remains. Setup introduces local storage and coding-agent selection without asking for a workspace name; Settings has no workspace-name editor. Existing local records and internal isolation identifiers are preserved, with no database migration or data removal.
+
+## Agent conversation surface
+
+The latest Notion/Linear references guide the Agent tab: a quiet charcoal canvas, centered greeting and composer, compact installed-agent selector, and three prompt starters for projects, learning plans and interviews. Starter cards open a context-selection dialog focused on projects, goals/roadmaps or jobs. Its Start conversation action sends the request immediately through the normal conversation flow. Context opens in a drop-up category menu, with further selections in an overlay; selected context survives closing it. The first submitted message creates the local conversation, derives its title and sends through the existing service. A failed send keeps the draft, conversation ID and idempotency key for retry. History is a searchable, keyboard-accessible dialog rather than a permanent side rail.
+
+Saved conversations share the composer and show user/agent turns, explicit run states, cancellation/retry, proposed-action inspection and receipts. Context inspection and action permissions stay accessible from the composer; deletion lives in conversation options. Enter sends and Shift+Enter inserts a line break; IME composition does not submit. Cards stack on phones. This is a page-local toolbar, with no global app header or new provider compatibility claim.
+
+
+## Authored controls and context pickers — 2026-11-10
+
+All app selects use the shared custom combobox/listbox: authored popup styling, keyboard arrows/Home/End, type-ahead, Enter/Space selection and Escape dismissal. The concealed native select retains form values, required validation and resets; it never opens a browser menu. Checkboxes use authored appearance with focus, checked and disabled states while retaining native keyboard/form semantics.
+
+Agent Context opens upward without resizing the composer. Categories are Projects, Documents, Goals, Roadmaps and Jobs. The overlay stages changes until Use selected context; Cancel discards changes. Project choices expose fresh, unarchived modules and selected file paths, never implicit whole-repository access. Documents combine included imported sources and saved learning documents. Existing-conversation context is inspectable; a new conversation is required to change it. Goal/roadmap selections identify focus while app-control state remains disclosed as included.
+
+The Documents Library at `/resources` opens with imported documents and saved learning sources, showing source kind and context inclusion. Profile source review/import remains at `/profile`; learning section notes, discovery and source removal remain available in their existing tabs.
+
+Agent composers keep compact Agent and Model comboboxes beside Send throughout the thread. Menus use the shared authored listbox and open upward; narrow layouts wrap the control group. Model choices include native default, a discovered catalog (or Claude aliases), and an inline custom-ID field. Loading and sanitized discovery failures have explicit status/retry states. Per-turn response headers show their original agent and requested model, independently of the next-message picker. Agent/profile changes do not alter selected source context.

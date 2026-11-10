@@ -25,7 +25,7 @@ Retain Next.js, React, and TypeScript for the application interface. The MVP use
 
 ## Start here
 
-Read [AGENTS.md](AGENTS.md), then [docs/README.md](docs/README.md). The latest target has eight ordered primary tabs: Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview. See the [feature specification](docs/features.md) and [expanded product plan](docs/product-expansion-proposal.md) for contracts, trust rules and acceptance criteria; the 2026-11-10 implementation status records the working subset and remaining gates.
+Read [AGENTS.md](AGENTS.md), then [docs/README.md](docs/README.md). The latest target has eight ordered primary tabs: Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview. See the [feature specification](docs/features.md) and [expanded product plan](docs/product-expansion-proposal.md) for contracts, trust rules and acceptance criteria; the 2026-11-10 implementation status records the working subset and remaining gates.
 
 The root app now includes versioned personal goals/roadmaps and Today tasks, combined source/skill review, configured-agent conversations/actions, live exact-section resource discovery, and skill-only dynamic/adaptive Quiz/Interview. Basic Python has scoped overall/subtopic scoring. Broader conceptual scoring and direct account synchronization remain unavailable; manual source imports and normal app controls work without an agent. See [MVP status and remaining work](docs/mvp-status.md).
 

@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -13,7 +14,6 @@ import {
 } from "./ui";
 import { HistoryPage } from "./learning-views";
 import type { Feedback } from "../modules/adaptive";
-import type { ConversationProvider } from "../agents/configured";
 export function SkillsPage() {
   const { s } = useWorkspace();
   const [search, setSearch] = useState("");
@@ -33,7 +33,7 @@ export function SkillsPage() {
           Add skill sources
         </Link>
         <Link href="/quiz" className="button">
-          <Icon name="checklist" size={15} />
+          <Icon name="quiz" size={15} />
           Assess a skill
         </Link>
       </PageHeader>
@@ -65,7 +65,7 @@ export function SkillsPage() {
                 return (
                   <section className="skill-card" key={skill.name}>
                     <div className="block-heading">
-                      <Icon name="book" size={21} />
+                      <Icon name="skills" size={21} />
                       <span className="state-label">
                         {skill.conflict ? "Conflicting claims" : skill.status}
                       </span>
@@ -137,7 +137,7 @@ export function SkillsPage() {
                   ? "No skills match your search"
                   : "Your skills, backed by your learning"
               }
-              icon="book"
+              icon="skills"
             >
               <p>
                 {search
@@ -166,7 +166,7 @@ export function SkillsPage() {
                 href={`/${se.surface}/${se.id}`}
                 key={se.id}
               >
-                <Icon name="checklist" size={20} />
+                <Icon name="quiz" size={20} />
                 <span>
                   <strong>
                     {se.summary!.label} · {se.summary!.overall}/100
@@ -248,7 +248,7 @@ export function PracticePage({
           >
             <div className="form-intro">
               <Icon
-                name={surface === "quiz" ? "checklist" : "chat"}
+                name={surface === "quiz" ? "quiz" : "interview"}
                 size={24}
               />
               <h2>
@@ -285,16 +285,16 @@ export function PracticePage({
             </datalist>
             <label>
               Depth
-              <select aria-label="Depth" name="depth">
+              <Select aria-label="Depth" name="depth">
                 <option value="basic">Basic language / foundations</option>
                 <option value="advanced">
                   Advanced (separate optional scope)
                 </option>
-              </select>
+              </Select>
             </label>
             <label>
               Conditions
-              <select aria-label="Conditions" name="mode">
+              <Select aria-label="Conditions" name="mode">
                 <option value="assessed">
                   Assessed — declare all help used
                 </option>
@@ -302,7 +302,7 @@ export function PracticePage({
                 {surface === "interview" && (
                   <option value="coached">Coached practice</option>
                 )}
-              </select>
+              </Select>
             </label>
             <details className="context-disclosure">
               <summary>
@@ -311,7 +311,7 @@ export function PracticePage({
               <div className="context-fields">
                 <label>
                   Module context (optional)
-                  <select aria-label="Module context (optional)" name="module">
+                  <Select aria-label="Module context (optional)" name="module">
                     <option value="">None — skill-only works</option>
                     {s.modules
                       .filter((m) => m.fresh && !m.archived)
@@ -320,11 +320,11 @@ export function PracticePage({
                           {m.name}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </label>
                 <label>
                   Reviewed JD (optional)
-                  <select aria-label="Reviewed JD (optional)" name="job">
+                  <Select aria-label="Reviewed JD (optional)" name="job">
                     <option value="">None</option>
                     {s.jobs
                       .filter((j) => j.reviewed)
@@ -333,7 +333,7 @@ export function PracticePage({
                           {j.title}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </label>
                 <fieldset>
                   <legend>
@@ -382,7 +382,7 @@ export function PracticePage({
             </div>
             {!s.adaptiveSessions.some((se) => se.surface === surface) && (
               <div className="small-empty">
-                <Icon name="clock" size={22} />
+                <Icon name="history" size={22} />
                 <p>
                   No sessions yet.
                   <br />
@@ -399,7 +399,7 @@ export function PracticePage({
                   href={`/${surface}/${se.id}`}
                 >
                   <Icon
-                    name={surface === "quiz" ? "checklist" : "chat"}
+                    name={surface === "quiz" ? "quiz" : "interview"}
                     size={18}
                   />
                   <span>
@@ -630,7 +630,7 @@ export function PracticePage({
               )}
               <label>
                 Assistance used
-                <select
+                <Select
                   aria-label="Assistance used"
                   name="assistance"
                   defaultValue="unknown"
@@ -639,7 +639,7 @@ export function PracticePage({
                   <option value="none">No assistance (self-declared)</option>
                   <option value="notes">Notes / references</option>
                   <option value="ai">AI assistance / coaching</option>
-                </select>
+                </Select>
               </label>
               <button disabled={busy}>Submit answer</button>
             </form>
@@ -726,332 +726,6 @@ export function PracticePage({
           {d.target}: {d.reason}
         </p>
       ))}
-    </>
-  );
-}
-export function AgentPage({ conversationId }: { conversationId?: string }) {
-  const { s, act, busy } = useWorkspace();
-  const c = s.conversations.find((x) => x.id === conversationId);
-  const [message, setMessage] = useState("");
-  if (!conversationId)
-    return (
-      <>
-        <PageHeader
-          title="Agent"
-          description="Think through your project. Turn the next question into a learning plan."
-        >
-          <Link className="button secondary" href="/settings">
-            <Icon name="settings" size={15} />
-            Agent settings
-          </Link>
-        </PageHeader>
-        <div className="agent-workbench">
-          <div>
-            <form
-              className="panel conversation-setup"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                await act(
-                  {
-                    op: "conversation.create",
-                    title: value(f, "title"),
-                    provider: value(f, "provider") as ConversationProvider,
-                    profile: value(f, "profile"),
-                    moduleIds: f.getAll("module").map(String),
-                    sourceIds: f.getAll("source").map(String),
-                    jobIds: f.getAll("job").map(String),
-                  },
-                  (r) => `/agent/${r.id}`,
-                );
-              }}
-            >
-              <div className="form-intro">
-                <Icon name="spark" size={24} />
-                <h2>Start a conversation</h2>
-                <p>
-                  Use an installed agent with the project context you choose.
-                  Conversations are saved locally.
-                </p>
-              </div>
-              <label>
-                Conversation title
-                <input
-                  name="title"
-                  required
-                  maxLength={150}
-                  placeholder="What would you like to work on?…"
-                />
-              </label>
-              <label>
-                Installed agent
-                <select aria-label="Installed agent" name="provider">
-                  <option value="codex">Codex CLI</option>
-                  <option value="claude">
-                    Claude Code (availability checked on use)
-                  </option>
-                  <option value="antigravity">Antigravity CLI</option>
-                </select>
-              </label>
-              <details className="context-disclosure">
-                <summary>
-                  Agent profile & selected context <span>Optional</span>
-                </summary>
-                <div className="context-fields">
-                  <label>
-                    Native profile / agent name (optional)
-                    <input
-                      name="profile"
-                      maxLength={80}
-                      pattern="[a-zA-Z0-9_-]*"
-                    />
-                  </label>
-                  <p>
-                    Antigravity uses its separate agy CLI in plan mode with the
-                    sandbox enabled. OpenCode conversations are not yet
-                    available.
-                  </p>
-                  <fieldset>
-                    <legend>Selected module files</legend>
-                    {s.modules
-                      .filter((m) => m.fresh && !m.archived)
-                      .map((m) => (
-                        <label key={m.id}>
-                          <input name="module" value={m.id} type="checkbox" />
-                          {m.name} — {parse<string[]>(m.paths).join(", ")}
-                        </label>
-                      ))}
-                  </fieldset>
-                  <fieldset>
-                    <legend>
-                      Selected profile claims and relevant excerpts
-                    </legend>
-                    {s.profileSources
-                      .filter((x) => x.included)
-                      .map((x) => (
-                        <label key={x.id}>
-                          <input name="source" value={x.id} type="checkbox" />
-                          {x.name}
-                        </label>
-                      ))}
-                  </fieldset>
-                  <fieldset>
-                    <legend>Selected job requirements</legend>
-                    {s.jobs.map((j) => (
-                      <label key={j.id}>
-                        <input name="job" value={j.id} type="checkbox" />
-                        {j.title}
-                      </label>
-                    ))}
-                  </fieldset>
-                </div>
-              </details>
-              <p className="form-hint">
-                Only selected context is shared with the agent’s provider.
-                Sign-in and credentials stay with your installed agent.
-              </p>
-              <button disabled={busy}>
-                {busy ? "Starting…" : "Start conversation"}
-                <Icon name="arrow" size={15} />
-              </button>
-            </form>
-          </div>
-          <aside className="conversation-library">
-            <div className="block-heading">
-              <h2>Your conversations</h2>
-              <span className="count">{s.conversations.length}</span>
-            </div>
-            {!s.conversations.length && (
-              <div className="small-empty">
-                <Icon name="chat" size={22} />
-                <p>
-                  Room for your next question.
-                  <br />
-                  Saved conversations will appear here.
-                </p>
-              </div>
-            )}
-            {s.conversations.map((c) => (
-              <Link className="session-card" key={c.id} href={`/agent/${c.id}`}>
-                <Icon name="chat" size={18} />
-                <span>
-                  <strong>{c.title}</strong>
-                  <small>{c.provider}</small>
-                </span>
-                <Icon name="arrow" size={14} />
-              </Link>
-            ))}
-            <section className="practice-explainer">
-              <h2>Keep the work connected</h2>
-              <p>
-                Ask for help understanding a module, planning a roadmap, or
-                choosing what to practise next. Proposed plans stay reviewable
-                before you adopt them.
-              </p>
-              <Link className="inline-link" href="/projects">
-                Choose a project
-                <Icon name="arrow" size={14} />
-              </Link>
-            </section>
-          </aside>
-        </div>
-      </>
-    );
-  if (!c) return <h1>Conversation unavailable</h1>;
-  const turns = s.conversationTurns.filter((t) => t.conversation_id === c.id);
-  const context = parse<{
-    moduleIds: string[];
-    sourceIds: string[];
-    jobIds: string[];
-  }>(c.context);
-  return (
-    <>
-      <p>
-        <Link href="/agent">Agent conversations</Link>
-      </p>
-      <h1>{c.title}</h1>
-      <p>
-        {c.provider} · native configuration {c.profile || "default"} · app
-        operations through validated shared services. External MCP grants remain
-        separate.
-      </p>
-      <details>
-        <summary>Included context</summary>
-        <p>
-          {context.moduleIds
-            .map((k) => s.modules.find((m) => m.id === k)?.name)
-            .join(", ") || "No module files"}{" "}
-          ·{" "}
-          {context.sourceIds
-            .map((k) => s.profileSources.find((x) => x.id === k)?.name)
-            .join(", ") || "No profile sources"}{" "}
-          ·{" "}
-          {context.jobIds
-            .map((k) => s.jobs.find((j) => j.id === k)?.title)
-            .join(", ") || "No JDs"}
-          . Goal/roadmap/task state is included for app control.
-        </p>
-      </details>
-      {turns.map((t) => (
-        <article className="panel" key={t.id}>
-          <h2>Your request</h2>
-          <p style={{ whiteSpace: "pre-wrap" }}>{t.message}</p>
-          <p role="status">
-            {t.status}
-            {t.error ? ` · ${t.error}` : ""}
-          </p>
-          {t.response && <p style={{ whiteSpace: "pre-wrap" }}>{t.response}</p>}
-          {t.status === "succeeded" &&
-            parse<{ operation: string; reason: string }[]>(
-              t.actions || "[]",
-            ).map((a, i) => {
-              const receipt = s.actionReceipts.find(
-                (r) => r.turn_id === t.id && r.action_index === i,
-              );
-              return (
-                <section key={i}>
-                  <p>{a.reason}</p>
-                  <details>
-                    <summary>Inspect proposed action</summary>
-                    <pre style={{ whiteSpace: "pre-wrap" }}>{a.operation}</pre>
-                  </details>
-                  {receipt ? (
-                    <p>Actual action result: {receipt.result}</p>
-                  ) : (
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        void act({
-                          op: "conversation.apply",
-                          turnId: t.id,
-                          index: i,
-                        })
-                      }
-                    >
-                      Apply this reviewed action
-                    </button>
-                  )}
-                </section>
-              );
-            })}
-          {["queued", "running"].includes(t.status) ? (
-            <button
-              className="secondary"
-              onClick={() =>
-                void act({ op: "conversation.cancel", turnId: t.id })
-              }
-            >
-              Cancel agent turn
-            </button>
-          ) : (
-            ["failed", "cancelled", "stale"].includes(t.status) && (
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() =>
-                  void act({ op: "conversation.retry", turnId: t.id })
-                }
-              >
-                Retry with current context
-              </button>
-            )
-          )}
-        </article>
-      ))}
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          if (
-            await act({
-              op: "conversation.send",
-              conversationId: c.id,
-              key: crypto.randomUUID(),
-              message,
-              executeRequested: f.get("execute") === "on",
-            })
-          )
-            setMessage("");
-        }}
-      >
-        <label>
-          Message
-          <textarea
-            value={message}
-            required
-            maxLength={12000}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </label>
-        <label>
-          <input type="checkbox" name="execute" defaultChecked />
-          Carry out requested goal/task/scheduling actions. Generated plans and
-          source/requirement changes remain reviewable.
-        </label>
-        <button
-          disabled={
-            busy || turns.some((t) => ["queued", "running"].includes(t.status))
-          }
-        >
-          Send to {c.provider}
-        </button>
-      </form>
-      <p>
-        <Link href="/roadmaps">View roadmaps</Link> ·{" "}
-        <Link href="/today">Today</Link> · <Link href="/jobs">Jobs</Link>
-      </p>
-      <button
-        className="secondary"
-        disabled={busy}
-        onClick={() =>
-          void act(
-            { op: "conversation.remove", conversationId: c.id },
-            "/agent",
-          )
-        }
-      >
-        Delete conversation and action records
-      </button>
     </>
   );
 }

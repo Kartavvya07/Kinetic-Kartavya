@@ -8,7 +8,7 @@ Work in complete functional slices with simple accessible views. Reuse selected 
 
 ## Latest feature-first delivery target — 2026-11-09
 
-Primary navigation is Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview, in that order. Projects is primary; keep Profile sources and Saved resources in Library. The 2026-11-10 request authorizes the UI overhaul; do not create a new theme system, curriculum browser, template recommendation flow, assessment hub, resume builder or project progress tracker.
+Primary navigation is Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview, in that order. Projects is primary; keep Profile sources and Documents in Library. The 2026-11-10 request authorizes the UI overhaul; do not create a new theme system, curriculum browser, template recommendation flow, assessment hub, resume builder or project progress tracker.
 
 1. **Goal/roadmap/task continuity:** multiple personalized roadmaps, versioned edits, scheduling choices, pause/resume, retained history and Today with tasks plus goal completion. Publish a declared progress basis; an unplanned goal is not automatically zero ability.
 2. **Skill-centered sources and agent actions:** combine multiple resumes, selected local projects and verified connector inputs with provenance/conflicts; preserve unverified/unscored claims. Add durable configured-agent conversations and validated app-wide actions, retaining native permissions and narrower external MCP grants. No required position/title.

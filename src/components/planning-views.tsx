@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -29,16 +30,19 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
   const [filter, setFilter] = useState("All");
   const [detailTab, setDetailTab] = useState("Tasks");
   const [goalEdit, setGoalEdit] = useState<string | null>(null);
+  const roadmapCount = s.roadmaps.filter(
+    (r) => filter === "All" || r.status === filter.toLowerCase(),
+  ).length;
   if (roadmapId && !r) return <h1>Roadmap not found</h1>;
   if (!r)
     return (
       <div className="roadmaps-page">
         <PageHeader
-          title="Goals & roadmaps"
-          description="Choose an outcome. Build a path that fits your projects."
+          title="Roadmaps"
+          description="Turn your goals into learning paths with skills, tasks and resources."
         >
           <Link className="button secondary" href="/agent">
-            <Icon name="spark" size={15} />
+            <Icon name="agent" size={15} />
             Plan with agent
           </Link>
           <button
@@ -67,14 +71,18 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
             )}
           </div>
           <span className="muted">
-            {s.goals.length} goals · {s.roadmaps.length} roadmaps
+            {roadmapCount} {roadmapCount === 1 ? "roadmap" : "roadmaps"}
           </span>
         </div>
         {s.goals.length === 0 && (
-          <Empty title="What would you like to be able to build?" icon="layers">
+          <Empty
+            title="What would you like to be able to build?"
+            icon="roadmap"
+          >
             <p>
-              Start with a concrete goal. Add a roadmap with skills, milestones,
-              and the resource sections you need along the way.
+              A goal describes your outcome; a roadmap breaks it into skills,
+              tasks and resource sections. Start with a goal, then plan the
+              steps.
             </p>
             <button onClick={() => setShowGoal(true)}>
               Create your first goal
@@ -153,7 +161,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
         {s.goals.length > 0 &&
           filter !== "All" &&
           !s.roadmaps.some((r) => r.status === filter.toLowerCase()) && (
-            <Empty title={`No ${filter.toLowerCase()} roadmaps`} icon="layers">
+            <Empty title={`No ${filter.toLowerCase()} roadmaps`} icon="roadmap">
               <p>
                 {filter === "Active"
                   ? "Review and adopt a draft, or resume a paused roadmap."
@@ -216,7 +224,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
               </label>
               <label>
                 Depth
-                <select
+                <Select
                   aria-label="Depth"
                   name="depth"
                   defaultValue={
@@ -230,7 +238,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
                   <option value="advanced">
                     Advanced · explore the tradeoffs
                   </option>
-                </select>
+                </Select>
               </label>
               <div className="form-actions">
                 <button
@@ -255,7 +263,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
       <div className="detail-back">
         <Link href="/roadmaps">
           <Icon name="back" size={14} />
-          All goals & roadmaps
+          All roadmaps
         </Link>
       </div>
       <PageHeader
@@ -263,7 +271,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
         description={s.goals.find((g) => g.id === r.goal_id)?.outcome}
       >
         <Link className="button secondary" href="/resources">
-          <Icon name="book" size={15} />
+          <Icon name="bookmark" size={15} />
           Find resources
         </Link>
       </PageHeader>
@@ -475,7 +483,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
               </label>
               <label>
                 Prerequisite tasks
-                <select
+                <Select
                   aria-label="Prerequisite tasks"
                   multiple
                   value={t.prerequisites}
@@ -501,11 +509,11 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
                         {x.title || "Untitled task"}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Exact resource section
-                <select
+                <Select
                   aria-label="Exact resource section"
                   value={t.resourceId || ""}
                   onChange={(e) =>
@@ -524,11 +532,11 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
                       {x.outcome} — {x.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Module context
-                <select
+                <Select
                   aria-label="Module context"
                   value={t.moduleId || ""}
                   onChange={(e) =>
@@ -547,7 +555,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
                       {m.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <button
                 type="button"
@@ -668,7 +676,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
         <>
           <h2 className="section-heading">Revision history and review</h2>
           {!versions.length && (
-            <Empty title="Your plan can evolve" icon="layers">
+            <Empty title="Your plan can evolve" icon="roadmap">
               <p>
                 Each adopted revision keeps its own history. Start by proposing
                 the first one.

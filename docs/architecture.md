@@ -34,7 +34,7 @@ There are two integration directions: Kynetic invoking an installed agent, and a
 
 Interview sequencing and evaluation live inside Career preparation; they reuse the Assessment and Capability services. These boundaries are modules in one app, not nine independently deployed services.
 
-The latest eight-tab navigation is Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview. Primary Projects and supporting Library/settings views reuse the same services. Personalization centers on skill evidence across all eligible sources, not a required current position or latest resume. Track goal/roadmap completion; the user withdrew separate project progress tracking. The authorized 2026-11-10 redesign preserves the shared-service contracts.
+The latest eight-tab navigation is Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview. Primary Projects and supporting Library/settings views reuse the same services. Personalization centers on skill evidence across all eligible sources, not a required current position or latest resume. Track goal/roadmap completion; the user withdrew separate project progress tracking. The authorized 2026-11-10 redesign preserves the shared-service contracts.
 
 ## Retrieval and adaptive-session boundaries
 

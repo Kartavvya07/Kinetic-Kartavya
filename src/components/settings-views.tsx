@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
@@ -179,7 +180,7 @@ export function SetupPage() {
               </label>
               <label>
                 Optional source type
-                <select
+                <Select
                   aria-label="Optional source type"
                   value={sourceKind}
                   onChange={(e) =>
@@ -196,7 +197,7 @@ export function SetupPage() {
                   ].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Optional source name
@@ -356,7 +357,7 @@ export function SettingsPage() {
                 <label className="sr-only" htmlFor="agent">
                   Default agent
                 </label>
-                <select
+                <Select
                   id="agent"
                   name="agent"
                   defaultValue={prefs.defaultAgent}
@@ -365,7 +366,7 @@ export function SettingsPage() {
                   <option value="codex">Codex</option>
                   <option value="claude">Claude Code</option>
                   <option value="opencode">OpenCode (discovery only)</option>
-                </select>
+                </Select>
               </ActionForm>
               <div className="review-feedback">
                 <h3>When a task needs approval</h3>
@@ -498,7 +499,7 @@ export function SettingsPage() {
                 <div className="two-columns">
                   <div className="field">
                     <label htmlFor="module">Module</label>
-                    <select id="module" name="module" required>
+                    <Select id="module" name="module" required>
                       {s.modules
                         .filter((m) => !m.archived)
                         .map((m) => (
@@ -506,7 +507,7 @@ export function SettingsPage() {
                             {m.name}
                           </option>
                         ))}
-                    </select>
+                    </Select>
                   </div>
                   <div className="field">
                     <label htmlFor="days">Expires in days</label>
