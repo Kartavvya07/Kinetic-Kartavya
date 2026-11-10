@@ -280,6 +280,22 @@ export class Resources {
             )
           )
             s.run("DELETE FROM resource_discoveries WHERE id=?", d.id);
+        for (const c of s.all<{ id: string; context: string }>(
+          "SELECT id,context FROM conversations",
+        )) {
+          if (
+            !json<{ documentIds?: string[] }>(c.context).documentIds?.includes(
+              input.resourceId,
+            )
+          )
+            continue;
+          for (const turn of s.all<{ id: string }>(
+            "SELECT id FROM conversation_turns WHERE conversation_id=?",
+            c.id,
+          ))
+            this.learning.conversations.controllers.get(turn.id)?.abort();
+          s.run("DELETE FROM conversations WHERE id=?", c.id);
+        }
         s.run("DELETE FROM learning_resources WHERE id=?", input.resourceId);
         return { ok: true };
       }

@@ -2,6 +2,17 @@ import { z } from "zod";
 const text = (max = 1000) => z.string().trim().min(1).max(max);
 const uuid = z.string().uuid();
 export const skillName = text(80);
+const conversationProvider = z.enum(["codex", "claude", "antigravity"]);
+const nativeProfile = z
+  .string()
+  .trim()
+  .max(80)
+  .regex(/^[a-zA-Z0-9_-]*$/);
+const modelId = z
+  .string()
+  .trim()
+  .max(200)
+  .regex(/^(?:[a-zA-Z0-9][a-zA-Z0-9._:/\[\]()+@-]*)?$/);
 export const roadmapTask = z
   .object({
     id: uuid,
@@ -74,15 +85,15 @@ export const expansionOperations = [
     .object({
       op: z.literal("conversation.create"),
       title: text(150),
-      provider: z.enum(["codex", "claude", "antigravity"]),
-      profile: z
-        .string()
-        .trim()
-        .max(80)
-        .regex(/^[a-zA-Z0-9_-]*$/),
+      provider: conversationProvider,
+      profile: nativeProfile,
+      model: modelId.optional(),
       moduleIds: z.array(uuid).max(5),
       sourceIds: z.array(uuid).max(20),
       jobIds: z.array(uuid).max(5),
+      documentIds: z.array(uuid).max(10).optional(),
+      goalIds: z.array(uuid).max(10).optional(),
+      roadmapIds: z.array(uuid).max(10).optional(),
     })
     .strict(),
   z
@@ -92,6 +103,16 @@ export const expansionOperations = [
       key: uuid,
       message: text(12000),
       executeRequested: z.boolean(),
+      provider: conversationProvider.optional(),
+      profile: nativeProfile.optional(),
+      model: modelId.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("conversation.models"),
+      provider: conversationProvider,
+      profile: nativeProfile,
     })
     .strict(),
   z.object({ op: z.literal("conversation.cancel"), turnId: uuid }).strict(),

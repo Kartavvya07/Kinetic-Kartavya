@@ -7,11 +7,17 @@ import { operations, type Operation } from "../modules/contracts";
 import type { LearningService } from "../modules/service";
 import { configuredTask, type ConversationProvider } from "./configured";
 import { ProcessFailure } from "./process";
+import { installedModels, type ModelCatalog } from "./models";
+const conversationSelect =
+  "SELECT c.*,COALESCE(s.model,'') AS model FROM conversations c LEFT JOIN conversation_settings s ON s.conversation_id=c.id";
+const turnSelect =
+  "SELECT t.*,COALESCE(a.provider,c.provider) AS provider,COALESCE(a.profile,c.profile) AS profile,COALESCE(a.model,'') AS model FROM conversation_turns t JOIN conversations c ON c.id=t.conversation_id LEFT JOIN conversation_turn_agents a ON a.turn_id=t.id";
 export type Conversation = {
   id: string;
   title: string;
   provider: ConversationProvider;
   profile: string;
+  model: string;
   context: string;
   created: string;
 };
@@ -19,6 +25,9 @@ export type ConversationContext = {
   moduleIds: string[];
   sourceIds: string[];
   jobIds: string[];
+  documentIds?: string[];
+  goalIds?: string[];
+  roadmapIds?: string[];
 };
 export type Turn = {
   id: string;
@@ -31,6 +40,9 @@ export type Turn = {
   error: string | null;
   created: string;
   updated: string;
+  provider: ConversationProvider;
+  profile: string;
+  model: string;
 };
 export const conversationOutput = z
   .object({
@@ -82,6 +94,8 @@ const automatic = new Set([
 ]);
 export class Conversations {
   controllers = new Map<string, AbortController>();
+  modelControllers = new Set<AbortController>();
+  modelCache = new Map<string, { expires: number; catalog: ModelCatalog }>();
   stopping = false;
   constructor(
     readonly store: Store,
@@ -95,15 +109,12 @@ export class Conversations {
   }
   conversation(key: string) {
     return this.learning.must(
-      this.store.one<Conversation>(
-        "SELECT * FROM conversations WHERE id=?",
-        key,
-      ),
+      this.store.one<Conversation>(`${conversationSelect} WHERE c.id=?`, key),
     );
   }
   turn(key: string) {
     return this.learning.must(
-      this.store.one<Turn>("SELECT * FROM conversation_turns WHERE id=?", key),
+      this.store.one<Turn>(`${turnSelect} WHERE t.id=?`, key),
     );
   }
   async context(c: Conversation) {
@@ -131,12 +142,78 @@ export class Conversations {
         requirements: json(j.requirements),
       };
     });
-    return { modules, sources, jobs };
+    const documents = (refs.documentIds || []).map((key) => {
+      const document = this.learning.must(
+        this.store.one<import("../modules/resources").LearningResource>(
+          "SELECT * FROM learning_resources WHERE id=?",
+          key,
+        ),
+      );
+      const chunks = json<import("../server/public-resources").Chunk[]>(
+        document.chunks,
+      )
+        .slice(0, 8)
+        .map((chunk) => ({ ...chunk, text: chunk.text.slice(0, 3000) }));
+      return {
+        id: document.id,
+        title: document.title,
+        version: document.version,
+        metadata: document.metadata,
+        chunks,
+      };
+    });
+    const state = this.learning.planner.view();
+    const goals = (refs.goalIds || []).map((key) =>
+      this.learning.must(state.goals.find((g) => g.id === key)),
+    );
+    const roadmaps = (refs.roadmapIds || []).map((key) =>
+      this.learning.must(state.roadmaps.find((r) => r.id === key)),
+    );
+    return { modules, sources, jobs, documents, goals, roadmaps };
   }
   async perform(input: Operation): Promise<unknown> {
     if (this.stopping) throw new DomainError("App is shutting down.");
     const s = this.store;
     switch (input.op) {
+      case "conversation.models": {
+        const cacheKey = `${input.provider}:${input.profile}`;
+        const cached = this.modelCache.get(cacheKey);
+        if (cached && cached.expires > Date.now()) return cached.catalog;
+        if (this.modelControllers.size >= 2)
+          return { models: [], source: "unavailable" } satisfies ModelCatalog;
+        const controller = new AbortController();
+        this.modelControllers.add(controller);
+        try {
+          const cwd = join(s.directory, "model-discovery");
+          await mkdir(cwd, { recursive: true, mode: 0o700 });
+          const catalog = await installedModels(
+            input.provider,
+            input.profile,
+            cwd,
+            controller.signal,
+          );
+          if (this.modelCache.size >= 20)
+            this.modelCache.delete(this.modelCache.keys().next().value!);
+          this.modelCache.set(cacheKey, {
+            catalog,
+            expires: Date.now() + 300000,
+          });
+          return catalog;
+        } catch (error) {
+          return {
+            models: [],
+            source: "unavailable",
+            reason:
+              error instanceof ProcessFailure && error.kind === "not_installed"
+                ? `${{ codex: "Codex", claude: "Claude Code", antigravity: "Antigravity CLI (agy)" }[input.provider]} is not installed or available to Kynetic.`
+                : error instanceof ProcessFailure && error.kind === "timeout"
+                  ? "The agent took too long to return its model list."
+                  : "The agent could not list models. Check its native configuration or profile.",
+          } satisfies ModelCatalog;
+        } finally {
+          this.modelControllers.delete(controller);
+        }
+      }
       case "conversation.create": {
         const key = id();
         const c: Conversation = {
@@ -144,35 +221,56 @@ export class Conversations {
           title: input.title,
           provider: input.provider,
           profile: input.profile,
+          model: input.model || "",
           context: JSON.stringify({
             moduleIds: [...new Set(input.moduleIds)],
             sourceIds: [...new Set(input.sourceIds)],
             jobIds: [...new Set(input.jobIds)],
+            documentIds: [...new Set(input.documentIds || [])],
+            goalIds: [...new Set(input.goalIds || [])],
+            roadmapIds: [...new Set(input.roadmapIds || [])],
           }),
           created: now(),
         };
         await this.context(c);
-        s.run(
-          "INSERT INTO conversations VALUES (?,?,?,?,?,?)",
-          key,
-          c.title,
-          c.provider,
-          c.profile,
-          c.context,
-          c.created,
-        );
+        s.transaction(() => {
+          s.run(
+            "INSERT INTO conversations VALUES (?,?,?,?,?,?)",
+            key,
+            c.title,
+            c.provider,
+            c.profile,
+            c.context,
+            c.created,
+          );
+          s.run("INSERT INTO conversation_settings VALUES (?,?)", key, c.model);
+        });
         return { id: key };
       }
       case "conversation.send": {
         const c = this.conversation(input.conversationId);
         await this.context(c);
         const prior = s.one<Turn>(
-          "SELECT * FROM conversation_turns WHERE conversation_id=? AND operation_key=?",
+          `${turnSelect} WHERE t.conversation_id=? AND t.operation_key=?`,
           c.id,
           input.key,
         );
+        const provider = input.provider ?? prior?.provider ?? c.provider;
+        const profile =
+          input.profile ??
+          prior?.profile ??
+          (provider === c.provider ? c.profile : "");
+        const model =
+          input.model ??
+          prior?.model ??
+          (provider === c.provider ? c.model : "");
         if (prior) {
-          if (prior.message !== input.message)
+          if (
+            prior.message !== input.message ||
+            prior.provider !== provider ||
+            prior.profile !== profile ||
+            prior.model !== model
+          )
             throw new DomainError("Operation key already used.", 409);
           return { id: prior.id };
         }
@@ -196,19 +294,39 @@ export class Conversations {
             "Conversation limit reached (100 turns). Start a new conversation.",
           );
         const key = id();
-        s.run(
-          "INSERT INTO conversation_turns VALUES (?,?,?,?,?,?,?,?,?,?)",
-          key,
-          c.id,
-          input.key,
-          input.message,
-          "queued",
-          null,
-          JSON.stringify({ executeRequested: input.executeRequested }),
-          null,
-          now(),
-          now(),
-        );
+        s.transaction(() => {
+          s.run(
+            "INSERT INTO conversation_turns VALUES (?,?,?,?,?,?,?,?,?,?)",
+            key,
+            c.id,
+            input.key,
+            input.message,
+            "queued",
+            null,
+            JSON.stringify({ executeRequested: input.executeRequested }),
+            null,
+            now(),
+            now(),
+          );
+          s.run(
+            "INSERT INTO conversation_turn_agents VALUES (?,?,?,?)",
+            key,
+            provider,
+            profile,
+            model,
+          );
+          s.run(
+            "UPDATE conversations SET provider=?,profile=? WHERE id=?",
+            provider,
+            profile,
+            c.id,
+          );
+          s.run(
+            "INSERT INTO conversation_settings VALUES (?,?) ON CONFLICT(conversation_id) DO UPDATE SET model=excluded.model",
+            c.id,
+            model,
+          );
+        });
         void this.run(key, input.executeRequested);
         return { id: key };
       }
@@ -234,6 +352,9 @@ export class Conversations {
           key: id(),
           message: t.message,
           executeRequested: false,
+          provider: t.provider,
+          profile: t.profile,
+          model: t.model,
         });
       }
       case "conversation.apply":
@@ -328,11 +449,16 @@ export class Conversations {
       const version = JSON.stringify(selected);
       const history = s
         .all<Turn>(
-          "SELECT * FROM conversation_turns WHERE conversation_id=? AND status='succeeded' ORDER BY created DESC LIMIT 8",
+          `${turnSelect} WHERE t.conversation_id=? AND t.status='succeeded' ORDER BY t.created DESC,t.rowid DESC LIMIT 8`,
           c.id,
         )
         .reverse()
-        .map((x) => ({ user: x.message, assistant: x.response }));
+        .map((x) => ({
+          user: x.message,
+          assistant: x.response,
+          agent: x.provider,
+          model: x.model || "agent default",
+        }));
       const application = {
         ...this.learning.planner.view(),
         skills: this.learning.sources.skills(),
@@ -343,9 +469,7 @@ export class Conversations {
             outcome: r.outcome,
             title: r.title,
           })),
-        retrievedResourceCandidates: this.learning.resources
-          .search(t.message)
-          .map((c) => ({ ...c, text: c.text.slice(0, 1000) })),
+
         actionResults: s.all<{ result: string }>(
           "SELECT result FROM action_receipts WHERE turn_id IN (SELECT id FROM conversation_turns WHERE conversation_id=?) ORDER BY created DESC LIMIT 10",
           c.id,
@@ -362,11 +486,12 @@ export class Conversations {
       await mkdir(cwd, { recursive: true, mode: 0o700 });
       const result = conversationOutput.parse(
         await this.invoke(
-          c.provider,
-          c.profile,
+          t.provider,
+          t.profile,
           prompt,
           cwd,
           controller.signal,
+          t.model,
         ),
       );
       for (const a of result.actions) {
@@ -426,10 +551,10 @@ export class Conversations {
   view() {
     return {
       conversations: this.store.all<Conversation>(
-        "SELECT * FROM conversations ORDER BY created DESC LIMIT 200",
+        `${conversationSelect} ORDER BY c.created DESC,c.rowid DESC LIMIT 200`,
       ),
       conversationTurns: this.store.all<Turn>(
-        "SELECT * FROM conversation_turns ORDER BY created LIMIT 2000",
+        `${turnSelect} ORDER BY t.created,t.rowid LIMIT 2000`,
       ),
       actionReceipts: this.store.all<{
         id: string;
@@ -442,6 +567,7 @@ export class Conversations {
   }
   async stop() {
     this.stopping = true;
+    for (const controller of this.modelControllers) controller.abort();
     for (const [key, controller] of this.controllers) {
       this.store.run(
         "UPDATE conversation_turns SET status='failed',error='app_shutdown' WHERE id=?",
@@ -449,6 +575,7 @@ export class Conversations {
       );
       controller.abort();
     }
-    while (this.controllers.size) await new Promise((r) => setTimeout(r, 30));
+    while (this.controllers.size || this.modelControllers.size)
+      await new Promise((r) => setTimeout(r, 30));
   }
 }

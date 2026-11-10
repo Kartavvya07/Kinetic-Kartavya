@@ -4,6 +4,7 @@ export type ConversationProvider = "codex" | "claude" | "antigravity";
 export function configuredArgs(
   provider: ConversationProvider,
   profile: string,
+  model = "",
 ) {
   if (provider === "antigravity")
     return [
@@ -18,6 +19,7 @@ export function configuredArgs(
       "--print-timeout",
       "110s",
       ...(profile ? ["--agent", profile] : []),
+      ...(model ? ["--model", model] : []),
     ];
   if (provider === "codex")
     return [
@@ -32,6 +34,7 @@ export function configuredArgs(
       "never",
       "--json",
       ...(profile ? ["--profile", profile] : []),
+      ...(model ? ["--model", model] : []),
       "-",
     ];
   // Keep native user settings, provider/auth and permission policy. App actions use the validated bridge.
@@ -43,6 +46,7 @@ export function configuredArgs(
     "",
     "--no-session-persistence",
     ...(profile ? ["--agent", profile] : []),
+    ...(model ? ["--model", model] : []),
   ];
 }
 export async function configuredTask(
@@ -51,12 +55,13 @@ export async function configuredTask(
   prompt: string,
   cwd: string,
   signal: AbortSignal,
+  model = "",
 ) {
   return extractPayload(
     provider,
     await boundedProcess(
       provider === "antigravity" ? "agy" : provider,
-      configuredArgs(provider, profile),
+      configuredArgs(provider, profile, model),
       {
         cwd,
         input:

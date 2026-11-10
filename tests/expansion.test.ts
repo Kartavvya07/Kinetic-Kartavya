@@ -603,3 +603,138 @@ test("additive expansion migration preserves an existing schema-1 workspace and 
     f.close();
   }
 });
+
+test("conversation context selects bounded document excerpts and plan references; deletion cancels dependent work", async () => {
+  const { Conversations } = await import("../src/agents/conversations");
+  const f = fixture();
+  try {
+    const addDocument = (title: string, excerpt: string) =>
+      f.service.perform({
+        op: "resource.manual",
+        url: "https://example.com/docs",
+        locator: "https://example.com/docs#section",
+        title,
+        excerpt,
+        format: "documentation",
+        language: "English",
+        cost: "free",
+        effort: "short",
+      }) as Promise<{ id: string }>;
+    const selected = await addDocument(
+      "Chosen document",
+      "SELECTED_DOCUMENT_EXCERPT",
+    );
+    await addDocument(
+      "Private unselected document",
+      "UNSELECTED_DOCUMENT_EXCERPT",
+    );
+    const goal = (await f.service.perform({
+      op: "goal.save",
+      title: "Synthetic focus",
+      outcome: "Explain a retry",
+      depth: "basic",
+    })) as { id: string };
+    const roadmap = (await f.service.perform({
+      op: "roadmap.create",
+      goalId: goal.id,
+      title: "Selected roadmap",
+    })) as { id: string };
+    let captured = "";
+    f.service.conversations = new Conversations(
+      f.store,
+      f.service,
+      async (_provider, _profile, prompt) => {
+        captured = prompt;
+        return { response: "Synthetic response", actions: [] };
+      },
+    );
+    const create = {
+      op: "conversation.create" as const,
+      title: "Document context",
+      provider: "codex" as const,
+      profile: "",
+      moduleIds: [],
+      sourceIds: [],
+      jobIds: [],
+    };
+    await assert.rejects(
+      f.service.perform({ ...create, documentIds: [randomUUID()] }),
+      /not found/,
+    );
+    const c = (await f.service.perform({
+      ...create,
+      documentIds: [selected.id],
+      goalIds: [goal.id],
+      roadmapIds: [roadmap.id],
+    })) as { id: string };
+    const context = await f.service.conversations.context(
+      f.service.conversations.conversation(c.id),
+    );
+    assert.equal(
+      context.documents[0].chunks[0].text,
+      "SELECTED_DOCUMENT_EXCERPT",
+    );
+    assert.equal(context.goals[0].id, goal.id);
+    assert.equal(context.roadmaps[0].id, roadmap.id);
+    const send = {
+      op: "conversation.send" as const,
+      conversationId: c.id,
+      key: randomUUID(),
+      message: "Explain the selected document",
+      executeRequested: false,
+    };
+    await f.service.perform(send);
+    while (f.service.conversations.controllers.size)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.ok(captured.includes("SELECTED_DOCUMENT_EXCERPT"));
+    assert.ok(!captured.includes("UNSELECTED_DOCUMENT_EXCERPT"));
+    const legacy = (await f.service.perform(create)) as { id: string };
+    await f.service.perform({
+      ...send,
+      conversationId: legacy.id,
+      key: randomUUID(),
+    });
+    while (f.service.conversations.controllers.size)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.ok(!captured.includes("SELECTED_DOCUMENT_EXCERPT"));
+    let finish!: (value: { response: string; actions: [] }) => void;
+    let signal!: AbortSignal;
+    f.service.conversations = new Conversations(
+      f.store,
+      f.service,
+      async (_provider, _profile, _prompt, _cwd, abort) => {
+        signal = abort;
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    await f.service.perform({ ...send, key: randomUUID() });
+    while (!finish) await new Promise((resolve) => setTimeout(resolve, 5));
+    await f.service.perform({ op: "resource.remove", resourceId: selected.id });
+    assert.equal(signal.aborted, true);
+    finish({ response: "Late deleted content", actions: [] });
+    while (f.service.conversations.controllers.size)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.ok(
+      !f.service.conversations
+        .view()
+        .conversations.some((item) => item.id === c.id),
+    );
+    assert.ok(
+      !f.service.conversations
+        .view()
+        .conversationTurns.some((turn) =>
+          turn.response?.includes("Late deleted content"),
+        ),
+    );
+    assert.ok(
+      f.service.conversations
+        .view()
+        .conversations.some((item) => item.id === legacy.id),
+    );
+  } finally {
+    await f.service.conversations.stop();
+    f.close();
+  }
+});
