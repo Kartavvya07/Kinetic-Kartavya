@@ -2,22 +2,13 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  WorkspaceContext,
-  Icon,
-  request,
-  type State,
-  type Act,
-  parse,
-} from "./ui";
+import { WorkspaceContext, Icon, request, type State, type Act } from "./ui";
 import { ProjectsPage, ProjectPage } from "./project-views";
-import {
-  TodayPage,
-  ModulePage,
-  AssessmentPage,
-  HistoryPage,
-} from "./learning-views";
+import { ModulePage, AssessmentPage } from "./learning-views";
 import { JobsPage, InterviewsPage, InterviewPage } from "./career-views";
+import { AgendaPage, RoadmapsPage } from "./planning-views";
+import { SourcesPage, ResourcesPage } from "./source-resource-views";
+import { AgentPage, SkillsPage, PracticePage } from "./practice-agent-views";
 import { SetupPage, SettingsPage } from "./settings-views";
 export default function Workspace() {
   const route = usePathname(),
@@ -26,18 +17,16 @@ export default function Workspace() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
-    [menu, setMenu] = useState(false),
     [mobile, setMobile] = useState(false);
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok)
-      throw new Error(data.error || "Could not open this workspace.");
+      throw new Error(data.error || "Could not open your local data.");
     setState(data);
   }, []);
   useEffect(() => {
     void load().catch((e) => setError(e.message));
-    setMenu(false);
     setMobile(false);
     setNotice("");
   }, [route, load]);
@@ -47,6 +36,11 @@ export default function Workspace() {
     else if (s.preferences && route === "/setup") router.replace("/projects");
   }, [s, route, router]);
   const running =
+    s?.resourceDiscoveries.some((d) => d.status === "running") ||
+    s?.adaptiveSessions.some((se) => se.status === "generating") ||
+    s?.conversationTurns.some((t) =>
+      ["queued", "running"].includes(t.status),
+    ) ||
     s?.runs.some((r) => ["queued", "running"].includes(r.status)) ||
     s?.projectTasks.some((t) => ["queued", "running"].includes(t.status));
   useEffect(() => {
@@ -77,7 +71,13 @@ export default function Workspace() {
           ? `Backup saved: ${result.path}`
           : operation.op === "project.clone"
             ? "Cloning started. You can keep using Kynetic."
-            : "Saved.",
+            : operation.op === "task.update"
+              ? operation.state === "done"
+                ? "Task completed."
+                : "Task updated."
+              : operation.op === "roadmap.adopt"
+                ? "Roadmap adopted. Your tasks are ready."
+                : "Saved.",
       );
       if (to) router.push(typeof to === "function" ? to(result) : to);
       return result;
@@ -109,12 +109,18 @@ export default function Workspace() {
             </p>
           </div>
         ) : (
-          <p role="status">Opening your local workspace…</p>
+          <div role="status">
+            <p>Opening Kynetic…</p>
+            <div className="startup-skeleton" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
         )}
       </main>
     );
-  const prefs = s.preferences ? parse<{ name: string }>(s.preferences) : null,
-    parts = route.split("/").filter(Boolean),
+  const parts = route.split("/").filter(Boolean),
     project = s.projects.find((p) => p.id === parts[1]),
     module = s.modules.find(
       (m) => m.id === parts[3] && m.project_id === project?.id,
@@ -123,17 +129,34 @@ export default function Workspace() {
     job = s.jobs.find((j) => j.id === parts[1]),
     interview = s.interviews.find((i) => i.id === parts[1]);
   const nav = [
+    { url: "/agent", label: "Agent", icon: "spark" },
     { url: "/today", label: "Today", icon: "calendar" },
     { url: "/projects", label: "Projects", icon: "folder" },
-    { url: "/skills", label: "Learning history", icon: "book" },
-    { url: "/jobs", label: "Jobs & gaps", icon: "briefcase" },
-    { url: "/interviews", label: "Interview practice", icon: "code" },
+    { url: "/roadmaps", label: "Goals/Roadmaps", icon: "layers" },
+    { url: "/jobs", label: "Jobs", icon: "briefcase" },
+    { url: "/skills", label: "Skills", icon: "book" },
+    { url: "/quiz", label: "Quiz", icon: "checklist" },
+    { url: "/interview", label: "Interview", icon: "chat" },
   ];
   const onboarding = !s.preferences;
   const content = onboarding ? (
     <SetupPage />
   ) : route === "/" || route === "/today" ? (
-    <TodayPage />
+    <AgendaPage />
+  ) : parts[0] === "agent" ? (
+    <AgentPage key={parts[1] || "agent"} conversationId={parts[1]} />
+  ) : parts[0] === "roadmaps" ? (
+    <RoadmapsPage key={parts[1] || "roadmaps"} roadmapId={parts[1]} />
+  ) : parts[0] === "profile" ? (
+    <SourcesPage key={parts[1] || "profile"} sourceId={parts[1]} />
+  ) : parts[0] === "resources" ? (
+    <ResourcesPage key={parts[1] || "resources"} selectionId={parts[1]} />
+  ) : parts[0] === "quiz" || parts[0] === "interview" ? (
+    <PracticePage
+      key={route}
+      surface={parts[0] as "quiz" | "interview"}
+      sessionId={parts[1]}
+    />
   ) : route === "/projects" || route === "/setup" ? (
     <ProjectsPage />
   ) : parts[0] === "projects" && module ? (
@@ -143,7 +166,7 @@ export default function Workspace() {
   ) : parts[0] === "assessments" && assessment ? (
     <AssessmentPage key={assessment.id} sessionId={assessment.id} />
   ) : route === "/skills" ? (
-    <HistoryPage />
+    <SkillsPage />
   ) : route === "/jobs" || (job && parts[0] === "jobs") ? (
     <JobsPage key={job?.id || "jobs"} jobId={job?.id} />
   ) : route === "/interviews" ? (
@@ -155,7 +178,7 @@ export default function Workspace() {
   ) : (
     <>
       <h1>Page not found</h1>
-      <p>The record may have been removed or belongs to another workspace.</p>
+      <p>The record may have been removed.</p>
       <Link href="/today">Return to Today</Link>
     </>
   );
@@ -190,10 +213,10 @@ export default function Workspace() {
           </button>
           {!onboarding && (
             <>
-              <nav aria-label="Workspace">
-                {nav.map((item, i) => (
+              <p className="sidebar-label">Your learning</p>
+              <nav aria-label="Main navigation">
+                {nav.map((item) => (
                   <div key={item.url}>
-                    {i === 3 && <p className="nav-group">Career</p>}
                     <Link
                       href={item.url}
                       aria-current={
@@ -203,38 +226,45 @@ export default function Workspace() {
                           : undefined
                       }
                     >
-                      <Icon name={item.icon} size={23} />
+                      <Icon name={item.icon} size={17} />
                       {item.label}
                     </Link>
                   </div>
                 ))}
               </nav>
-              <div className="workspace-menu">
-                {menu && (
-                  <div className="popover">
-                    <Link href="/settings">
-                      <Icon name="settings" />
-                      Settings
-                    </Link>
-                  </div>
-                )}
-                <button
-                  className="workspace-button"
-                  aria-expanded={menu}
-                  onClick={() => setMenu(!menu)}
+              <div className="supporting-links">
+                <p className="sidebar-label">Library</p>
+                <Link
+                  href="/resources"
+                  aria-current={parts[0] === "resources" ? "page" : undefined}
                 >
-                  <span className="avatar">
-                    {(prefs?.name || "Local workspace")
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </span>
-                  <span>{prefs?.name || "Local workspace"}</span>
-                  <Icon name={menu ? "up" : "chevron"} size={18} />
-                </button>
+                  <Icon name="book" size={17} />
+                  Saved resources
+                </Link>
+                <Link
+                  href="/profile"
+                  aria-current={parts[0] === "profile" ? "page" : undefined}
+                >
+                  <Icon name="user" size={17} />
+                  Profile sources
+                </Link>
               </div>
+              <div className="sidebar-note">
+                <Icon name="lock" size={14} />
+                <span>
+                  Built around your projects.
+                  <br />
+                  <small>Stored on this device.</small>
+                </span>
+              </div>
+              <Link
+                className="sidebar-utility"
+                href="/settings"
+                aria-current={route === "/settings" ? "page" : undefined}
+              >
+                <Icon name="settings" size={17} />
+                Settings
+              </Link>
             </>
           )}
         </aside>
@@ -268,7 +298,12 @@ export default function Workspace() {
               </button>
             </div>
           )}
-          <div key={onboarding ? "setup" : route}>{content}</div>
+          <div
+            className={`page-content surface-${parts[0] || "today"}`}
+            key={onboarding ? "setup" : route}
+          >
+            {content}
+          </div>
         </main>
       </div>
     </WorkspaceContext.Provider>

@@ -448,7 +448,7 @@ export function ProjectsPage() {
   const { s, act, busy } = useWorkspace();
   const [add, setAdd] = useState(false),
     [search, setSearch] = useState(""),
-    [view, setView] = useState<"list" | "grid">("list");
+    [view, setView] = useState<"list" | "grid">("grid");
   const projects = s.projects.filter((p) =>
     `${p.name} ${p.root} ${p.purpose}`
       .toLowerCase()

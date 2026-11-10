@@ -1,9 +1,18 @@
 import next from "next";
+import { spawn } from "node:child_process";
 import { Store } from "./db";
 import { createRuntime } from "./runtime";
 async function main() {
   const dev = process.argv.includes("--dev");
-  const nextApp = next({ dev, hostname: "127.0.0.1", port: 0 });
+  const port = dev ? Number(process.env.PORT || 3000) : 0;
+  if (
+    !Number.isInteger(port) ||
+    port < 0 ||
+    port > 65535 ||
+    (dev && port === 0)
+  )
+    throw new Error("PORT must be an integer from 1 to 65535.");
+  const nextApp = next({ dev, hostname: "127.0.0.1", port });
   await nextApp.prepare();
   const store = new Store();
   const parent = (
@@ -44,9 +53,13 @@ async function main() {
     store,
     handler: nextApp.getRequestHandler(),
     lock: true,
+    port: dev ? port : undefined,
+    browserAccess: dev,
   });
   console.log(
-    `Kynetic is listening locally at ${runtime.origin}. Run pnpm open${dev ? " --dev" : ""} to enter this workspace.`,
+    dev
+      ? `Kynetic is ready at ${runtime.origin}. Open this address in any browser. UI edits reload automatically.`
+      : `Kynetic is listening locally at ${runtime.origin}. Run pnpm open to enter this workspace.`,
   );
   const ready = {
     type: "ready",
@@ -70,6 +83,21 @@ async function main() {
   process.on("SIGTERM", () => void close());
   process.on("SIGINT", () => void close());
   process.on("disconnect", () => void close());
+  if (dev && process.argv.includes("--open")) {
+    const opener = spawn(
+      process.execPath,
+      ["--import", "tsx", "scripts/open.ts", "--dev", "--orca"],
+      { stdio: "inherit", shell: false },
+    );
+    const failed = () =>
+      console.error(
+        `Orca did not open. Open ${runtime.origin} directly in any browser.`,
+      );
+    opener.once("error", failed);
+    opener.once("exit", (code) => {
+      if (code !== 0) failed();
+    });
+  }
 }
 void main().catch(() => {
   console.error(

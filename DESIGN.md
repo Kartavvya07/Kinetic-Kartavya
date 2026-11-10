@@ -1,35 +1,43 @@
 # Kynetic interface
 
-The tokens and layout below describe the current implementation based on the user's eleven dark references from 2026-11-07. The user subsequently expressed dissatisfaction with the UI: overly simple, generated-looking screens with unrelated content, except for the existing Projects flow. This document is not approval to reproduce that appearance in a redesign. Feature implementation comes first; visual redesign and theme switching are deferred. Preserve the useful Projects flow. This is an Operate surface: actual tasks, clear context and functioning controls lead.
+The 2026-11-10 redesign is an **Operate** surface: a working learning workspace. The user's Linear reference pins the charcoal aesthetic; the LMS references inform learning cards and the overview. This replaces the earlier sage interface and the earlier decision to defer visual redesign. Theme switching remains outside this change.
 
-## Latest functional interface requirements — 2026-11-09
+## Navigation and product structure
 
-Primary tabs, exactly in order: **Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview**. Supporting project/module, Sources and Settings views remain accessible without extra primary tabs. Quiz directly configures/runs adaptive assessments; do not create a separate assessment hub or curriculum browser. Roadmaps show personalized skills/topics and exact resource sections. Today leads with real tasks and goal/roadmap completion using a stated work-progress basis; skill scores remain distinct. Project progress tracking was withdrawn. Sources combine multiple resumes and other imports; no resume builder or required current-position profile is needed. These are functional requirements; the app has not yet been changed to implement them.
+Eight primary destinations, in order: **Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview**. Projects is primary because learning from selected project code is central to Kynetic. The Library group contains **Saved resources** (`/resources`) and **Profile sources** (`/profile`); Settings is a direct link at the bottom of the sidebar. Resource sections also link directly from tasks/modules. Project files stay in Projects; resume/profile imports stay in Profile sources. Existing module, assessment and plural interview deep links remain valid.
 
-Future visual work needs a fresh direction and real-browser review of the actual flows. Do not block feature implementation on that future design work or claim a visual review occurred during this specification update. The following implementation description remains useful for preserving existing behavior until redesign.
+Today defaults to **Overview**, with **Board, List, Progress and Activity** views. Overview puts adopted learning paths and actionable tasks first; scheduling is a focused dialog. Board and List share persistent task state, search and roadmap/status filters. Skipped tasks get a board lane when present. Progress shows required-work completion per goal/roadmap/milestone. Activity retains updates for retired tasks and paused/archived plans, within the service's latest-500-event bound. Filters and Today view have URL state; switching views clears filters to avoid hidden scope.
 
-## Tokens
+Roadmaps use goal groups and learning cards, status filters, a goal editor dialog, and Tasks/Progress/Revisions/Project context detail tabs. Changes remain proposals until adopted. Skills separates sourced claims, assessment results and module history. Quiz/Interview setup has core scope controls, optional selected context and saved sessions. Agent setup similarly separates the conversation from optional context and saved conversations. Library resources separates saved sections, discovery/review and retrieved sources.
 
-- Ground `#141513`, panel `#1d1e1b`, raised surface `#262823`.
-- Primary text `#f2f0ea`, secondary text `#bebfb7`, quiet metadata `#94988e`.
-- Border `#454840`, selected navigation `#414d39`, sage status/focus `#b8cda9` / `#c2d3b4`.
-- Primary button `#f1ede4` with ink `#171915`; secondary buttons are outlined.
-- Inter variable font, self-hosted in `public/fonts/inter.ttf`, SIL Open Font License in the same folder. The sans face follows the supplied references; the mechanical detector's generic overused-font warning is intentionally accepted.
-- Body 15px/1.55; page heading 30px/1.25 at weight 650; section heading 23px; metadata 13px. Paths/source use monospace.
-- Panels have 9px radii and 1px borders. Dialogs have 12px radii and a floating shadow. Icons are authored 24px SVG geometry with one 1.65px stroke system.
+## Visual system
 
-## Layout and behavior
+- Ground `#101012`, sidebar `#0c0c0e`, card `#19191c`, raised `#242428`.
+- Primary ink `#ededf0`, secondary `#b4b4bd`, quiet text `#9898a3`; borders around `#2b2b31`, control outlines around `#414149`.
+- Learning/progress accent `#aaa6ff`; amber in-progress/attention and coral blocked/error marks. Every status has a text label, not only color.
+- Inverted neutral primary buttons, quiet secondary controls, neutral selected navigation. No gradients or decorative card shadows.
+- Existing self-hosted Inter and its license retained. Body 14px, page titles 26px, card titles 16–18px, compact controls 13px, metadata at least 11px. Tabular numbers for task/progress comparisons. Monospace reserved for actual paths/code.
+- 224px sidebar and 32px desktop content inset; no global breadcrumb/top bar. Learning overview uses a fluid main column plus 280px rail and a 28px gap. Cards use 8px radius, controls 6px, native dialogs 12px.
+- Phone layouts replace the sidebar with labelled expandable navigation, stack cards and side content, and scroll the board inside its own region.
 
-Persistent 232px sidebar with five primary destinations, a Career grouping, and a bottom workspace/settings menu. Setup opens automatically for a fresh local workspace and proceeds through Workspace and Coding agent steps. Completion is saved in local preferences; returning users go straight to the app. Setup is absent from the workspace menu; editable preferences remain in Settings. No cloud account or sign-out affordance is invented. At small widths, a labelled navigation toggle replaces the sidebar. Main content uses a title/action row, tabs and list/table surfaces. Relevant module context appears in a narrower right column on wide screens, below the main task on smaller screens.
+## Interaction and states
 
-Project list supports actual search and list/grid layouts. Add Project opens an accessible native HTML dialog with Open local folder, Clone from Git and Create new project choices. Desktop folder selection uses a narrow authenticated service-to-Electron-main bridge; browser users have an explicit directory picker with a path input. Forms include their destination preview, cancellation, useful failure state and actual asynchronous status.
+Every collection has a useful empty state with an action. New workspaces show real zeros and no invented history. Missing skill evidence stays unscored. Loading uses an accessible workspace status and a low-motion skeleton; existing error/retry/cancellation controls remain usable.
 
-Project detail uses Modules, Project files and Activity tabs. Module detail uses Overview, Topics, Resources, Notes and History. File metadata is listed only for directories the user deliberately opens inside an approved root; source capture remains an explicit bounded selection. Assessment and interview pages show issued context/version, question navigation, real saved answers and specific review criteria. Reading, practice, assisted work and unknown understanding stay distinct.
+Task rows/cards provide a direct completion control, a labelled status select, and a details dialog with an explicit note save, prerequisite context and task history. Completion controls respect unfinished prerequisites; the shared service remains authoritative. This redesign adds no scoring rules or project-completion measure.
 
-Dialogs render into a body portal, isolate focus, close with Escape and restore focus. Native folder dialogs stay in Electron's main process; the renderer retains no Node integration. Reduced motion removes dialog travel. Error/live-status regions, labels, visible focus and horizontal table scrolling remain usable with a keyboard.
+Native HTML dialogs stay in a portal, preserve focus isolation, support Escape and restore focus. Transition tokens use `150ms` quick/close and `250ms` standard/open with `cubic-bezier(0.22,1,0.36,1)`. Dialogs enter/exit with scale and opacity; progress fills transition with a transform and saved feedback arrives from its final position. Frequent navigation has no staged page entrance. `prefers-reduced-motion` removes transitions and looping placeholders.
 
-## Content and verification
+## Verification and limits
 
-The reference images' Taskboard, personal names, dates, examples and demonstrated feedback are not seeded into a real workspace. Tests use clearly synthetic projects. No untested agent is labelled connected. Explanations/interviews remain ungraded; this revision does not turn visual feedback examples into invented assessment results.
+Production Playwright workflows cover existing project/module/assessment/JD flows plus tracking prerequisites, saved task notes, URL filters, scheduling, retired-task history, desktop/tablet/phone overflow and reduced-motion dialogs. Synthetic review data lives in temporary directories, never a real workspace. See docs/mvp-status.md for actual check results. No reference implementation code or new UI dependency was copied.
 
-Reference fidelity is checked in production browser screenshots at desktop, 768px and 390px, together with real project and learning/career workflows. Decorative texture is omitted in favor of flat opaque surfaces. Existing `implementation/` UI is not copied.
+
+## Navigation continuity
+
+The workspace mounts in the static `(workspace)` App Router layout above the catch-all page, so route changes preserve its state, sidebar and chrome. Only page content changes; initial workspace loading is not replayed on navigation. Today view/filter changes use native history replacement integrated with Next's URL hooks, without server navigation or scroll reset. A stable scrollbar gutter prevents horizontal shifts between short and long views. The browser regression check observes startup flashes, shell DOM continuity, tab-bar bounds and route requests during tab switches.
+
+
+## Single local app, no workspace interface
+
+The user removed workspaces from the current interface. There is no workspace name, switcher, avatar/menu, global breadcrumb bar or global Ask agent control. Pages start directly with their own heading and actions. Settings is directly accessible in the sidebar and the primary Agent destination remains. Setup introduces local storage and coding-agent selection without asking for a workspace name; Settings has no workspace-name editor. Existing local records and internal isolation identifiers are preserved, with no database migration or data removal.

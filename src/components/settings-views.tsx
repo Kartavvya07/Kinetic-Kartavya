@@ -5,7 +5,6 @@ import {
   Icon,
   PageHeader,
   ActionForm,
-  Field,
   Tabs,
   Empty,
   useWorkspace,
@@ -16,16 +15,40 @@ import {
 export function SetupPage() {
   const { s, act, busy } = useWorkspace();
   const [step, setStep] = useState(1);
-  const [name, setName] = useState("My workspace");
   const [agent, setAgent] = useState<"none" | "codex" | "claude" | "opencode">(
     "none",
   );
+  const [sourceKind, setSourceKind] = useState<
+      "resume" | "github" | "gitlab" | "leetcode" | "linkedin" | "manual"
+    >("resume"),
+    [sourceName, setSourceName] = useState(""),
+    [sourceText, setSourceText] = useState(""),
+    [goalTitle, setGoalTitle] = useState(""),
+    [goalOutcome, setGoalOutcome] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, [step]);
   const finish = (defaultAgent: typeof agent) =>
-    act({ op: "setup", name, defaultAgent }, "/projects");
+    act(
+      {
+        op: "setup",
+        name: "Kynetic",
+        defaultAgent,
+        initialSource: sourceText.trim()
+          ? {
+              kind: sourceKind,
+              name: sourceName.trim() || "Setup source",
+              content: sourceText,
+            }
+          : undefined,
+        initialGoal:
+          goalTitle.trim() && goalOutcome.trim()
+            ? { title: goalTitle, outcome: goalOutcome, depth: "applied" }
+            : undefined,
+      },
+      "/projects",
+    );
   return (
     <div className="setup-page">
       <div className="setup-steps" aria-label="Setup progress">
@@ -33,7 +56,7 @@ export function SetupPage() {
           className={step === 1 ? "selected" : ""}
           aria-current={step === 1 ? "step" : undefined}
         >
-          1 <strong>Workspace</strong>
+          1 <strong>Local data</strong>
         </span>
         <i aria-hidden="true" />
         <span
@@ -48,27 +71,13 @@ export function SetupPage() {
         description="A few details before you start learning from your projects."
       />
       <h2 ref={heading} tabIndex={-1}>
-        {step === 1 ? "Name your workspace" : "Choose a coding agent"}
+        {step === 1 ? "Your learning, on this device" : "Choose a coding agent"}
       </h2>
       {step === 1 ? (
-        <ActionForm
-          label="Continue"
-          submit={async (f) => {
-            const nextName = value(f, "name");
-            if (!nextName) throw new Error("Enter a workspace name.");
-            setName(nextName);
-            setStep(2);
-          }}
-        >
-          <Field
-            name="name"
-            label="Workspace name"
-            defaultValue={name}
-            max={80}
-          />
+        <ActionForm label="Continue" submit={async () => setStep(2)}>
           <p className="muted">
-            Your projects and learning history are saved in this local
-            workspace.
+            Your projects and learning history are saved locally. Add your first
+            project after setup.
           </p>
           <details className="panel data-location">
             <summary>
@@ -144,6 +153,68 @@ export function SetupPage() {
                 Continue without an agent
               </label>
             </div>
+            <details>
+              <summary>Optional goal and sources — skip or add later</summary>
+              <p>
+                Selected local folders are available in Projects after setup.
+                Import resume text or permitted GitHub/GitLab/LeetCode/LinkedIn
+                exports here; direct account synchronization is unavailable.
+                Claims require review and start unverified.
+              </p>
+              <label>
+                Initial goal title (optional)
+                <input
+                  value={goalTitle}
+                  maxLength={150}
+                  onChange={(e) => setGoalTitle(e.target.value)}
+                />
+              </label>
+              <label>
+                Initial goal outcome (optional)
+                <textarea
+                  value={goalOutcome}
+                  maxLength={3000}
+                  onChange={(e) => setGoalOutcome(e.target.value)}
+                />
+              </label>
+              <label>
+                Optional source type
+                <select
+                  aria-label="Optional source type"
+                  value={sourceKind}
+                  onChange={(e) =>
+                    setSourceKind(e.target.value as typeof sourceKind)
+                  }
+                >
+                  {[
+                    "resume",
+                    "github",
+                    "gitlab",
+                    "leetcode",
+                    "linkedin",
+                    "manual",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Optional source name
+                <input
+                  maxLength={150}
+                  value={sourceName}
+                  onChange={(e) => setSourceName(e.target.value)}
+                />
+              </label>
+              <label>
+                Optional source text
+                <textarea
+                  value={sourceText}
+                  maxLength={60000}
+                  onChange={(e) => setSourceText(e.target.value)}
+                />
+              </label>
+            </details>
             <div className="row">
               <button
                 type="button"
@@ -172,7 +243,7 @@ export function SettingsPage() {
   const { s, act, busy } = useWorkspace();
   const prefs = s.preferences
     ? parse<{ name: string; defaultAgent: string }>(s.preferences)
-    : { name: "My workspace", defaultAgent: "none" };
+    : { name: "Kynetic", defaultAgent: "none" };
   const [tab, setTab] = useState("Agents"),
     [details, setDetails] = useState("");
   const active = s.runs.filter((r) => ["queued", "running"].includes(r.status));
@@ -183,7 +254,7 @@ export function SettingsPage() {
         description="Agents, project access, and your local data."
       />
       <Tabs
-        items={["General", "Agents", "Project access", "Data & backups"]}
+        items={["Agents", "Project access", "Data & backups"]}
         active={tab}
         onChange={setTab}
       />
@@ -249,8 +320,8 @@ export function SettingsPage() {
                       </p>
                       <p>
                         Version: {state?.version || "Unknown"}. Authentication
-                        and provider access are only established by an explicit
-                        bounded module task.
+                        and provider access are checked when you send a task or
+                        start an Agent conversation.
                       </p>
                       <button
                         className="secondary"
@@ -361,39 +432,6 @@ export function SettingsPage() {
             </button>
           </section>
         </>
-      ) : tab === "General" ? (
-        <section className="panel general-settings">
-          <h2>Workspace</h2>
-          <ActionForm
-            label="Save workspace"
-            submit={(f) =>
-              act({
-                op: "setup",
-                name: value(f, "name"),
-                defaultAgent: prefs.defaultAgent as
-                  | "none"
-                  | "codex"
-                  | "claude"
-                  | "opencode",
-              })
-            }
-          >
-            <Field
-              name="name"
-              label="Workspace name"
-              defaultValue={prefs.name}
-              max={80}
-            />
-          </ActionForm>
-          <p className="muted">
-            This is a single-user local workspace. No cloud account or password
-            is required.
-          </p>
-          <Link href="/setup">
-            Review setup
-            <Icon name="arrow" size={18} />
-          </Link>
-        </section>
       ) : tab === "Data & backups" ? (
         <section className="panel">
           <h2>Local data & backups</h2>
@@ -414,8 +452,8 @@ export function SettingsPage() {
             <pre>pnpm backup:restore /absolute/path/to/backup.sqlite</pre>
             <p>
               Restore validates the backup, respects known deletion intent and
-              revokes restored grants. Set KYNETIC_DATA_DIR to this workspace
-              for maintenance.
+              revokes restored grants. Set KYNETIC_DATA_DIR to this local data
+              directory for maintenance.
             </p>
           </details>
           <details>
@@ -536,8 +574,8 @@ export function SettingsPage() {
               <pre>pnpm mcp --grant {grant.id}</pre>
               <small>
                 Run from this app’s checkout with KYNETIC_DATA_DIR set to this
-                workspace. Submitted reports remain pending review; they cannot
-                award grades or adopt plans.
+                app. Submitted reports remain pending review; they cannot award
+                grades or adopt plans.
               </small>
             </section>
           ))}

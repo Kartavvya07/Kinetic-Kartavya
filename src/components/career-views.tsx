@@ -16,6 +16,7 @@ import {
   stamp,
   request,
 } from "./ui";
+import { ComparisonPanel } from "./source-resource-views";
 import type { Requirement, TopicId } from "../modules/types";
 export function JobsPage({ jobId }: { jobId?: string }) {
   const { s, act } = useWorkspace();
@@ -28,7 +29,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
   return (
     <>
       <PageHeader
-        title="Jobs & gaps"
+        title="Jobs"
         description="Turn a role’s requirements into focused preparation."
       >
         <button onClick={() => setAdd(true)}>
@@ -36,6 +37,67 @@ export function JobsPage({ jobId }: { jobId?: string }) {
           Add job description
         </button>
       </PageHeader>
+      <p className="form-hint career-discovery-note">
+        <Icon name="info" size={14} />
+        Job discovery is not connected yet. Add a job description to compare
+        requirements with your learning.
+      </p>
+      <details className="career-context">
+        <summary>Preferences & project comparison</summary>
+        <p>
+          Profile context:{" "}
+          {s.claimedSkills.map((x) => x.name).join(", ") ||
+            "No reviewed skill claims"}
+          . Goals: {s.goals.map((g) => g.title).join("; ") || "No goals yet"}.
+          Claims alone do not satisfy a requirement.
+        </p>
+        <details>
+          <summary>Opportunity preferences</summary>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              await act({
+                op: "job.preferences",
+                location: value(f, "location"),
+                remote: value(f, "remote") as "any",
+                constraints: value(f, "constraints"),
+              });
+            }}
+          >
+            <label>
+              Location preference
+              <input
+                name="location"
+                maxLength={200}
+                defaultValue={s.careerPreferences.location}
+              />
+            </label>
+            <label>
+              Work arrangement
+              <select
+                name="remote"
+                aria-label="Work arrangement"
+                defaultValue={s.careerPreferences.remote}
+              >
+                {["any", "remote", "hybrid", "onsite"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Explicit opportunity constraints
+              <textarea
+                name="constraints"
+                maxLength={2000}
+                defaultValue={s.careerPreferences.constraints}
+              />
+            </label>
+            <button>Save opportunity preferences</button>
+          </form>
+        </details>
+        <ComparisonPanel jobId={job?.reviewed ? job.id : undefined} />
+      </details>
       {s.jobs.length > 0 && (
         <div className="role-switcher">
           {s.jobs.map((j) => (
@@ -119,6 +181,14 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                             />
                             {r.state}
                           </span>
+                          {r.skillEvidence.map((e) => (
+                            <p key={e.sessionId}>
+                              <Link href={`/${e.surface}/${e.sessionId}`}>
+                                {e.scope}: {e.score}/100
+                              </Link>{" "}
+                              · limited scope; review against the requirement
+                            </p>
+                          ))}
                           <small>
                             {r.evidence.length
                               ? `${r.evidence.length} task results`
@@ -316,7 +386,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
           )}
         </>
       ) : (
-        <Empty title="Prepare for a role">
+        <Empty title="Prepare for a role" icon="briefcase">
           <p>
             Paste a job description, review its actual requirements, then
             compare them with your learning history.
@@ -381,6 +451,7 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                   revision: job.revision,
                   requirements: requirements.map((r) => ({
                     id: r.id,
+                    skill: value(f, `skill-${r.id}`) || null,
                     topic: (value(f, `topic-${r.id}`) ||
                       null) as TopicId | null,
                     priority: value(f, `priority-${r.id}`) as
@@ -406,6 +477,15 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                     defaultChecked={r.included}
                   />
                   Include requirement
+                </label>
+                <label>
+                  Skill mapping (optional, any skill)
+                  <input
+                    name={`skill-${r.id}`}
+                    defaultValue={r.skill || ""}
+                    maxLength={80}
+                    placeholder="python"
+                  />
                 </label>
                 <div className="two-columns">
                   <div className="field">

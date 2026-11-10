@@ -4,6 +4,7 @@ import {
   useContext,
   useRef,
   useEffect,
+  useLayoutEffect,
   useState,
   useId,
   type ReactNode,
@@ -58,6 +59,30 @@ export async function request<T = Result>(operation: Operation): Promise<T> {
 }
 export function Icon({ name, size = 21 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
+    spark: (
+      <>
+        <path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z" />
+        <path d="m20 2 .5 1.5L22 4l-1.5.5L20 6l-.5-1.5L18 4l1.5-.5Z" />
+      </>
+    ),
+    chart: (
+      <>
+        <path d="M4 3v17h17M8 15v-4m5 4V6m5 9V9" />
+      </>
+    ),
+    activity: <path d="M2 12h5l3-8 4 16 3-8h5" />,
+    alert: (
+      <>
+        <path d="m12 3 10 18H2Z" />
+        <path d="M12 9v5m0 3v.5" />
+      </>
+    ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6m0-10v.5" />
+      </>
+    ),
     folder: (
       <path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
     ),
@@ -221,13 +246,17 @@ export function PageHeader({
 export function Empty({
   title,
   children,
+  icon = "folder",
 }: {
   title: string;
   children?: ReactNode;
+  icon?: string;
 }) {
   return (
     <div className="empty-state">
-      <Icon name="folder" size={30} />
+      <span className="empty-symbol">
+        <Icon name={icon} size={27} />
+      </span>
       <h2>{title}</h2>
       {children}
     </div>
@@ -243,6 +272,37 @@ export function Tabs({
   onChange: (tab: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  const pointerChange = useRef(false);
+  useLayoutEffect(() => {
+    const bar = root.current,
+      line = indicator.current;
+    if (!bar || !line) return;
+    function position(animate: boolean) {
+      const tab = bar!.querySelector<HTMLButtonElement>(
+        '[aria-selected="true"]',
+      );
+      if (!tab) return;
+      const left = tab.offsetLeft,
+        width = tab.offsetWidth;
+      line!.style.transition = animate ? "" : "none";
+      line!.style.transform = `translateX(${left}px) scaleX(${width})`;
+      bar!.dataset.positioned = "true";
+    }
+    position(pointerChange.current);
+    pointerChange.current = false;
+    let firstResize = true;
+    const observer = new ResizeObserver(() => {
+      if (firstResize) {
+        firstResize = false;
+        return;
+      }
+      position(false);
+    });
+    observer.observe(bar);
+    bar.querySelectorAll("[role=tab]").forEach((tab) => observer.observe(tab));
+    return () => observer.disconnect();
+  }, [active]);
   return (
     <div
       ref={root}
@@ -263,6 +323,7 @@ export function Tabs({
                   : -1;
         if (next >= 0) {
           event.preventDefault();
+          pointerChange.current = false;
           onChange(items[next]);
           root.current
             ?.querySelectorAll<HTMLButtonElement>("[role=tab]")
@@ -270,6 +331,7 @@ export function Tabs({
         }
       }}
     >
+      <span ref={indicator} className="tab-indicator" aria-hidden="true" />
       {items.map((item) => (
         <button
           key={item}
@@ -277,6 +339,9 @@ export function Tabs({
           tabIndex={active === item ? 0 : -1}
           aria-selected={active === item}
           className={active === item ? "selected" : ""}
+          onPointerDown={() => {
+            pointerChange.current = true;
+          }}
           onClick={() => onChange(item)}
         >
           {item}
@@ -300,6 +365,22 @@ export function Modal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const frame = useRef(0);
+  function dismiss() {
+    const el = dialog.current;
+    if (!el || closeTimer.current) return;
+    el.classList.remove("is-open");
+    el.classList.add("is-closing");
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--modal-close-dur",
+          ),
+        ) || 150;
+    closeTimer.current = setTimeout(onClose, delay);
+  }
   const { error } = useWorkspace();
   useEffect(() => {
     const el = dialog.current;
@@ -308,7 +389,15 @@ export function Modal({
         ? document.activeElement
         : null;
     el?.showModal();
+    frame.current = requestAnimationFrame(() => {
+      if (el) {
+        void el.offsetWidth;
+        el.classList.add("is-open");
+      }
+    });
     return () => {
+      cancelAnimationFrame(frame.current);
+      if (closeTimer.current) clearTimeout(closeTimer.current);
       el?.close();
       requestAnimationFrame(() => {
         if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -319,10 +408,10 @@ export function Modal({
   return createPortal(
     <dialog
       ref={dialog}
-      className={wide ? "modal wide" : "modal"}
+      className={wide ? "modal t-modal wide" : "modal t-modal"}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -333,7 +422,7 @@ export function Modal({
             event.clientY < r.top ||
             event.clientY > r.bottom
           )
-            onClose();
+            dismiss();
         }
       }}
       aria-labelledby={titleId}
@@ -351,7 +440,7 @@ export function Modal({
         <h2 id={titleId}>{title}</h2>
         <button
           className="icon-button ghost"
-          onClick={onClose}
+          onClick={dismiss}
           aria-label="Close dialog"
         >
           <Icon name="close" />
