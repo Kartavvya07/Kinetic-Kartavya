@@ -58,7 +58,29 @@ export function taskArgs(provider: "codex" | "claude") {
 }
 export function extractPayload(provider: string, output: string): unknown {
   let content: string;
-  if (provider === "codex") {
+  if (provider === "antigravity") {
+    const events = output
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line)) as {
+      event?: string;
+      result?: {
+        status?: string;
+        response?: string;
+        structured_output?: unknown;
+      };
+    }[];
+    const results = events.filter((event) => event.event === "result");
+    const result = results[0]?.result;
+    if (
+      results.length !== 1 ||
+      events.at(-1) !== results[0] ||
+      result?.status !== "SUCCESS"
+    )
+      throw new Error("Antigravity did not complete the requested turn.");
+    if (result.structured_output != null) return result.structured_output;
+    content = result.response || "";
+  } else if (provider === "codex") {
     const events = output
       .trim()
       .split("\n")
@@ -106,6 +128,29 @@ export class Gateway {
     this.statuses = await Promise.all(
       agentNames.map(async (provider) => {
         if (provider === "antigravity") {
+          try {
+            const version = (
+              await boundedProcess("agy", ["--version"], {
+                cwd: join(this.store.directory, "agent-work"),
+                timeout: 5000,
+                limit: 4000,
+              })
+            ).trim();
+            const recognized = /^1\.5\./.test(version);
+            return {
+              provider,
+              version: version.slice(0, 100),
+              status: recognized
+                ? "available_unverified"
+                : "unsupported_version",
+              detail: recognized
+                ? "Antigravity CLI found. Available in Agent conversations using native sign-in, plan mode and sandbox. Module tasks are not supported; authentication is checked on use."
+                : "Antigravity CLI found, but this version has no verified conversation adapter.",
+              invocation: false,
+            };
+          } catch {
+            // The desktop launcher is not a substitute for the separate headless CLI.
+          }
           const found = (process.env.PATH || "")
             .split(delimiter)
             .some((dir) => existsSync(join(dir, "antigravity")));

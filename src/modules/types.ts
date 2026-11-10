@@ -82,6 +82,7 @@ export type Attempt = {
   created: string;
 };
 export type Requirement = {
+  skill?: string | null;
   id: string;
   start: number;
   end: number;

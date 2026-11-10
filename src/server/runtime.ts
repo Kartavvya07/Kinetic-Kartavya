@@ -65,6 +65,7 @@ export async function createRuntime(options: {
   handler?: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
   port?: number;
   lock?: boolean;
+  browserAccess?: boolean;
   chooseDirectory?: () => Promise<string | null>;
 }) {
   const { store } = options;
@@ -86,16 +87,24 @@ export async function createRuntime(options: {
   }
   const service = new LearningService(store),
     gateway = new Gateway(store, service);
+  service.conversations.recover();
+  service.adaptive.recover();
+  service.resources.recover();
   const projects = new ProjectManager(store, service);
   const server = http.createServer(async (req, res) => {
     res.setHeader("referrer-policy", "no-referrer");
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("x-frame-options", "DENY");
     const url = new URL(req.url || "/", origin);
+    const requestOrigin =
+      options.browserAccess &&
+      req.headers.host === `localhost:${new URL(origin).port}`
+        ? `http://${req.headers.host}`
+        : origin;
     try {
       if (
-        req.headers.host !== new URL(origin).host ||
-        (req.headers.origin && req.headers.origin !== origin)
+        req.headers.host !== new URL(requestOrigin).host ||
+        (req.headers.origin && req.headers.origin !== requestOrigin)
       ) {
         send(res, 403, { error: "Local origin rejected." });
         return;
@@ -119,9 +128,30 @@ export async function createRuntime(options: {
         res.end();
         return;
       }
-      if (!authorized(req, origin, session)) {
+      if (!authorized(req, requestOrigin, session)) {
+        if (
+          options.browserAccess &&
+          req.method === "GET" &&
+          req.headers["sec-fetch-mode"] === "navigate" &&
+          req.headers["sec-fetch-dest"] === "document" &&
+          ["none", "same-origin"].includes(
+            String(req.headers["sec-fetch-site"]),
+          ) &&
+          !url.pathname.startsWith("/api/") &&
+          !url.pathname.startsWith("/_next/")
+        ) {
+          res.writeHead(303, {
+            "set-cookie": `kynetic=${session}; HttpOnly; SameSite=Strict; Path=/`,
+            location: `${url.pathname}${url.search}`,
+            "cache-control": "no-store",
+          });
+          res.end();
+          return;
+        }
         send(res, 401, {
-          error: "Open this workspace with pnpm open or the desktop app.",
+          error: options.browserAccess
+            ? "Open the app page in this browser to start a local session."
+            : "Open this workspace with pnpm open or the desktop app.",
         });
         return;
       }
@@ -131,6 +161,26 @@ export async function createRuntime(options: {
           agents: gateway.statuses,
           nativeDirectoryPicker: !!options.chooseDirectory,
         });
+        return;
+      }
+      if (url.pathname === "/api/source" && req.method === "GET") {
+        send(
+          res,
+          200,
+          service.sources.latest(
+            z.string().uuid().parse(url.searchParams.get("id")),
+          ),
+        );
+        return;
+      }
+      if (url.pathname === "/api/resource-search" && req.method === "GET") {
+        send(
+          res,
+          200,
+          service.resources.search(
+            z.string().min(1).max(2000).parse(url.searchParams.get("q")),
+          ),
+        );
         return;
       }
       if (url.pathname === "/api/snapshot" && req.method === "GET") {
@@ -143,7 +193,7 @@ export async function createRuntime(options: {
       }
       if (url.pathname === "/api/action" && req.method === "POST") {
         if (
-          req.headers.origin !== origin ||
+          req.headers.origin !== requestOrigin ||
           !String(req.headers["content-type"]).startsWith("application/json")
         )
           throw new DomainError("Same-origin JSON requests are required.", 403);
@@ -245,7 +295,12 @@ export async function createRuntime(options: {
   if (options.lock)
     writeFileSync(
       lockFile,
-      JSON.stringify({ pid: process.pid, origin, key: bootstrap }),
+      JSON.stringify({
+        pid: process.pid,
+        origin,
+        key: bootstrap,
+        browserAccess: !!options.browserAccess,
+      }),
       { mode: 0o600 },
     );
   await gateway.dispatch();
@@ -258,6 +313,9 @@ export async function createRuntime(options: {
     projects,
     server,
     async close() {
+      await service.resources.stop();
+      await service.adaptive.stop();
+      await service.conversations.stop();
       await projects.stop();
       await gateway.stop();
       server.closeAllConnections();

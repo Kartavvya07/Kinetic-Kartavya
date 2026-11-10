@@ -1,0 +1,605 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Store } from "../src/server/db";
+import { LearningService } from "../src/modules/service";
+import { fixture } from "./helpers";
+import type { RoadmapTask } from "../src/modules/expansion-contracts";
+import { publicAddress, sectionChunks } from "../src/server/public-resources";
+import {
+  pythonItem,
+  basicPythonSubtopics,
+} from "../resources/assessment-policy";
+test("roadmap revisions preserve completed task identity and events, pause/scheduling and SQLite restart", async () => {
+  const f = fixture();
+  try {
+    const goal = (await f.service.perform({
+      op: "goal.save",
+      title: "Learn Python",
+      outcome: "Explain basic functions",
+      depth: "basic",
+    })) as { id: string };
+    const r = (await f.service.perform({
+      op: "roadmap.create",
+      goalId: goal.id,
+      title: "Personal route",
+    })) as { id: string };
+    const task: RoadmapTask = {
+      id: randomUUID(),
+      title: "Trace a function",
+      skill: "python",
+      milestone: "Basic functions",
+      prerequisites: [],
+      required: true,
+      minutes: 10,
+      resourceId: null,
+      moduleId: null,
+    };
+    const p = (await f.service.perform({
+      op: "roadmap.propose",
+      roadmapId: r.id,
+      revision: 0,
+      tasks: [task],
+      rationale: "My outcome",
+    })) as { id: string };
+    await f.service.perform({
+      op: "roadmap.adopt",
+      roadmapId: r.id,
+      versionId: p.id,
+      revision: 0,
+    });
+    await f.service.perform({
+      op: "task.update",
+      taskId: task.id,
+      state: "done",
+      note: "Read and practised",
+    });
+    assert.deepEqual(f.service.planner.view().roadmaps[0].progress, {
+      done: 1,
+      total: 1,
+    });
+    const p2 = (await f.service.perform({
+      op: "roadmap.propose",
+      roadmapId: r.id,
+      revision: 1,
+      tasks: [
+        task,
+        { ...task, id: randomUUID(), title: "Check a new example" },
+      ],
+      rationale: "More practice",
+    })) as { id: string };
+    await f.service.perform({
+      op: "roadmap.adopt",
+      roadmapId: r.id,
+      versionId: p2.id,
+      revision: 1,
+    });
+    assert.deepEqual(f.service.planner.view().roadmaps[0].progress, {
+      done: 1,
+      total: 2,
+    });
+    await f.service.perform({
+      op: "roadmap.status",
+      roadmapId: r.id,
+      revision: 2,
+      status: "paused",
+    });
+    await assert.rejects(
+      f.service.perform({
+        op: "roadmap.status",
+        roadmapId: r.id,
+        revision: 2,
+        status: "active",
+      }),
+      /changed/,
+    );
+    const second = new Store(f.store.directory);
+    assert.equal(
+      new LearningService(second).planner.view().tasks[0].state,
+      "done",
+    );
+    second.close();
+    assert.equal(f.service.planner.view().taskEvents.length, 1);
+    await assert.rejects(
+      f.service.perform({
+        op: "roadmap.propose",
+        roadmapId: r.id,
+        revision: 3,
+        tasks: [{ ...task, title: "Different work with a completed ID" }],
+        rationale: "Invalid retagging",
+      }),
+      /new task ID/,
+    );
+  } finally {
+    f.close();
+  }
+});
+test("all source claims combine with provenance/conflicts; deletion erases dependent practice and isolates workspaces", async () => {
+  const f = fixture(),
+    other = fixture();
+  try {
+    for (const [i, stance] of ["claimed", "disputed"].entries()) {
+      const src = (await f.service.perform({
+        op: "source.import",
+        kind: "resume",
+        name: `Resume ${i}`,
+        identity: "",
+        content: "Python project",
+      })) as { id: string };
+      await f.service.perform({
+        op: "source.review",
+        sourceId: src.id,
+        revision: 0,
+        included: true,
+        claims: [
+          {
+            skill: "Python",
+            start: 0,
+            end: 6,
+            stance: stance as "claimed",
+            note: "",
+          },
+        ],
+      });
+    }
+    const skills = f.service.sources.skills();
+    assert.equal(skills.length, 1);
+    assert.equal(skills[0].claims.length, 2);
+    assert.equal(skills[0].score, null);
+    assert.equal(skills[0].conflict, true);
+    const sourceId = skills[0].claims[0].sourceId;
+    const se = (await f.service.perform({
+      op: "practice.start",
+      surface: "quiz",
+      skills: ["python"],
+      depth: "basic",
+      mode: "assessed",
+      sourceIds: [sourceId],
+      moduleId: null,
+      jobId: null,
+    })) as { id: string };
+    await assert.rejects(
+      other.service.perform({ op: "source.remove", sourceId }),
+      /not found/,
+    );
+    await f.service.perform({ op: "source.remove", sourceId });
+    assert.equal(
+      f.store.one("SELECT id FROM adaptive_sessions WHERE id=?", se.id),
+      undefined,
+    );
+    assert.equal(f.service.sources.skills()[0].claims.length, 1);
+  } finally {
+    f.close();
+    other.close();
+  }
+});
+test("basic Python dynamically issues bounded adaptive questions; exact scoring, hidden keys and immutable retry", async () => {
+  const f = fixture();
+  try {
+    const se = (await f.service.perform({
+      op: "practice.start",
+      surface: "quiz",
+      skills: ["python"],
+      depth: "basic",
+      mode: "assessed",
+      sourceIds: [],
+      moduleId: null,
+      jobId: null,
+    })) as { id: string };
+    const keys: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const view = f.service.adaptive.view().adaptiveSessions[0];
+      const q = view.questions.at(-1)!;
+      keys.push(q.id);
+      assert.equal(JSON.stringify(q).includes('"correct"'), false);
+      const privateQ = f.store.one<{ grading: string }>(
+        "SELECT grading FROM issued_questions WHERE id=?",
+        q.id,
+      )!;
+      const correct = JSON.parse(privateQ.grading).correct as number;
+      const answer = {
+        op: "practice.answer" as const,
+        sessionId: se.id,
+        questionId: q.id,
+        version: 1 as const,
+        key: randomUUID(),
+        value: i === 0 ? (correct + 1) % 3 : correct,
+        assistance: "none" as const,
+      };
+      await f.service.perform(answer);
+      await f.service.perform(answer);
+      await assert.rejects(
+        f.service.perform({ ...answer, value: (answer.value + 1) % 3 }),
+        /immutable/,
+      );
+      if (i < 7) {
+        await f.service.perform({ op: "practice.next", sessionId: se.id });
+        await f.service.perform({ op: "practice.next", sessionId: se.id });
+      }
+    }
+    const view = f.service.adaptive.view().adaptiveSessions[0];
+    assert.equal(view.status, "completed");
+    assert.equal(view.questions.length, 8);
+    assert.equal(new Set(keys).size, 8);
+    assert.equal(view.summary!.overall, 87.5);
+    assert.equal(view.summary!.subtopics.length, 4);
+    assert.equal(view.summary!.eligible, true);
+    assert.match(view.state.decisions[1].reason, /remedial/);
+    assert.equal(
+      view.questions[1].public.subtopic,
+      view.questions[0].public.subtopic,
+    );
+    assert.equal(new Set(view.questions.map((q) => q.public.subtopic)).size, 4);
+  } finally {
+    f.close();
+  }
+});
+test("Python generator covers each basic criterion and rejects advanced topics; public fetch parsing isolates exact sections", () => {
+  for (const topic of basicPythonSubtopics)
+    for (let seed = 1; seed < 80; seed++)
+      for (const remedial of [true, false]) {
+        const item = pythonItem(topic, seed, remedial);
+        assert.equal(new Set(item.options).size, 3);
+        assert.ok(item.correct >= 0 && item.correct < 3);
+        assert.equal(item.subtopic, topic);
+      }
+  assert.throws(() => pythonItem("Django", 10, false));
+  for (const ip of [
+    "127.0.0.1",
+    "10.1.1.1",
+    "169.254.169.254",
+    "::1",
+    "::ffff:127.0.0.1",
+    "100.64.1.2",
+    "192.168.1.1",
+  ])
+    assert.equal(publicAddress(ip), false);
+  assert.equal(publicAddress("93.184.216.34"), true);
+  const result = sectionChunks(
+    '<title>Test</title><main><h2 id="loops">Loops</h2><p>range excludes its stop.</p><script>private()</script><h2 id="functions">Functions</h2><p>Return a value.</p></main>',
+    "https://example.com/guide",
+  );
+  assert.equal(result.chunks.length, 2);
+  assert.equal(result.chunks[0].locator, "https://example.com/guide#loops");
+  assert.equal(result.chunks[0].text.includes("private"), false);
+});
+
+test("configured conversation validates actual app actions, idempotency, source staleness and cancellation", async () => {
+  const { Conversations } = await import("../src/agents/conversations");
+  const { configuredArgs } = await import("../src/agents/configured");
+  assert.ok(
+    !configuredArgs("codex", "personal").includes("--ignore-user-config"),
+  );
+  assert.ok(configuredArgs("codex", "personal").includes("personal"));
+  assert.ok(!configuredArgs("claude", "").includes("--strict-mcp-config"));
+  const f = fixture();
+  try {
+    const invoke = async () => ({
+      response: "I propose the requested goal.",
+      actions: [
+        {
+          operation: JSON.stringify({
+            op: "goal.save",
+            title: "Synthetic action",
+            outcome: "Explain a function",
+            depth: "basic",
+          }),
+          reason: "Requested goal",
+        },
+      ],
+    });
+    f.service.conversations = new Conversations(f.store, f.service, invoke);
+    const c = (await f.service.perform({
+      op: "conversation.create",
+      title: "Synthetic",
+      provider: "codex",
+      profile: "personal",
+      sourceIds: [],
+      moduleIds: [],
+      jobIds: [],
+    })) as { id: string };
+    const input = {
+      op: "conversation.send" as const,
+      conversationId: c.id,
+      key: randomUUID(),
+      message: "Create my requested goal.",
+      executeRequested: true,
+    };
+    const turn = (await f.service.perform(input)) as { id: string };
+    await f.service.perform(input);
+    while (f.service.conversations.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    assert.equal(f.service.conversations.turn(turn.id).status, "succeeded");
+    assert.equal(f.service.planner.view().goals.length, 1);
+    await f.service.perform({
+      op: "conversation.apply",
+      turnId: turn.id,
+      index: 0,
+    });
+    assert.equal(f.service.planner.view().goals.length, 1);
+    let finish!: (v: unknown) => void;
+    f.service.conversations = new Conversations(
+      f.store,
+      f.service,
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const pending = (await f.service.perform({
+      ...input,
+      key: randomUUID(),
+    })) as { id: string };
+    while (!finish) await new Promise((r) => setTimeout(r, 5));
+    await f.service.perform({ op: "conversation.cancel", turnId: pending.id });
+    finish(await invoke());
+    while (f.service.conversations.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    assert.equal(f.service.conversations.turn(pending.id).status, "cancelled");
+    assert.equal(f.service.planner.view().goals.length, 1);
+  } finally {
+    await f.service.conversations.stop();
+    f.close();
+  }
+});
+test("agent-generated scoped practice persists issued rubrics; malformed/late output is recoverable without scores", async () => {
+  const { Adaptive } = await import("../src/modules/adaptive");
+  const f = fixture();
+  try {
+    let count = 0;
+    f.service.adaptive = new Adaptive(f.store, f.service, async () => {
+      count++;
+      return {
+        skill: "http",
+        depth: "basic",
+        prompt:
+          count === 1
+            ? "Why can a retry of an HTTP request repeat a side effect?"
+            : "Your answer mentioned retries. What happens when the response is lost?",
+        criterion:
+          "Distinguish request transport from application side effects.",
+        expectedPoints: [
+          "A received request can succeed even if the response is lost.",
+        ],
+        reason: "Probe uncertainty about acknowledgement.",
+      };
+    });
+    const se = (await f.service.perform({
+      op: "practice.start",
+      surface: "interview",
+      skills: ["http"],
+      depth: "basic",
+      mode: "practice",
+      moduleId: null,
+      jobId: null,
+      sourceIds: [],
+    })) as { id: string };
+    while (f.service.adaptive.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    let view = f.service.adaptive.view().adaptiveSessions[0];
+    assert.equal(view.questions.length, 1);
+    assert.equal(JSON.stringify(view).includes("expectedPoints"), false);
+    const q = view.questions[0];
+    await f.service.perform({
+      op: "practice.answer",
+      sessionId: se.id,
+      questionId: q.id,
+      version: 1,
+      key: randomUUID(),
+      value: "A response may be lost after the server changed state.",
+      assistance: "none",
+    });
+    await f.service.perform({ op: "practice.next", sessionId: se.id });
+    while (f.service.adaptive.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    view = f.service.adaptive.view().adaptiveSessions[0];
+    assert.equal(view.questions.length, 2);
+    assert.equal(view.summary, null);
+    assert.match(view.questions[1].public.prompt, /response is lost/);
+    await f.service.perform({
+      op: "practice.answer",
+      sessionId: se.id,
+      questionId: view.questions[1].id,
+      version: 1,
+      key: randomUUID(),
+      value: "Use a stable operation identity with durable deduplication.",
+      assistance: "notes",
+    });
+    assert.equal(f.service.adaptive.session(se.id).status, "completed");
+    f.service.adaptive = new Adaptive(f.store, f.service, async () => ({
+      skill: "advanced SQL",
+      depth: "advanced",
+      prompt: "invalid scope",
+    }));
+    const broken = (await f.service.perform({
+      op: "practice.start",
+      surface: "quiz",
+      skills: ["http"],
+      depth: "basic",
+      mode: "assessed",
+      moduleId: null,
+      jobId: null,
+      sourceIds: [],
+    })) as { id: string };
+    while (f.service.adaptive.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    assert.equal(
+      f.service.adaptive.session(broken.id).status,
+      "generation_failed",
+    );
+    assert.equal(
+      f.store.one<{ n: number }>(
+        "SELECT COUNT(*) n FROM issued_questions WHERE session_id=?",
+        broken.id,
+      )!.n,
+      0,
+    );
+  } finally {
+    await f.service.adaptive.stop();
+    f.close();
+  }
+});
+
+test("resource discovery validates fetched sections, manual provenance, exact locators and removal", async () => {
+  const { Resources } = await import("../src/modules/resources");
+  const f = fixture();
+  try {
+    f.service.resources = new Resources(
+      f.store,
+      f.service,
+      async () => ({
+        candidates: [
+          {
+            url: "https://example.com/tutorial",
+            reason: "Functions directly support the stated outcome.",
+          },
+        ],
+      }),
+      async () => ({
+        url: "https://example.com/tutorial",
+        html: '<title>Synthetic tutorial</title><main><h2 id="functions">Python functions</h2><p>A function returns a value to its caller.</p></main>',
+      }),
+    );
+    await f.service.perform({
+      op: "resource.discover",
+      outcome: "Learn Python functions",
+      depth: "basic",
+      prerequisites: [],
+    });
+    while (f.service.resources.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    assert.equal(
+      f.service.resources.view().resourceDiscoveries[0].status,
+      "completed",
+    );
+    const chunk = f.service.resources.search("Python functions")[0];
+    assert.equal(chunk.locator, "https://example.com/tutorial#functions");
+    const selection = (await f.service.perform({
+      op: "resource.select",
+      resourceId: chunk.resourceId,
+      chunkId: chunk.id,
+      outcome: "Understand function return values",
+      relevance:
+        "The exact section explains the return to the caller; basic depth after values.",
+      prerequisites: ["values"],
+    })) as { id: string };
+    await f.service.perform({
+      op: "resource.annotate",
+      selectionId: selection.id,
+      read: true,
+      note: "Synthetic note",
+    });
+    assert.equal(f.service.sources.skills().length, 0);
+    await f.service.perform({
+      op: "resource.remove",
+      resourceId: chunk.resourceId,
+    });
+    assert.equal(f.service.resources.search("Python functions").length, 0);
+    assert.equal(f.service.resources.view().resourceSelections.length, 0);
+    await assert.rejects(
+      f.service.perform({
+        op: "resource.select",
+        resourceId: chunk.resourceId,
+        chunkId: chunk.id,
+        outcome: "old",
+        relevance: "old",
+        prerequisites: [],
+      }),
+      /not found/,
+    );
+  } finally {
+    await f.service.resources.stop();
+    f.close();
+  }
+});
+test("deleted project rejects late generated questions", async () => {
+  const { moduleFixture } = await import("./helpers");
+  const { Adaptive } = await import("../src/modules/adaptive");
+  const f = await moduleFixture();
+  try {
+    let finish!: (v: unknown) => void;
+    f.service.adaptive = new Adaptive(
+      f.store,
+      f.service,
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await f.service.perform({
+      op: "practice.start",
+      surface: "interview",
+      skills: ["http"],
+      depth: "basic",
+      mode: "practice",
+      sourceIds: [],
+      moduleId: f.moduleId,
+      jobId: null,
+    });
+    while (!finish) await new Promise((r) => setTimeout(r, 5));
+    await f.service.perform({ op: "project.remove", projectId: f.projectId });
+    finish({
+      skill: "http",
+      depth: "basic",
+      prompt: "Why should a request retry preserve the operation identity?",
+      criterion: "Explain retry identity.",
+      expectedPoints: ["Stable identity"],
+      reason: "Focus on retries.",
+    });
+    while (f.service.adaptive.controllers.size)
+      await new Promise((r) => setTimeout(r, 5));
+    assert.equal(f.service.adaptive.view().adaptiveSessions.length, 0);
+    assert.equal(
+      f.store.one<{ n: number }>("SELECT COUNT(*) n FROM issued_questions")!.n,
+      0,
+    );
+  } finally {
+    await f.service.adaptive.stop();
+    f.close();
+  }
+});
+
+test("additive expansion migration preserves an existing schema-1 workspace and is idempotent", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const f = fixture();
+  try {
+    const oldDir = join(f.dir, "old-workspace");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(oldDir);
+    const db = new DatabaseSync(join(oldDir, "kynetic.sqlite"));
+    db.exec(readFileSync("migrations/001_initial.sql", "utf8"));
+    db.prepare("INSERT INTO meta VALUES (?,?)").run(
+      "workspace",
+      "synthetic-existing-workspace",
+    );
+    db.prepare("INSERT INTO meta VALUES (?,?)").run("schema", "1");
+    db.prepare("INSERT INTO projects VALUES (?,?,?,?,?)").run(
+      "synthetic-project",
+      "Existing selected project",
+      "/synthetic/selected",
+      "Keep this record",
+      "2026-01-01T00:00:00.000Z",
+    );
+    db.close();
+    const upgraded = new Store(oldDir);
+    assert.equal(upgraded.workspace, "synthetic-existing-workspace");
+    assert.equal(
+      upgraded.one<{ name: string }>("SELECT name FROM projects")!.name,
+      "Existing selected project",
+    );
+    assert.ok(
+      upgraded.one(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_sessions'",
+      ),
+    );
+    assert.equal(upgraded.all("PRAGMA foreign_key_check").length, 0);
+    upgraded.close();
+    const reopened = new Store(oldDir);
+    assert.equal(reopened.all("SELECT * FROM projects").length, 1);
+    reopened.close();
+  } finally {
+    f.close();
+  }
+});

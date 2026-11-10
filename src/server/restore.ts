@@ -70,6 +70,16 @@ export async function restoreDatabase(directory: string, source: string) {
         restored.exec(
           "UPDATE project_tasks SET status='cancelled' WHERE status IN ('queued','running')",
         );
+      if (
+        restored
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='conversation_turns'",
+          )
+          .get()
+      )
+        restored.exec(
+          "UPDATE conversation_turns SET status='failed',error='restored_interrupted' WHERE status IN ('queued','running')",
+        );
       restored.exec(
         "UPDATE grants SET revoked=1; UPDATE submissions SET status='rejected',payload='{}' WHERE status='pending'; UPDATE runs SET status='cancelled',result=NULL WHERE status IN ('queued','running');",
       );

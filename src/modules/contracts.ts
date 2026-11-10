@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { expansionOperations } from "./expansion-contracts";
 export const topicId = z.enum([
   "http",
   "csrf",
@@ -27,11 +28,35 @@ export const permissions = z
   .min(1)
   .max(6);
 export const operations = z.discriminatedUnion("op", [
+  ...expansionOperations,
   z
     .object({
       op: z.literal("setup"),
       name: text(80),
       defaultAgent: z.enum(["none", "codex", "claude", "opencode"]),
+      initialSource: z
+        .object({
+          kind: z.enum([
+            "resume",
+            "github",
+            "gitlab",
+            "leetcode",
+            "linkedin",
+            "manual",
+          ]),
+          name: text(150),
+          content: text(60000),
+        })
+        .strict()
+        .optional(),
+      initialGoal: z
+        .object({
+          title: text(150),
+          outcome: text(3000),
+          depth: z.enum(["basic", "applied", "advanced"]),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
@@ -187,6 +212,7 @@ export const operations = z.discriminatedUnion("op", [
             .object({
               id: uuid,
               topic: topicId.nullable(),
+              skill: text(80).nullable().optional(),
               priority: z.enum(["required", "preferred"]),
               included: z.boolean(),
             })

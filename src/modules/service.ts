@@ -1,3 +1,9 @@
+import { compare } from "./comparison";
+import { Conversations } from "../agents/conversations";
+import { Adaptive } from "./adaptive";
+import { Resources } from "./resources";
+import { Sources } from "./sources";
+import { Planner } from "./planner";
 import { topics, questions, catalogReview } from "../../resources/catalog";
 import { Store, id, now, json } from "../server/db";
 import { DomainError, capture, projectRoot, digest } from "../server/files";
@@ -22,7 +28,18 @@ import type {
 } from "./types";
 
 export class LearningService {
-  constructor(readonly store: Store) {}
+  planner: Planner;
+  sources: Sources;
+  resources: Resources;
+  adaptive: Adaptive;
+  conversations: Conversations;
+  constructor(readonly store: Store) {
+    this.planner = new Planner(store, this);
+    this.sources = new Sources(store, this);
+    this.resources = new Resources(store, this);
+    this.adaptive = new Adaptive(store, this);
+    this.conversations = new Conversations(store, this);
+  }
   must<T>(value: T | undefined, message = "Record not found."): T {
     if (!value) throw new DomainError(message, 404);
     return value;
@@ -172,9 +189,56 @@ export class LearningService {
     return { id: projectId };
   }
   async perform(input: Operation): Promise<unknown> {
+    if (
+      [
+        "goal.save",
+        "roadmap.create",
+        "roadmap.propose",
+        "roadmap.adopt",
+        "roadmap.status",
+        "task.update",
+        "schedule.save",
+      ].includes(input.op)
+    )
+      return this.planner.perform(input);
+    if (["source.import", "source.review", "source.remove"].includes(input.op))
+      return this.sources.perform(input);
+    if (
+      [
+        "resource.fetch",
+        "resource.manual",
+        "resource.select",
+        "resource.annotate",
+        "resource.remove",
+        "resource.discover",
+        "resource.cancel",
+      ].includes(input.op)
+    )
+      return this.resources.perform(input);
+    if (
+      [
+        "practice.start",
+        "practice.answer",
+        "practice.next",
+        "practice.draft",
+        "practice.cancel",
+      ].includes(input.op)
+    )
+      return this.adaptive.perform(input);
+    if (input.op === "project.compare") return compare(this, input);
+    if (input.op.startsWith("conversation."))
+      return this.conversations.perform(input);
     const s = this.store;
     switch (input.op) {
       case "setup":
+        if (input.initialSource)
+          await this.sources.perform({
+            op: "source.import",
+            ...input.initialSource,
+            identity: "",
+          });
+        if (input.initialGoal)
+          await this.planner.perform({ op: "goal.save", ...input.initialGoal });
         s.run(
           "INSERT OR REPLACE INTO meta VALUES (?,?)",
           "preferences",
@@ -250,6 +314,37 @@ export class LearningService {
       }
       case "project.remove": {
         this.project(input.projectId);
+        const removedModules = s
+          .all<{
+            id: string;
+          }>("SELECT id FROM modules WHERE project_id=?", input.projectId)
+          .map((m) => m.id);
+        for (const se of s.all<{ id: string; context: string }>(
+          "SELECT id,context FROM adaptive_sessions",
+        ))
+          if (
+            removedModules.includes(
+              json<{ moduleId: string }>(se.context).moduleId,
+            )
+          ) {
+            this.adaptive.controllers.get(se.id)?.abort();
+            s.run("DELETE FROM adaptive_sessions WHERE id=?", se.id);
+          }
+        for (const c of s.all<{ id: string; context: string }>(
+          "SELECT id,context FROM conversations",
+        ))
+          if (
+            json<{ moduleIds: string[] }>(c.context).moduleIds.some((k) =>
+              removedModules.includes(k),
+            )
+          ) {
+            for (const t of s.all<{ id: string }>(
+              "SELECT id FROM conversation_turns WHERE conversation_id=?",
+              c.id,
+            ))
+              this.conversations.controllers.get(t.id)?.abort();
+            s.run("DELETE FROM conversations WHERE id=?", c.id);
+          }
         const count = s.one<{ n: number }>(
           "SELECT COUNT(*) n FROM attempts a JOIN sessions se ON se.id=a.session_id JOIN modules m ON m.id=se.module_id WHERE m.project_id=?",
           input.projectId,
@@ -548,6 +643,17 @@ export class LearningService {
         });
         return { id: attemptId };
       }
+      case "job.preferences":
+        s.run(
+          "INSERT OR REPLACE INTO meta VALUES (?,?)",
+          "careerPreferences",
+          JSON.stringify({
+            location: input.location,
+            remote: input.remote,
+            constraints: input.constraints,
+          }),
+        );
+        return { ok: true };
       case "job.add": {
         if (s.all("SELECT id FROM jobs").length >= 100)
           throw new DomainError("Saved job limit reached (100).");
@@ -603,6 +709,7 @@ export class LearningService {
             throw new DomainError("Requirement source span is invalid.");
           Object.assign(req, {
             topic: edit.topic,
+            skill: edit.skill?.toLowerCase() || edit.topic || null,
             priority: edit.priority,
             included: edit.included,
           });
@@ -634,7 +741,69 @@ export class LearningService {
           throw new DomainError(
             "Review requirements before adopting a preparation plan.",
           );
+        let roadmapId = s.one<{ value: string }>(
+          "SELECT value FROM meta WHERE key=?",
+          `job-roadmap:${job.id}`,
+        )?.value;
+        if (!roadmapId) {
+          const goal = (await this.planner.perform({
+            op: "goal.save",
+            title: `Prepare for ${job.title}`.slice(0, 150),
+            outcome:
+              "Address the reviewed job requirements with concrete evidence and practice.",
+            depth: "applied",
+          })) as { id: string };
+          const roadmap = (await this.planner.perform({
+            op: "roadmap.create",
+            goalId: goal.id,
+            title: `Preparation: ${job.title}`.slice(0, 150),
+          })) as { id: string };
+          roadmapId = roadmap.id;
+          s.run(
+            "INSERT OR REPLACE INTO meta VALUES (?,?)",
+            `job-roadmap:${job.id}`,
+            roadmapId,
+          );
+        }
+        const roadmap = this.planner.roadmap(roadmapId),
+          oldTasks = this.planner.currentTasks(roadmap);
+        const roadmapTasks = json<Requirement[]>(job.requirements)
+          .filter((r) => r.included)
+          .map((r) => {
+            const title = `Prepare: ${r.text}`.slice(0, 200),
+              skill = r.skill || r.topic || "evidence review";
+            return {
+              id:
+                oldTasks.find((t) => t.title === title && t.skill === skill)
+                  ?.id || id(),
+              title,
+              skill,
+              milestone:
+                r.priority === "required"
+                  ? "Required JD criteria"
+                  : "Preferred JD criteria",
+              prerequisites: [],
+              required: r.priority === "required",
+              minutes: null,
+              resourceId: null,
+              moduleId: null,
+            };
+          });
+        const proposal = (await this.planner.perform({
+          op: "roadmap.propose",
+          roadmapId,
+          revision: roadmap.revision,
+          tasks: roadmapTasks,
+          rationale: `User-adopted preparation for reviewed JD version ${job.revision}; ${input.days} days. Work completion does not establish job eligibility.`,
+        })) as { id: string };
+        await this.planner.perform({
+          op: "roadmap.adopt",
+          roadmapId,
+          versionId: proposal.id,
+          revision: roadmap.revision,
+        });
         const plan = {
+          roadmapId,
           version: job.revision,
           days: input.days,
           adopted: now(),
@@ -857,15 +1026,44 @@ export class LearningService {
                 mode: h.mode,
               })),
           );
-        const exact = evidence.filter((e) => e.outcome !== "ungradable");
+        const exact = evidence.filter(
+          (e) =>
+            e.outcome !== "ungradable" &&
+            e.mode === "assessed" &&
+            e.assistance === "none",
+        );
+        const skillEvidence = this.adaptive
+          .view()
+          .adaptiveSessions.filter(
+            (se) =>
+              se.status === "completed" &&
+              se.skills.includes(req.skill || req.topic || "") &&
+              se.summary?.eligible,
+          )
+          .map((se) => ({
+            sessionId: se.id,
+            surface: se.surface,
+            scope: se.summary!.label,
+            score: se.summary!.overall,
+            subtopics: se.summary!.subtopics,
+            limitations: se.summary!.limitations,
+          }));
         const pass = exact.some((e) => e.outcome === "demonstrated"),
-          fail = exact.some((e) => e.outcome === "not_demonstrated");
+          fail = evidence.some((e) => e.outcome === "not_demonstrated");
         return {
           ...req,
           state: !job.reviewed
             ? "unreviewed"
             : !req.topic
-              ? "unmapped / requires other evidence"
+              ? skillEvidence.length
+                ? skillEvidence.every((e) => e.score === 0)
+                  ? "not demonstrated in the basic-language assessment"
+                  : skillEvidence.some((e) => e.score === 0)
+                    ? "conflicting scoped performance; review requirement-specific evidence"
+                    : "partial: scoped basic-language assessment; requirement coverage needs review"
+                : req.skill
+                  ? "unknown: claimed skill needs eligible assessment"
+                  : "unmapped / requires other evidence"
               : pass && fail
                 ? "conflicting task evidence"
                 : pass
@@ -874,8 +1072,59 @@ export class LearningService {
                     ? "not demonstrated on this task"
                     : "unknown",
           evidence,
+          skillEvidence,
         };
       });
+  }
+  skillInventory() {
+    const entries = new Map(
+      this.sources
+        .skills()
+        .map((s) => [
+          s.name,
+          {
+            ...s,
+            artifactContexts: [] as {
+              moduleId: string;
+              projectId: string;
+              module: string;
+              snapshotId: string | null;
+              relevance: string;
+            }[],
+          },
+        ]),
+    );
+    const ensure = (name: string) => {
+      const key = name.toLowerCase();
+      if (!entries.has(key))
+        entries.set(key, {
+          name: key,
+          claims: [],
+          score: null,
+          conflict: false,
+          status: "unassessed learning context",
+          duplicates: 0,
+          artifactContexts: [],
+        });
+      return entries.get(key)!;
+    };
+    for (const m of this.store.all<Module>(
+      "SELECT * FROM modules WHERE archived=0",
+    ))
+      if (m.plan_id)
+        for (const t of json<PlanTopic[]>(this.plan(m.plan_id).topics))
+          ensure(t.id).artifactContexts.push({
+            moduleId: m.id,
+            projectId: m.project_id,
+            module: m.name,
+            snapshotId: m.snapshot_id,
+            relevance: t.relevance,
+          });
+    for (const se of this.store.all<{ skills: string }>(
+      "SELECT skills FROM adaptive_sessions",
+    ))
+      for (const skill of json<string[]>(se.skills)) ensure(skill);
+    return [...entries.values()];
   }
   async view() {
     const s = this.store,
@@ -886,6 +1135,21 @@ export class LearningService {
       ),
     );
     return {
+      ...this.planner.view(),
+      ...this.sources.view(),
+      profileSkills: this.skillInventory(),
+      ...this.resources.view(),
+      ...this.adaptive.view(),
+      ...this.conversations.view(),
+      careerPreferences: json<{
+        location: string;
+        remote: "any" | "remote" | "hybrid" | "onsite";
+        constraints: string;
+      }>(
+        s.one<{ value: string }>(
+          "SELECT value FROM meta WHERE key='careerPreferences'",
+        )?.value || '{"location":"","remote":"any","constraints":""}',
+      ),
       workspace: s.workspace,
       projectTasks: s.all<import("../server/projects").ProjectTask>(
         "SELECT * FROM project_tasks ORDER BY created DESC LIMIT 50",

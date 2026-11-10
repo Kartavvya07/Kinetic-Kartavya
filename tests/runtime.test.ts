@@ -5,6 +5,7 @@ import { fixture } from "./helpers";
 import { createRuntime } from "../src/server/runtime";
 import { boundedProcess } from "../src/agents/process";
 import { taskArgs, extractPayload } from "../src/agents/gateway";
+import { configuredArgs } from "../src/agents/configured";
 
 test("local service rejects unauthenticated requests, cross-origin access, bad hosts and mutation CSRF", async () => {
   const f = fixture();
@@ -140,4 +141,137 @@ test("adapter results reject malformed payloads and provider errors; no bypass f
         /bypass|auto-approve|danger-full/.test(arg),
       ),
     );
+});
+
+test("Antigravity accepts only one successful final turn and retains restricted native execution", () => {
+  const event = (result: unknown) =>
+    JSON.stringify({ event: "result", result });
+  const successful = event({ status: "SUCCESS", response: '{"ok":true}' });
+  assert.deepEqual(
+    extractPayload("antigravity", '{"event":"init"}\n' + successful),
+    { ok: true },
+  );
+  assert.deepEqual(
+    extractPayload(
+      "antigravity",
+      event({ status: "SUCCESS", structured_output: { ok: true } }),
+    ),
+    { ok: true },
+  );
+  for (const output of [
+    "not json",
+    '{"event":"init"}',
+    successful + "\n" + successful,
+    successful + '\n{"event":"step_update"}',
+    event({ status: "ERROR", response: '{"ok":true}' }),
+    event({ status: "SUCCESS", response: "not json" }),
+  ])
+    assert.throws(() => extractPayload("antigravity", output));
+  const args = configuredArgs("antigravity", "personal");
+  assert.ok(args.includes("--sandbox"));
+  assert.equal(args[args.indexOf("--mode") + 1], "plan");
+  assert.equal(args[args.indexOf("--agent") + 1], "personal");
+  assert.equal(args[args.indexOf("--input-format") + 1], "stream-json");
+  assert.ok(!args.some((arg) => /skip-permissions|auto-approve/.test(arg)));
+});
+
+test("browser mode opens plain page URLs, renews restarted sessions and retains request boundaries", async () => {
+  const f = fixture();
+  const handler = async (
+    _req: http.IncomingMessage,
+    res: http.ServerResponse,
+  ) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end("<h1>Synthetic app page</h1>");
+  };
+  let runtime = await createRuntime({
+    store: f.store,
+    browserAccess: true,
+    handler,
+  });
+  const navigation = {
+    "sec-fetch-mode": "navigate",
+    "sec-fetch-dest": "document",
+    "sec-fetch-site": "none",
+  };
+  const request = (pathname: string, headers: Record<string, string> = {}) =>
+    new Promise<{ status: number; headers: http.IncomingHttpHeaders }>(
+      (resolve, reject) => {
+        const req = http.get(
+          `${runtime.origin}${pathname}`,
+          { headers, agent: false },
+          (res) => {
+            res.resume();
+            res.once("end", () =>
+              resolve({ status: res.statusCode!, headers: res.headers }),
+            );
+          },
+        );
+        req.once("error", reject);
+      },
+    );
+  try {
+    const page = await request("/today?view=board", navigation);
+    assert.equal(page.status, 303);
+    assert.equal(page.headers.location, "/today?view=board");
+    const cookie = page.headers["set-cookie"]![0].split(";")[0];
+    assert.equal(
+      (await request("/today?view=board", { ...navigation, cookie })).status,
+      200,
+    );
+    assert.equal((await request("/api/state", { cookie })).status, 200);
+    assert.equal((await request("/api/state", navigation)).status, 401);
+    assert.equal((await request("/today")).status, 401);
+    for (const headers of [
+      { ...navigation, "sec-fetch-site": "cross-site" },
+      { ...navigation, "sec-fetch-dest": "iframe" },
+      { ...navigation, "sec-fetch-mode": "cors" },
+      { ...navigation, origin: "https://unrelated.example" },
+      { ...navigation, host: "evil.example" },
+    ]) {
+      const rejected = await request("/today", headers);
+      assert.ok([401, 403].includes(rejected.status));
+      assert.equal(rejected.headers["set-cookie"], undefined);
+    }
+    const localhost = `localhost:${new URL(runtime.origin).port}`;
+    assert.equal(
+      (await request("/today", { ...navigation, host: localhost })).status,
+      303,
+    );
+    assert.equal(
+      (
+        await request("/api/state", {
+          host: localhost,
+          cookie,
+          origin: `http://${localhost}`,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await request("/api/state", {
+          host: localhost,
+          cookie,
+          origin: runtime.origin,
+        })
+      ).status,
+      403,
+    );
+    const port = Number(new URL(runtime.origin).port);
+    await runtime.close();
+    runtime = await createRuntime({
+      store: f.store,
+      browserAccess: true,
+      port,
+      handler,
+    });
+    const restarted = await request("/roadmaps", { ...navigation, cookie });
+    assert.equal(restarted.status, 303);
+    assert.equal(restarted.headers.location, "/roadmaps");
+    assert.notEqual(restarted.headers["set-cookie"]![0].split(";")[0], cookie);
+  } finally {
+    await runtime.close();
+    f.close();
+  }
 });
