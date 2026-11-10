@@ -20,21 +20,21 @@ There are two integration directions: Kynetic invoking an installed agent, and a
 
 ## Nine meta-modules
 
-| Meta-module | Owns |
-| --- | --- |
-| Source and project context | Approved roots/files, modules, multiple resumes/imports, source versions/locators, extraction/review, conflicts and scoped context retrieval |
-| Learning planner | Goals, personalized roadmaps, tasks/milestones, canonical topics/prerequisites, time/depth constraints, versioning, goal completion and Today |
-| Resource selector | Internet discovery, bounded permitted fetches, source chunks/index/retrieval, exact section validation, resource provenance, notes and read progress |
-| Assessment engine | Dynamic question generation/validation, issued sessions/questions/rubrics, adaptive sequencing within basic/advanced scope, grading, attempts and retry rules |
-| Capability history | Claims, artifact observations, eligible demonstrations, uncertainty, revisions, invalidation |
-| Career preparation | JDs, reviewed requirements, project-to-JD/goal comparison, skill-based opportunity recommendations, dynamic adaptive interviews and follow-ups |
-| Agent gateway | Discovery, supported native configuration, typed requests/results, conversation lifecycle, validated user-intended application actions and authentication handoff |
-| Local runtime and storage | Database/files, migrations, settings, access grants, durable jobs, leases, recovery, export/backup/deletion |
-| Kynetic MCP interface | Local transport, client/workspace grants, bounded context reads and pending evidence writes using shared services |
+| Meta-module                | Owns                                                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source and project context | Approved roots/files, modules, multiple resumes/imports, source versions/locators, extraction/review, conflicts and scoped context retrieval                      |
+| Learning planner           | Goals, personalized roadmaps, tasks/milestones, canonical topics/prerequisites, time/depth constraints, versioning, goal completion and Today                     |
+| Resource selector          | Internet discovery, bounded permitted fetches, source chunks/index/retrieval, exact section validation, resource provenance, notes and read progress              |
+| Assessment engine          | Dynamic question generation/validation, issued sessions/questions/rubrics, adaptive sequencing within basic/advanced scope, grading, attempts and retry rules     |
+| Capability history         | Claims, artifact observations, eligible demonstrations, uncertainty, revisions, invalidation                                                                      |
+| Career preparation         | JDs, reviewed requirements, project-to-JD/goal comparison, skill-based opportunity recommendations, dynamic adaptive interviews and follow-ups                    |
+| Agent gateway              | Discovery, supported native configuration, typed requests/results, conversation lifecycle, validated user-intended application actions and authentication handoff |
+| Local runtime and storage  | Database/files, migrations, settings, access grants, durable jobs, leases, recovery, export/backup/deletion                                                       |
+| Kynetic MCP interface      | Local transport, client/workspace grants, bounded context reads and pending evidence writes using shared services                                                 |
 
 Interview sequencing and evaluation live inside Career preparation; they reuse the Assessment and Capability services. These boundaries are modules in one app, not nine independently deployed services.
 
-The latest seven-tab navigation is Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview. Supporting project/source/settings views reuse the same services. Personalization centers on skill evidence across all eligible sources, not a required current position or latest resume. Track goal/roadmap completion; the user withdrew separate project progress tracking. Future visual redesign does not block functional implementation.
+The latest eight-tab navigation is Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview. Primary Projects and supporting Library/settings views reuse the same services. Personalization centers on skill evidence across all eligible sources, not a required current position or latest resume. Track goal/roadmap completion; the user withdrew separate project progress tracking. The authorized 2026-11-10 redesign preserves the shared-service contracts.
 
 ## Retrieval and adaptive-session boundaries
 
@@ -90,3 +90,7 @@ Local background execution means an app-owned worker/process with explicit lifec
 Stop owned processes and local listeners when the app exits; offer explicit ongoing-job behavior rather than leaving orphan workers. A renderer reload must not kill durable work. Bound job/process concurrency, outputs, disk use, and context size.
 
 Provide redacted run diagnostics, startup failure recovery, migration history, portable export, and tested backup/restore. The first packaged release must work without a separate global Node installation unless that prerequisite is explicitly chosen and disclosed.
+
+## Current expansion implementation
+
+Planner, Sources, Resources, Adaptive, Comparison and Conversations are focused services composed by LearningService inside the same authenticated local runtime. They add no independent deployment or cloud requirement. Durable records precede native CLI tasks; the runtime owns cancellation and restart recovery. Public retrieval uses bounded HTTPS and local heading/lexical indexing. The renderer receives ordinary service state, never database/process access or hidden rubrics. See the 2026-11-10 mvp-status.md section for tested behavior and remaining integration/scoring gates.

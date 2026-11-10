@@ -8,7 +8,7 @@ Work in complete functional slices with simple accessible views. Reuse selected 
 
 ## Latest feature-first delivery target — 2026-11-09
 
-Primary navigation is Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview, in that order. Preserve useful existing project/source flows as supporting views. Feature work comes before visual redesign; do not create a new theme system, curriculum browser, template recommendation flow, assessment hub, resume builder or project progress tracker.
+Primary navigation is Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview, in that order. Projects is primary; keep Profile sources and Saved resources in Library. The 2026-11-10 request authorizes the UI overhaul; do not create a new theme system, curriculum browser, template recommendation flow, assessment hub, resume builder or project progress tracker.
 
 1. **Goal/roadmap/task continuity:** multiple personalized roadmaps, versioned edits, scheduling choices, pause/resume, retained history and Today with tasks plus goal completion. Publish a declared progress basis; an unplanned goal is not automatically zero ability.
 2. **Skill-centered sources and agent actions:** combine multiple resumes, selected local projects and verified connector inputs with provenance/conflicts; preserve unverified/unscored claims. Add durable configured-agent conversations and validated app-wide actions, retaining native permissions and narrower external MCP grants. No required position/title.
@@ -64,10 +64,19 @@ Exit: packaged app installs/runs/restarts on the tested platform; the two main w
 
 ## Later, separate scope
 
-Optional automatic project watching, standalone product CLI, voice interviews, cloud sync/accounts, additional domains, teams, billing and public sharing require separate scope. Visual redesign and theme switching are deferred; current connector, retrieval, multi-roadmap and adaptive-question requirements above are not deferred merely because the earlier baseline was narrower.
+Optional automatic project watching, standalone product CLI, voice interviews, cloud sync/accounts, additional domains, teams, billing and public sharing require separate scope. The 2026-11-10 request supersedes visual-redesign deferral; theme switching remains deferred; current connector, retrieval, multi-roadmap and adaptive-question requirements above are not deferred merely because the earlier baseline was narrower.
 
 ## Dependency principles
 
 Selected-context permissions precede indexing and agent calls. Rubrics and answer eligibility precede assessment claims. Reviewed requirements precede gap plans. Durable runs precede long background work. Shared services precede MCP writes. Packaged feasibility is checked early, not discovered after every page is built.
 
 Technical unknowns have default paths in decisions.md. Resolve them with focused spikes, record the choice, and continue; do not treat ordinary reversible implementation choices as a request to pause the project.
+
+## Implementation handoff — 2026-11-10
+
+The expansion now has connected goal/task/Today, multi-source claim review, configured conversation actions, live public resource discovery/retrieval, skill-only dynamic/adaptive assessments and career-comparison flows. See the leading section of mvp-status.md for actual behavior and limits; older phase descriptions above are historical.
+
+Remaining gates are quality/integration work, not permission to replace working features with static pages: expert evaluation of broad question semantics and calibrated conceptual scoring; verified OpenCode conversations and broader Antigravity integration; direct source-account sync where supported; user-supplied job-discovery tool; richer criterion-level reviewed artifact matching; full upgrade/retention/cross-platform release hardening. Text/manual source/resource paths and explicit unavailable states remain functional meanwhile. No cloud services or remote publishing were introduced.
+
+
+Antigravity follow-up (2026-11-10): `agy` 1.5.4 now passes the real bounded conversation/action smoke and is available in Agent. External MCP/ACP, legacy module tasks, adaptive generation and remote in-flight cancellation remain separate verification gates; OpenCode is still discovery-only.

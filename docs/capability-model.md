@@ -4,12 +4,12 @@ Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the imp
 
 ## Distinct concepts
 
-| Concept | Meaning |
-| --- | --- |
-| Claim | User/source assertion about experience or understanding |
-| Artifact observation | Traceable fact about a selected project snapshot |
-| Estimated understanding | Policy-derived interpretation with uncertainty and provenance |
-| Assessed demonstration | Performance against recorded criteria under declared conditions |
+| Concept                 | Meaning                                                         |
+| ----------------------- | --------------------------------------------------------------- |
+| Claim                   | User/source assertion about experience or understanding         |
+| Artifact observation    | Traceable fact about a selected project snapshot                |
+| Estimated understanding | Policy-derived interpretation with uncertainty and provenance   |
+| Assessed demonstration  | Performance against recorded criteria under declared conditions |
 
 A module can work without its builder understanding every concept. A repository dependency or agent report supplies context, not automatic learner verification. Missing evidence remains unknown.
 
@@ -29,7 +29,7 @@ Validate that answers belong to an issued assignment, use the correct answer sch
 
 Recommended criterion outcomes: demonstrated, partially demonstrated, not demonstrated on this task, and ungradable. A parser/model/agent failure is ungradable or failed processing, not lack of ability. Automatic conceptual grading remains assessed feedback until evaluated against reviewed examples and approved for stronger labels.
 
-The current MVP shows qualitative criterion-level feedback. The confirmed 2026-11-09 product extension adds assessment-based skill scores, as recorded in [decisions.md](decisions.md) and [product-expansion-proposal.md](product-expansion-proposal.md); these scores are planned, not implemented. Numeric policies need versioned rubrics, reviewed aggregation and calibration. A score represents assessed scope rather than universal mastery, confidence or job-match probability.
+The current MVP shows qualitative criterion-level feedback. The confirmed 2026-11-09 product extension adds assessment-based skill scores, as recorded in [decisions.md](decisions.md) and [product-expansion-proposal.md](product-expansion-proposal.md); the basic Python policy is now implemented as recorded in the leading 2026-11-10 mvp-status.md section; broader conceptual scoring remains unavailable. Numeric policies need versioned rubrics, reviewed aggregation and calibration. A score represents assessed scope rather than universal mastery, confidence or job-match probability.
 
 ## Basic claimed-skill and advanced assessments
 
@@ -66,3 +66,7 @@ Interview feedback separates conceptual correctness, reasoning/tradeoffs, projec
 Prioritise current-module relevance, necessary prerequisites, high-impact uncertainty, available time, and assessed understanding. Avoid mandatory generic tests. Adopted plan changes require review and preserve completed work.
 
 Track retained or transferred understanding with a later/changed task where useful. Reading progress and project progress remain separate from this measure.
+
+## Current exact basic policy
+
+`resources/assessment-policy.ts` and `src/modules/adaptive.ts` implement versioned Python basic-language symbolic generation and exact-choice scoring, separate from the old module catalog. Each of four basic subtopics has two items; each subtopic contributes one quarter of the 0–100 overall performance. Only complete issued samples produce an overall result; advanced scope is never in that denominator. Declared assistance, practice and prior identical-question exposure prevent independent-evidence eligibility. This is bounded task performance, not calibrated universal mastery. Other generated conceptual rubrics remain private/ungradable pending evaluation. Profile Skills combines claims, reviewed project-learning contexts and session history while retaining their distinct evidentiary meaning.

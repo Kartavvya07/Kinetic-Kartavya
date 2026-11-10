@@ -71,3 +71,18 @@ Clone URLs must be HTTPS without embedded credentials, query strings or fragment
 Directory selection is metadata-only and deliberate. The browser chooser reads one explicitly requested directory at a time with bounded returned entries; the project file browser validates canonical containment/exclusions and skips symlink entries. Native folder dialogs run in Electron main through a specific authenticated service request/response bridge. No general renderer filesystem, IPC or shell capability is exposed.
 
 The browser folder picker clears its selection when the input changes, navigation starts or a path fails. Selection is enabled only for the current successfully resolved canonical directory. Request generations prevent late directory responses from replacing a newer user choice; the production browser regression covers both failure and response reordering.
+
+## Expansion boundaries — 2026-11-10
+
+Public retrieval resolves and validates all DNS answers, pins a public address for TLS/Host identity, and repeats validation for each bounded HTTPS redirect. Private/local/mapped/special destinations, credentials/custom ports, oversized/nontext responses and timeouts are rejected. Cheerio parses content without executing scripts. Manual excerpts carry unchecked provenance; external links stay HTTPS and open without opener access. Retrieval rank never awards suitability or skill.
+
+Private profile versions and claims are separate from public resource chunks. Only selected relevant profile excerpts/module snapshots/JDs enter a scoped agent action. Source refresh invalidates sessions and late outputs; deletion erases dependent private question/answer/conversation records, cancels owned processing and writes a content-free deletion tombstone. Unrelated history/tasks are retained. Generated/user-adopted goal/task work is work history, not assessment evidence. Public source removal erases cached chunks/selections and cancels dependent discovery publication.
+
+Conversation authority is opt-in app intent plus a validated allowlist, distinct from external MCP. No conversation action submits an assessment answer or awards a grade. Generated plan/resource/requirement changes require review. Native configuration/authentication remains owned by installed CLIs; this app interface excludes shell execution tools and does not introduce permission-bypass flags. Native/provider settings can still affect external processing; only tested versions/flows are claimed.
+
+The Python scorer operates on generated symbolic expected values and integer choices; it does not evaluate learner code. Other conceptual answers are explicitly ungradable pending calibration. Repeated exposures/assistance cannot create independent evidence. Missing/failed processing is not numeric zero.
+
+
+## Development browser entry — 2026-11-10
+
+For local UI iteration, `--dev` enables direct browser page entry on a stable loopback port (3000 by default). A top-level document navigation from the browser's address bar or the same origin issues an HTTP-only, SameSite=Strict local session cookie and redirects to the requested page without a bootstrap key. Invalid cookies after restart use the same automatic entry. Both localhost and 127.0.0.1 are accepted at the configured port, with each request's own origin checked. API calls and Next asset requests cannot bootstrap a session, and cross-site/frame/fetch requests do not gain a cookie. Existing JSON mutation origin checks, selected-root permissions and loopback binding remain. The runtime option is off by default and enabled only by the development entry point; packaged/production launches retain the explicit bootstrap flow.

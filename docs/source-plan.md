@@ -4,18 +4,18 @@
 
 The latest user instructions replace the previous broad cloud-first plan with a fresh local learning and interview-preparation app. The current docs are self-contained; no prior chat, downloaded PDF, or running prototype is needed to understand the target.
 
-| Requirement | Primary documents |
-| --- | --- |
-| Project builders learning while building with AI; self-use first | product.md, features.md, roadmap.md |
-| Per-module topics, necessary prerequisites, exact resource sections and quizzes | features.md, capability-model.md, data-model.md |
-| Personalized internet-section resources and proposed chunking/RAG, without a curriculum/template browser | product-expansion-proposal.md, features.md, ai-system.md, security-and-privacy.md |
-| All eligible sources combined into a skill-centered profile; dynamic/adaptive skill/project/JD Quiz and Interview | product.md, features.md, capability-model.md, data-model.md |
-| Multiple goals/roadmaps, Today tasks and goal completion; project progress tracking explicitly withdrawn | product-expansion-proposal.md, features.md, decisions.md |
-| JD comparison and interviews grounded in learning history | product.md, features.md, ai-system.md |
-| Local data/runtime and installed-agent integration | architecture.md, api-and-integrations.md, security-and-privacy.md |
-| Fresh build with selective code reuse | AGENTS.md, development.md, implementation-review.md |
-| Seven ordered primary tabs and supporting project/source/settings views; feature implementation before visual redesign | features.md, architecture.md, DESIGN.md |
-| Documentation baseline followed by explicit local MVP implementation | AGENTS.md, decisions.md, development.md |
+| Requirement                                                                                                            | Primary documents                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Project builders learning while building with AI; self-use first                                                       | product.md, features.md, roadmap.md                                               |
+| Per-module topics, necessary prerequisites, exact resource sections and quizzes                                        | features.md, capability-model.md, data-model.md                                   |
+| Personalized internet-section resources and proposed chunking/RAG, without a curriculum/template browser               | product-expansion-proposal.md, features.md, ai-system.md, security-and-privacy.md |
+| All eligible sources combined into a skill-centered profile; dynamic/adaptive skill/project/JD Quiz and Interview      | product.md, features.md, capability-model.md, data-model.md                       |
+| Multiple goals/roadmaps, Today tasks and goal completion; project progress tracking explicitly withdrawn               | product-expansion-proposal.md, features.md, decisions.md                          |
+| JD comparison and interviews grounded in learning history                                                              | product.md, features.md, ai-system.md                                             |
+| Local data/runtime and installed-agent integration                                                                     | architecture.md, api-and-integrations.md, security-and-privacy.md                 |
+| Fresh build with selective code reuse                                                                                  | AGENTS.md, development.md, implementation-review.md                               |
+| Eight primary tabs, Library sources/resources and contextual details; Linear-inspired learning UI | features.md, architecture.md, DESIGN.md                                           |
+| Documentation baseline followed by explicit local MVP implementation                                                   | AGENTS.md, decisions.md, development.md                                           |
 
 The earlier five-page source PDF remains historical background for the broad learn/build/prove/grow vision. It is not a dependency or an authority over later explicit user decisions.
 
@@ -29,15 +29,15 @@ Its FastAPI app is not the new product foundation. Do not move it to the reposit
 
 ## Reuse candidates
 
-| Candidate | Inspect before copying | Intended use |
-| --- | --- | --- |
-| frontend/data/roadmaps/ | Accuracy, exact links, topic granularity, attribution | Reviewed topic/resource seed material, not mandatory whole-language curricula |
-| backend/app/services/catalog/ | Question semantics, answer keys, difficulty/source claims | Small reviewed question fixtures, adapted to new topic/rubric/assignment models |
-| frontend/components/views/AssessmentsView.tsx | Large embedded state machine, grading assumptions, accessibility | Extract bounded question/feedback rendering where useful; do not copy the entire view |
-| frontend/components/views/AssistantMarkdown.tsx | Link handling, sanitization, dependency fit | Rendering contextual explanations |
-| frontend/components/ui/ | Existing behavior, keyboard states and new data contracts | Selected controls |
-| backend/app/services/resume_parser.py and bounded parsing helpers | Resource limits and error handling | Optional later import helpers when the core workflow needs them |
-| backend/tests/ and synthetic E2E fixtures | Which real invariant each test verifies | Adapt useful examples; replace assertions that bless flawed scoring or old infrastructure |
+| Candidate                                                         | Inspect before copying                                           | Intended use                                                                              |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| frontend/data/roadmaps/                                           | Accuracy, exact links, topic granularity, attribution            | Reviewed topic/resource seed material, not mandatory whole-language curricula             |
+| backend/app/services/catalog/                                     | Question semantics, answer keys, difficulty/source claims        | Small reviewed question fixtures, adapted to new topic/rubric/assignment models           |
+| frontend/components/views/AssessmentsView.tsx                     | Large embedded state machine, grading assumptions, accessibility | Extract bounded question/feedback rendering where useful; do not copy the entire view     |
+| frontend/components/views/AssistantMarkdown.tsx                   | Link handling, sanitization, dependency fit                      | Rendering contextual explanations                                                         |
+| frontend/components/ui/                                           | Existing behavior, keyboard states and new data contracts        | Selected controls                                                                         |
+| backend/app/services/resume_parser.py and bounded parsing helpers | Resource limits and error handling                               | Optional later import helpers when the core workflow needs them                           |
+| backend/tests/ and synthetic E2E fixtures                         | Which real invariant each test verifies                          | Adapt useful examples; replace assertions that bless flawed scoring or old infrastructure |
 
 Preserve legitimate attribution and verify source metadata before presenting reused content as reviewed or validated. The historical catalog's own labels are not evidence of review.
 
@@ -51,10 +51,10 @@ Existing visual styling is optional reference. No design-system migration or ful
 
 The app structure and services were written fresh. Bounded content reuse from reference commit b0d913987842ee0b3e6a6862275daa5b63eb0f2e:
 
-| Original | Destination | Changes and verification |
-| --- | --- | --- |
+| Original                                                                                            | Destination                          | Changes and verification                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `backend/app/services/catalog/web_catalog.py`, `mcq_specs`, TypeScript discriminated-union question | `resources/catalog.ts`, `ts-union-1` | Reworded a single conceptual choice question, reduced to three choices, added stable question/topic/version/criterion. No catalog generators, grading code or dependencies copied. Checked against the official TypeScript Narrowing handbook and assigned-answer regression tests. Attribution: Kynetic reference repository/commit above. |
-| `frontend/data/roadmaps/fullstack-roadmap.ts`, HTTP resource entry | `resources/catalog.ts`, HTTP topic | Reused the MDN HTTP Overview public URL as a candidate, independently opened the current official page, selected the HTTP-flow section and wrote new relevance/criteria. No whole curriculum, duration claims, UI or state copied. |
+| `frontend/data/roadmaps/fullstack-roadmap.ts`, HTTP resource entry                                  | `resources/catalog.ts`, HTTP topic   | Reused the MDN HTTP Overview public URL as a candidate, independently opened the current official page, selected the HTTP-flow section and wrote new relevance/criteria. No whole curriculum, duration claims, UI or state copied.                                                                                                          |
 
 Other questions, service code and controls are new. All six resource URLs were opened during the build; catalog reachability is dated rather than an ongoing validation guarantee. Official references are linked in the catalog. `implementation/` HEAD and its existing untracked `.impeccable/` status were unchanged at final inspection.
 
@@ -63,3 +63,19 @@ For each actual reuse, add: original commit/path, new path, purpose, dependencie
 ## UI reference revision
 
 The new screen components and SVG icon system were authored in `src/components/` to follow the user's eleven UI references. No prototype UI code or reference screenshots were copied. Inter is self-hosted from the [Google Fonts Inter source](https://github.com/google/fonts/tree/main/ofl/inter) in `public/fonts/inter.ttf`, with its original SIL Open Font License retained as `public/fonts/OFL.txt`. `scripts/package.ts` includes these public assets in the desktop bundle.
+
+## Expansion implementation provenance — 2026-11-10
+
+All new planner, source synthesis, safe resource retrieval, symbolic Python generator, adaptive sessions, conversation bridge, comparison services and UI forms are fresh root-app code. The reference `backend/app/services/resume_parser.py` was inspected as a bounded candidate; it was not copied (no PDF parser introduced). No new reference UI, execution, auth, scoring or catalog code was copied. `implementation/` remains a separate checkout; its pre-existing untracked `.impeccable/` is preserved.
+
+Cheerio is a normal production dependency for nonexecuting HTML parsing. Installed Codex CLI help and the official [CLI reference](https://learn.chatgpt.com/docs/cli/reference) were consulted for `--profile`, native configuration, JSON output, ephemeral execution and live `--search`. Actual synthetic provider smoke tests, rather than documentation alone, establish the recorded local compatibility. Python symbolic questions are newly authored from ordinary basic-language semantics; live resource retrieval checked the official Python tutorial's exact `#defining-functions` locator.
+
+
+## UI overhaul provenance — 2026-11-10
+
+The shell, task/progress views, learning cards and Library presentation are authored in the fresh root app. Existing project/module/service interactions are retained. `tracking-views.tsx` renders the existing planner's tasks, versions and events; it adds no second progress store. No code or assets were copied from `implementation/`. Existing self-hosted Inter and authored SVG icon conventions remain. Dialog transition CSS uses the globally installed transitions-dev skill's modal recipe, with the existing native-dialog focus/portal lifecycle and shared motion tokens. The user's four supplied images guide visual composition; they are not embedded as app content. Synthetic screenshot data stays in temporary test directories.
+
+
+## Antigravity adapter provenance — 2026-11-10
+
+Fresh root-app changes in `src/agents/configured.ts` and `gateway.ts` follow installed `agy` 1.5.4 help and the official [headless protocol](https://antigravity.google/docs/cli/headless/). No code, tokens, native configuration or transcripts were copied. The existing conversation schema and validated action bridge are reused. `scripts/conversation-smoke.ts --antigravity` uses synthetic context and deletes its temporary Kynetic database. Native provider-managed synthetic session history may remain under that provider's retention policy.

@@ -1,5 +1,10 @@
 # Roadmaps, Today, profile sources, and the app agent
 
+Current override (2026-11-10): the UI request promotes Projects to primary and authorizes visual redesign. Current navigation is Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview; Library contains Profile sources and Saved resources. See decisions.md and DESIGN.md. Navigation/visual deferral statements in the dated proposal below are historical.
+
+
+Implementation update (2026-11-10): the root application now implements the connected expansion flows described in [mvp-status.md](mvp-status.md). That status distinguishes working behavior from remaining calibration/integration gates; the proposal text below retains its historical design context.
+
 Date: 2026-11-09. Status: product analysis and proposed design, not implemented behavior. Read with [decisions.md](decisions.md) and [mvp-status.md](mvp-status.md). This document extends the existing module-learning product; it does not replace its evidence or local-access rules. No application code is changed by this planning request.
 
 ## Confirmed direction
@@ -30,13 +35,13 @@ Kynetic becomes a local learning and career workspace where the user and an agen
 
 Keep five concepts distinct:
 
-| Concept | Responsibility | Example |
-| --- | --- | --- |
-| Goal | Desired outcome and constraints | Prepare for backend roles; build a reliable task queue |
-| Roadmap | A versioned route toward one primary goal, with milestones and linked work | Backend foundations, project evidence, and interview preparation |
-| Module plan | Topics and resources for a particular project module/context | Retries and idempotency for the queue worker |
-| Task | An actionable unit with its own progress and completion rule | Read a section, explain retry behaviour, practise a question |
-| Evidence | A sourced claim, observation, or assessed result | Resume claim; selected source snapshot; criterion-level answer feedback |
+| Concept     | Responsibility                                                             | Example                                                                 |
+| ----------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Goal        | Desired outcome and constraints                                            | Prepare for backend roles; build a reliable task queue                  |
+| Roadmap     | A versioned route toward one primary goal, with milestones and linked work | Backend foundations, project evidence, and interview preparation        |
+| Module plan | Topics and resources for a particular project module/context               | Retries and idempotency for the queue worker                            |
+| Task        | An actionable unit with its own progress and completion rule               | Read a section, explain retry behaviour, practise a question            |
+| Evidence    | A sourced claim, observation, or assessed result                           | Resume claim; selected source snapshot; criterion-level answer feedback |
 
 A goal can have alternative roadmaps. A roadmap can use several projects/modules, and a module can support several roadmaps. Existing module plans and JD preparation plans become linked work inside a roadmap; they should retain their existing identity, history, and assessment context.
 
@@ -52,18 +57,18 @@ For research, initially support linked paper sections, reading notes, research q
 
 ## Feature changes and additions
 
-| Area | Current repository behavior | Needed change |
-| --- | --- | --- |
-| Today | Chooses a recent/first module and derives a few next actions | Persistent task agenda, active roadmaps, per-goal completion, chosen scheduling approach and resume |
-| Roadmaps and goals | Versioned module topic plans and JD preparation exist; no general roadmap system | Personalized skill/topic plans, precise internet resources, per-goal tracking, milestones, pause/resume and revisions |
-| App agent | Module-scoped topic proposals and explanations; discovery/settings | Persistent conversations, application actions, plan previews, context selection, visible execution/results |
-| Setup | Workspace naming and agent selection/skip | Optional goals/constraints and source steps; reviewed starting profile and next action |
-| Profile sources | Local projects and HTTPS repository cloning | Multiple resumes and other sources combined into a skill-centered profile, deduplication, provenance and review |
-| Skills | Qualitative learning history from a small reviewed topic catalog | Unified sourced profile, unverified claims without scores, assessment-based skill scores, broader criteria, depth targets and diagnostic suggestions |
-| Jobs | Paste JD, review line-based requirements, inspect evidence, adopt preparation | Skill/goal-based discovery; project-to-JD and project-to-goal comparison; preparation linked to roadmaps |
-| Quiz | Module-scoped reviewed choice questions and saved explanations | Primary Quiz tab, dynamic skill/project/JD questions, adaptive follow-ups, basic/advanced scope and scored feedback |
-| Interview | Saved text practice/coaching and ungraded review prompts | Primary Interview tab, dynamic skill/project/JD questions and adaptive probing, criterion feedback and follow-up tasks |
-| Settings | Agents, access, runs, local data | Per-agent configuration/capability checks, source controls, conversation retention, scheduling preferences |
+| Area               | Current repository behavior                                                      | Needed change                                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today              | Chooses a recent/first module and derives a few next actions                     | Persistent task agenda, active roadmaps, per-goal completion, chosen scheduling approach and resume                                                  |
+| Roadmaps and goals | Versioned module topic plans and JD preparation exist; no general roadmap system | Personalized skill/topic plans, precise internet resources, per-goal tracking, milestones, pause/resume and revisions                                |
+| App agent          | Module-scoped topic proposals and explanations; discovery/settings               | Persistent conversations, application actions, plan previews, context selection, visible execution/results                                           |
+| Setup              | Workspace naming and agent selection/skip                                        | Optional goals/constraints and source steps; reviewed starting profile and next action                                                               |
+| Profile sources    | Local projects and HTTPS repository cloning                                      | Multiple resumes and other sources combined into a skill-centered profile, deduplication, provenance and review                                      |
+| Skills             | Qualitative learning history from a small reviewed topic catalog                 | Unified sourced profile, unverified claims without scores, assessment-based skill scores, broader criteria, depth targets and diagnostic suggestions |
+| Jobs               | Paste JD, review line-based requirements, inspect evidence, adopt preparation    | Skill/goal-based discovery; project-to-JD and project-to-goal comparison; preparation linked to roadmaps                                             |
+| Quiz               | Module-scoped reviewed choice questions and saved explanations                   | Primary Quiz tab, dynamic skill/project/JD questions, adaptive follow-ups, basic/advanced scope and scored feedback                                  |
+| Interview          | Saved text practice/coaching and ungraded review prompts                         | Primary Interview tab, dynamic skill/project/JD questions and adaptive probing, criterion feedback and follow-up tasks                               |
+| Settings           | Agents, access, runs, local data                                                 | Per-agent configuration/capability checks, source controls, conversation retention, scheduling preferences                                           |
 
 ### Today and task behavior
 
@@ -111,13 +116,13 @@ This requires adapter work as well as chat UI. The current Codex path is an ephe
 
 Proposed sequence: workspace → agent or skip → goals/time constraints/depth or skip → optional sources (including adding local project directories) → review starting profile/first action. Every optional step supports skip; importing a source is not required to create a roadmap. Keep setup procedural and absent from the workspace menu. Existing users access new source/goal options through the app, without being forced through setup again. Local-folder selection reuses Projects and its access rules rather than creating a second copy/import pipeline.
 
-| Source | Useful intended inputs | Interpretation |
-| --- | --- | --- |
+| Source                    | Useful intended inputs                                                                                | Interpretation                                                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Local project directories | User-selected roots/files, manifests, documentation, modules, source snapshots and deliberate changes | Primary artifact source, available without Git/remote hosting; traceable observations and assessment context, not proof of personal understanding |
-| Resume | Employment/education claims, named projects, technologies, achievements | User/source claims with editable extracted spans |
-| GitHub and GitLab | User-selected repositories, metadata and relevant contributions/files | Artifact observations with authorship/assistance uncertainty |
-| LeetCode | Available topic/activity/submission information | Practice signals; statistics alone do not establish independent skill |
-| LinkedIn | User-supplied/exported professional profile information where accessible | Professional claims, deduplicated against the resume |
+| Resume                    | Employment/education claims, named projects, technologies, achievements                               | User/source claims with editable extracted spans                                                                                                  |
+| GitHub and GitLab         | User-selected repositories, metadata and relevant contributions/files                                 | Artifact observations with authorship/assistance uncertainty                                                                                      |
+| LeetCode                  | Available topic/activity/submission information                                                       | Practice signals; statistics alone do not establish independent skill                                                                             |
+| LinkedIn                  | User-supplied/exported professional profile information where accessible                              | Professional claims, deduplicated against the resume                                                                                              |
 
 Use supported access where available. Direct synchronization for these services is unverified; determine supported interfaces, scopes, auth, and limits before promising it. A profile URL is not a successful import. Provide manual text/file/export paths where direct access is unavailable. Never collect account passwords or silently claim a connector succeeded.
 
@@ -151,26 +156,26 @@ Preparation for a job can create a roadmap or add work to an existing one. Inter
 
 Confirmed primary navigation, in order: **Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview**. Sources and Settings are supporting views. Proposed placement: manage projects through Sources, with contextual links from Goals/Roadmaps and Jobs and retained project/module details. The user has rejected a separate assessment hub and curriculum browsing. Quiz is the direct session-setup/answer/result work surface, not an additional catalog destination. Agent is first; the default landing page remains an implementation choice.
 
-| Page or detail surface | Proposed route | Change and contents |
-| --- | --- | --- |
-| First-run setup | `/setup` | Extend existing sequential optional setup |
-| Agent | `/agent` | New conversation entry, context/agent selection and saved conversation list |
-| Agent conversation | `/agent/{conversationId}` | New resumable messages, proposed changes and action results |
-| Today | `/today` | Task agenda, active roadmaps, goal completion and chosen scheduling policy |
-| Goals/Roadmaps | `/roadmaps` | Goals and their personalized roadmaps, linked project context, active/paused/completed views |
-| Goal detail | `/roadmaps/goals/{goalId}` | New outcome, constraints/depth target, linked roadmaps/jobs and editable priorities |
-| Roadmap detail | `/roadmaps/{roadmapId}` | New milestones/tasks, pause/resume, linked learning/projects, history and revision review |
-| Projects (supporting view) | `/projects` | Retain management, reached through Goals/Roadmaps or Sources; no primary Projects tab |
-| Project detail | `/projects/{projectId}` | Modules/files/source activity, goal/JD comparisons and learning context; no project progress tracking |
-| Module workspace | `/projects/{projectId}/modules/{moduleId}` | Retain topics/resources/history; expose related roadmap tasks |
-| Quiz (assessment) | `/quiz` and `/quiz/{sessionId}` | Direct setup, dynamic/adaptive questions, saved sessions and basic/advanced feedback; no separate assessment hub |
-| Skills | `/skills` | Extend history into skill inventory, unverified labels, eligible scores, coverage and goal filters |
-| Skill detail | `/skills/{topicId}` | Claims/evidence, basic overall/subtopic scores with strengths/weaknesses, untested advanced areas and optional advanced assessment entry |
-| Jobs | `/jobs` | Extend into Saved and Discover tabs; keep Add JD available |
-| Job detail | `/jobs/{jobId}` | Extend existing requirements/preparation/JD views with roadmap and interview links |
-| Interview | `/interview` and `/interview/{sessionId}` | Skill/project/JD setup, dynamic/adaptive questions, saved answers and criterion feedback |
-| Sources | `/profile` | Multiple resumes, local projects, connected/imported sources and reviewed skill information; no resume builder |
-| Settings | `/settings` | Retain configuration, permissions, diagnostics and local data controls |
+| Page or detail surface     | Proposed route                             | Change and contents                                                                                                                      |
+| -------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| First-run setup            | `/setup`                                   | Extend existing sequential optional setup                                                                                                |
+| Agent                      | `/agent`                                   | New conversation entry, context/agent selection and saved conversation list                                                              |
+| Agent conversation         | `/agent/{conversationId}`                  | New resumable messages, proposed changes and action results                                                                              |
+| Today                      | `/today`                                   | Task agenda, active roadmaps, goal completion and chosen scheduling policy                                                               |
+| Goals/Roadmaps             | `/roadmaps`                                | Goals and their personalized roadmaps, linked project context, active/paused/completed views                                             |
+| Goal detail                | `/roadmaps/goals/{goalId}`                 | New outcome, constraints/depth target, linked roadmaps/jobs and editable priorities                                                      |
+| Roadmap detail             | `/roadmaps/{roadmapId}`                    | New milestones/tasks, pause/resume, linked learning/projects, history and revision review                                                |
+| Projects (supporting view) | `/projects`                                | Retain management, reached through Goals/Roadmaps or Sources; no primary Projects tab                                                    |
+| Project detail             | `/projects/{projectId}`                    | Modules/files/source activity, goal/JD comparisons and learning context; no project progress tracking                                    |
+| Module workspace           | `/projects/{projectId}/modules/{moduleId}` | Retain topics/resources/history; expose related roadmap tasks                                                                            |
+| Quiz (assessment)          | `/quiz` and `/quiz/{sessionId}`            | Direct setup, dynamic/adaptive questions, saved sessions and basic/advanced feedback; no separate assessment hub                         |
+| Skills                     | `/skills`                                  | Extend history into skill inventory, unverified labels, eligible scores, coverage and goal filters                                       |
+| Skill detail               | `/skills/{topicId}`                        | Claims/evidence, basic overall/subtopic scores with strengths/weaknesses, untested advanced areas and optional advanced assessment entry |
+| Jobs                       | `/jobs`                                    | Extend into Saved and Discover tabs; keep Add JD available                                                                               |
+| Job detail                 | `/jobs/{jobId}`                            | Extend existing requirements/preparation/JD views with roadmap and interview links                                                       |
+| Interview                  | `/interview` and `/interview/{sessionId}`  | Skill/project/JD setup, dynamic/adaptive questions, saved answers and criterion feedback                                                 |
+| Sources                    | `/profile`                                 | Multiple resumes, local projects, connected/imported sources and reviewed skill information; no resume builder                           |
+| Settings                   | `/settings`                                | Retain configuration, permissions, diagnostics and local data controls                                                                   |
 
 Roadmap creation/editing, task details, source review, and session setup can use tabs/dialogs/drawers on these pages. They need complete states and deep links where useful. Goal detail must be resolved before the dynamic roadmap route. Route paths are proposed, while the seven primary tab labels/order are confirmed. Retain or redirect existing assessment/interview deep links when implementing route changes. Replacement visual direction is open; theme switching is deferred.
 

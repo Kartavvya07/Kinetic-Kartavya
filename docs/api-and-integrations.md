@@ -25,14 +25,15 @@ Status examples: not_installed, unsupported_version, sign_in_required, ready, bu
 
 The following documentation was consulted on 2026-11-07. These are integration candidates, not tested installed-version compatibility guarantees.
 
-| Agent | Proposed route | Constraints |
-| --- | --- | --- |
-| Codex | Bounded programmatic CLI execution first; SDK/app-server for richer session lifecycle if justified | Use the actual installed executable and supported auth. App-server protocols are distinct from MCP; avoid relying on experimental transports without recording that choice |
-| Claude Code | Programmatic CLI execution with structured output and scoped tools; SDK only if needed | Check output/session/approval support for the installed version. Do not choose an execution mode that silently changes authentication requirements |
-| OpenCode | Local server API and a compatible client, or bounded CLI execution when sufficient | Verify server identity/version, local authentication, existing-vs-owned server lifecycle, and its advertised API |
-| Antigravity | Headless CLI or ACP where the actual installation supports it | Detect the CLI separately from the IDE. An IDE launcher alone does not prove programmatic agent control; show unverified/unsupported instead of automating an undocumented interface |
+| Agent       | Proposed route                                                                                     | Constraints                                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Codex       | Bounded programmatic CLI execution first; SDK/app-server for richer session lifecycle if justified | Use the actual installed executable and supported auth. App-server protocols are distinct from MCP; avoid relying on experimental transports without recording that choice           |
+| Claude Code | Programmatic CLI execution with structured output and scoped tools; SDK only if needed             | Check output/session/approval support for the installed version. Do not choose an execution mode that silently changes authentication requirements                                   |
+| OpenCode    | Local server API and a compatible client, or bounded CLI execution when sufficient                 | Verify server identity/version, local authentication, existing-vs-owned server lifecycle, and its advertised API                                                                     |
+| Antigravity | Headless CLI or ACP where the actual installation supports it                                      | Detect the CLI separately from the IDE. An IDE launcher alone does not prove programmatic agent control; show unverified/unsupported instead of automating an undocumented interface |
 
 Official references:
+
 - [Codex app-server](https://learn.chatgpt.com/docs/app-server).
 - [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk).
 - [Claude Code programmatic execution](https://code.claude.com/docs/en/headless).
@@ -44,18 +45,18 @@ A supported-adapter claim requires a smoke test using synthetic context: discove
 
 ## Shared application services
 
-| Service | Operations |
-| --- | --- |
-| Workspace/settings | Create/open workspace, preferences, grants, export/backup/restore/deletion |
-| Project context | Add approved folder, manage modules, select files, capture/inspect snapshots, detect changed context |
-| Source profile | Add multiple resumes/imports, extract/review skill claims, deduplicate/conflicts, include/exclude, refresh and remove; no required current position or resume builder |
-| Learning | Goals and personalized roadmaps, milestones/tasks, review/adoption, pause/resume, scheduling, goal-completion basis and Today |
-| Resources/retrieval | Discover/fetch permitted public sources, chunk/index versions, scoped retrieval/ranking, validate exact source sections, replace resources and notes/read progress |
-| Assessment | Dynamic scoped question/rubric generation and validation, issue immutable assignments, adaptive next-question transition, typed answers, eligible grading/results and retry |
-| Capability history | Read criterion summaries and provenance, correct claims/mappings, invalidate/recalculate |
-| Career | JD review, skill/goal-based recommendations, project-to-JD/goal comparison, preparation, dynamic/adaptive interview sessions, answers and feedback |
+| Service                  | Operations                                                                                                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace/settings       | Create/open workspace, preferences, grants, export/backup/restore/deletion                                                                                                                           |
+| Project context          | Add approved folder, manage modules, select files, capture/inspect snapshots, detect changed context                                                                                                 |
+| Source profile           | Add multiple resumes/imports, extract/review skill claims, deduplicate/conflicts, include/exclude, refresh and remove; no required current position or resume builder                                |
+| Learning                 | Goals and personalized roadmaps, milestones/tasks, review/adoption, pause/resume, scheduling, goal-completion basis and Today                                                                        |
+| Resources/retrieval      | Discover/fetch permitted public sources, chunk/index versions, scoped retrieval/ranking, validate exact source sections, replace resources and notes/read progress                                   |
+| Assessment               | Dynamic scoped question/rubric generation and validation, issue immutable assignments, adaptive next-question transition, typed answers, eligible grading/results and retry                          |
+| Capability history       | Read criterion summaries and provenance, correct claims/mappings, invalidate/recalculate                                                                                                             |
+| Career                   | JD review, skill/goal-based recommendations, project-to-JD/goal comparison, preparation, dynamic/adaptive interview sessions, answers and feedback                                                   |
 | App conversation/actions | Persist conversation/context and execute validated user-intended operations against shared services with expected revisions/idempotency; distinguish requested changes, proposals and actual results |
-| Runs | Agent discovery/status, enqueue task, approve through supported policy, observe/retry/cancel owned work |
+| Runs                     | Agent discovery/status, enqueue task, approve through supported policy, observe/retry/cancel owned work                                                                                              |
 
 Every mutation validates application/workspace access and nested resource ownership. Use expected versions for adoption/update, bounded/paginated reads, and operation-scoped idempotency keys. Long work returns a persisted job/run reference.
 
@@ -65,15 +66,15 @@ Whether the app exposes these through Server Actions, narrow desktop IPC, or loo
 
 Local stdio is the default transport proposal; start it on demand under the client with an explicit workspace grant. A separate transport can be added only with appropriate local authentication and origin/access policy.
 
-| Tool | Grant | Behavior |
-| --- | --- | --- |
-| get_learning_context | learning:read | Selected project/module purpose, active topics, bounded understanding and next actions |
-| get_module_resources | resources:read | Relevant stored resource sections and explanations |
-| get_skill_evidence | skills:read | Scoped criterion results and permitted evidence summaries |
-| get_job_preparation_context | career:read | Selected reviewed JD requirements, preparation priorities, permitted project examples |
-| submit_module_context | context:write | Selected artifact/file references or bounded text, attribution, source identity and idempotency key; pending review |
-| submit_learning_evidence | evidence:write | Bounded demonstration report with assistance context; pending evaluation |
-| get_processing_status | Matching resource grant | State/freshness of an owned operation |
+| Tool                        | Grant                   | Behavior                                                                                                            |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| get_learning_context        | learning:read           | Selected project/module purpose, active topics, bounded understanding and next actions                              |
+| get_module_resources        | resources:read          | Relevant stored resource sections and explanations                                                                  |
+| get_skill_evidence          | skills:read             | Scoped criterion results and permitted evidence summaries                                                           |
+| get_job_preparation_context | career:read             | Selected reviewed JD requirements, preparation priorities, permitted project examples                               |
+| submit_module_context       | context:write           | Selected artifact/file references or bounded text, attribution, source identity and idempotency key; pending review |
+| submit_learning_evidence    | evidence:write          | Bounded demonstration report with assistance context; pending evaluation                                            |
+| get_processing_status       | Matching resource grant | State/freshness of an owned operation                                                                               |
 
 Question keys, hidden grading inputs, provider credentials, full private transcripts, and unrestricted raw-source retrieval are not default tool outputs. A source path supplied by an agent is untrusted and must resolve inside an approved root.
 
@@ -88,3 +89,18 @@ A product CLI is optional later convenience around the same services. It is not 
 The authenticated loopback service adds `directory.browse`, desktop-only `directory.pick`, `project.files`, `project.create`, `project.clone`, `project.cancel`, `project.update` and `module.edit`, plus archive/restore through `module.archive` with an explicit boolean. These operations are not exposed as MCP permission-expansion tools. `project.clone` returns a persisted task reference; the UI reads its status and can cancel it. HTTPS URL/folder/parent validation, creation limits, Git subprocess policy and publication checks live in the local service, not in the renderer.
 
 `interview.draft` saves a bounded answer array, active question and assistance declaration against an issued interview. It cannot grade or rewrite a submitted interview. `interview.submit` retains its existing immutable final-answer/source-version checks.
+
+## Expanded shared operations — 2026-11-10
+
+`goal.save`, `roadmap.create/propose/adopt/status`, `task.update`, `schedule.save`, `source.import/review/remove`, `resource.discover/cancel/fetch/manual/select/annotate/remove`, `practice.start/answer/next/draft/cancel`, `project.compare`, `job.preferences`, and `conversation.create/send/cancel/retry/apply/remove` use the same authenticated operation boundary and domain services. Source detail and resource retrieval queries are authenticated bounded reads. They do not expand external MCP grants.
+
+Conversation actions are an allowlisted subset of existing services, not arbitrary filesystem/SQL/process access. Native configuration profiles are selected at conversation creation. Source context references are explicit; freshness is checked before invocation/publication. Raw grading inputs never enter normal context or resource retrieval. Validated action receipts contain actual results and prevent repeat application; a reserved interrupted action must be inspected before issuing a fresh action.
+
+
+## Antigravity conversation adapter — 2026-11-10
+
+The installed **Antigravity CLI `agy` 1.5.4** supports documented headless and ACP use. It is distinct from the `antigravity` desktop launcher. Discovery now probes `agy --version` and labels the 1.5.x conversation candidate separately; finding only the IDE still reports an unsupported interface. OpenCode 2.2.5 remains discovery-only.
+
+The Agent page can select Antigravity. Kynetic starts `agy` with direct arguments, sends one `user` event through stdin, closes stdin and validates one successful terminal `result` event from stream-json output. Existing conversation output/action schemas, authorization, freshness checks, cancellation and idempotent receipts still apply. The native agent name is optional. Native sign-in/configuration is retained; plan mode, sandbox and disabled slash expansion narrow execution. No permission-bypass flag, credential extraction, private project input, remote service setup or user-agent configuration changes are required. Kynetic enforces a 120-second process deadline and 256 KB combined output limit; `agy` also receives a 110-second print deadline. These modes are native agent controls, not a new OS isolation guarantee.
+
+This adapter currently supports **Agent conversations and validated app actions**. Legacy module tasks, quiz/interview provider selection and resource search still use their existing providers; external Antigravity-to-Kynetic MCP and ACP sessions have not been tested. Discovery checks version, not authentication, so it never claims a live connection solely from an executable.

@@ -1,32 +1,35 @@
 # Pages and feature specification
 
+Implementation update (2026-11-10): the root application now implements the connected expansion flows described in [mvp-status.md](mvp-status.md). That status distinguishes working behavior from remaining calibration/integration gates; the proposal text below retains its historical design context.
+
 Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
-The latest 2026-11-09 requirements below define the expanded target; [product-expansion-proposal.md](product-expansion-proposal.md) explains the flows and open implementation choices. Delivery is incremental as defined in roadmap.md. Feature implementation and accessible states take priority; visual redesign is deferred and the existing Projects flow should be preserved.
+The latest 2026-11-09 requirements below define the expanded target; [product-expansion-proposal.md](product-expansion-proposal.md) explains the flows and open implementation choices. Delivery is incremental as defined in roadmap.md. The 2026-11-10 UI overhaul is authorized. Preserve existing project workflows and trust boundaries while redesigning the interface.
 
 ## Page inventory
 
-The seven primary tabs and their order are confirmed: **Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
+The eight primary tabs and their order are confirmed: **Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
 
-| Page | Proposed route | Responsibilities |
-| --- | --- | --- |
-| 1. Agent | /agent and /agent/{conversationId} | Configured installed-agent conversation, planning and validated actions across the app; saved context, results, cancellation and recovery |
-| 2. Today | /today | Actionable tasks, active roadmaps, goal completion, resume, blockers and chosen scheduling approach |
-| 3. Goals/Roadmaps | /roadmaps and goal/roadmap details | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress |
-| 4. Jobs | /jobs and /jobs/{jobId} | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and later supplied discovery tool |
-| 5. Skills | /skills and /skills/{topicId} | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history |
-| 6. Quiz (assessment) | /quiz and /quiz/{sessionId} | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry |
-| 7. Interview | /interview and /interview/{sessionId} | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks |
-| Supporting: Setup | /setup | Procedural workspace/agent setup and skippable sources/goals; no required position/title |
-| Supporting: Sources | /profile | Multiple resumes, local projects and connected/imported sources; review, conflicts, refresh and removal, without a resume builder |
-| Supporting: Projects/modules | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Sources, Goals/Roadmaps and Jobs; no separate project-progress tracker |
-| Supporting: Settings | /settings | Agents, grants, runs, local data and diagnostics; theme switching deferred |
+| Page                         | Proposed route                                     | Responsibilities                                                                                                                          |
+| ---------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Agent                     | /agent and /agent/{conversationId}                 | Configured installed-agent conversation, planning and validated actions across the app; saved context, results, cancellation and recovery |
+| 2. Today                     | /today                                             | Actionable tasks, active roadmaps, goal completion, resume, blockers and chosen scheduling approach                                       |
+| 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Sources, Goals/Roadmaps and Jobs; no separate project-progress tracker |
+| 4. Goals/Roadmaps            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
+| 5. Jobs                      | /jobs and /jobs/{jobId}                            | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and later supplied discovery tool                        |
+| 6. Skills                    | /skills and /skills/{topicId}                      | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history  |
+| 7. Quiz (assessment)         | /quiz and /quiz/{sessionId}                        | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry                    |
+| 8. Interview                 | /interview and /interview/{sessionId}              | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks                         |
+| Supporting: Setup            | /setup                                             | Procedural workspace/agent setup and skippable sources/goals; no required position/title                                                  |
+| Supporting: Profile sources  | /profile                                           | Multiple resumes and imported profile context; review, conflicts, refresh and removal, without a resume builder         |
+| Supporting: Saved resources | /resources and resource detail | Reviewed learning sections, discovery, public retrieval, suitability review, notes and read state |
+| Supporting: Settings         | /settings                                          | Agents, grants, runs, local data and diagnostics; theme switching deferred                                                                |
 
-Project/module detail, resources, results and source reviews are nested/supporting views. No separate curriculum browser, ready-made roadmap library, assessment hub or primary Projects destination is required. Each screen must contain actual relevant work and functioning controls, rather than unrelated dashboard sections.
+Module details, resources, results and source reviews are nested/supporting views. Projects is primary under the 2026-11-10 correction. No separate curriculum browser, ready-made roadmap library or assessment hub is required. Each screen must contain actual relevant work and functioning controls, rather than unrelated dashboard sections.
 
 ## F01 — Local workspace and setup
 
-On first launch, show procedural workspace and coding-agent setup, with optional goals/time constraints and source steps. Local project directories, resumes, GitHub, GitLab, LeetCode and LinkedIn can be skipped and added later. Show relevant fields per step, support Back, and persist completion after successful save. Setup is not a workspace-menu option; later configuration belongs in supporting Sources/Settings. Existing saved preferences count as completed setup. No account system or required current position is introduced. The implemented MVP currently has two steps; this is the expanded target.
+On first launch, show procedural local-data and coding-agent setup, with optional goals/time constraints and source steps. Local project directories, resumes, GitHub, GitLab, LeetCode and LinkedIn can be skipped and added later. Show relevant fields per step, support Back, and persist completion after successful save. No workspace naming or switcher is presented; Settings is a direct sidebar link and Setup is not a navigation option; later configuration belongs in supporting Sources/Settings. Existing saved preferences count as completed setup. No account system or required current position is introduced. Current setup has a local-data introduction and coding-agent selection, with no workspace-name field.
 
 Create/open a local workspace and data store. Let users add a selected project folder and skip unavailable agent setup. Authentication to an agent stays with that tool's supported flow.
 

@@ -25,9 +25,9 @@ Retain Next.js, React, and TypeScript for the application interface. The MVP use
 
 ## Start here
 
-Read [AGENTS.md](AGENTS.md), then [docs/README.md](docs/README.md). The latest target has seven ordered primary tabs: Agent, Today, Goals/Roadmaps, Jobs, Skills, Quiz (assessment), Interview. See the [feature specification](docs/features.md) and [expanded product plan](docs/product-expansion-proposal.md) for contracts, trust rules and acceptance criteria; these planned features extend the smaller implemented MVP.
+Read [AGENTS.md](AGENTS.md), then [docs/README.md](docs/README.md). The latest target has eight ordered primary tabs: Agent, Today, Projects, Goals/Roadmaps, Jobs, Skills, Quiz, Interview. See the [feature specification](docs/features.md) and [expanded product plan](docs/product-expansion-proposal.md) for contracts, trust rules and acceptance criteria; the 2026-11-10 implementation status records the working subset and remaining gates.
 
-The first local MVP is now implemented in the repository root. Both core workflows run without an agent: project/module learning and JD/interview preparation. See [MVP status and remaining work](docs/mvp-status.md).
+The root app now includes versioned personal goals/roadmaps and Today tasks, combined source/skill review, configured-agent conversations/actions, live exact-section resource discovery, and skill-only dynamic/adaptive Quiz/Interview. Basic Python has scoped overall/subtopic scoring. Broader conceptual scoring and direct account synchronization remain unavailable; manual source imports and normal app controls work without an agent. See [MVP status and remaining work](docs/mvp-status.md).
 
 ## Run locally
 
@@ -35,13 +35,15 @@ Prerequisites for development: Node 22.16+ (tested with 25.8.2) and pnpm 10.33.0
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev
+pnpm dev:browser
 ```
 
-In another terminal, `pnpm open --dev` opens the authenticated development workspace. A bare localhost URL intentionally cannot read private data. Production: `pnpm build`, then `pnpm start` and `pnpm open`. Data is stored outside the repository; `KYNETIC_DATA_DIR` selects a separate workspace.
+This starts the local app at **http://localhost:3000**, opens it in Orca’s embedded browser, and reloads UI changes as you edit. You can open or bookmark the same plain URL in any browser without running a connection command. It keeps development data separate from desktop/production data. Keep the terminal running; stop with Ctrl+C.
+
+For manual startup, run `pnpm dev` and open http://localhost:3000 directly. `PORT=3100 pnpm dev` selects another stable port. Production desktop access keeps its launcher session: `pnpm build`, then `pnpm start` and `pnpm open`. Data is stored outside the repository; `KYNETIC_DATA_DIR` selects a separate workspace.
 
 For the tested Linux x64 desktop directory bundle: `pnpm build && pnpm package`, then launch `release/Kynetic-linux-x64/Kynetic`. The package includes its Node runtime.
 
 Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm build`, `pnpm desktop:smoke` (after packaging). See [development](docs/development.md) for MCP setup and backup/restore. Codex passed a synthetic task; Claude tasks remain unverified after a failed smoke; OpenCode and Antigravity are discovery-only.
 
-The current dark UI includes local-folder opening, project creation and cancellable HTTPS cloning. Feature implementation takes priority over future visual redesign; preserve the working Projects flow. Cloud setup, publishing and deployment remain deferred. See [interface design](DESIGN.md) and [MVP status](docs/mvp-status.md).
+The current dark UI includes local-folder opening, project creation and cancellable HTTPS cloning. The 2026-11-10 redesign keeps project/module workflows and adds learning cards, task views and progress tracking. Cloud setup, publishing and deployment remain deferred. See [interface design](DESIGN.md) and [MVP status](docs/mvp-status.md).
