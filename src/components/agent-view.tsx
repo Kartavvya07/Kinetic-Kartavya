@@ -442,9 +442,21 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
       <header className="agent-toolbar">
         <div className="agent-location">
           <Icon name="agent" size={17} />
-          {c ? <span>{c.title}</span> : <h1>Agent</h1>}
+          {c ? (
+            <Link href="/agent" className="agent-home">
+              Agent
+            </Link>
+          ) : (
+            <h1>
+              <Link href="/agent" className="agent-home">
+                Agent
+              </Link>
+            </h1>
+          )}
           <span className="agent-location-divider">/</span>
-          <span>{c ? providers[provider] : "New conversation"}</span>
+          <span className="agent-location-title" title={c?.title}>
+            {c?.title || "New conversation"}
+          </span>
         </div>
         <div className="agent-toolbar-actions">
           {c && (
@@ -460,13 +472,6 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
             <Icon name="history" size={16} />
             <span>History</span>
           </button>
-          <Link
-            href="/settings"
-            className="agent-quiet-control"
-            aria-label="Agent settings"
-          >
-            <Icon name="settings" size={17} />
-          </Link>
         </div>
       </header>
 
@@ -505,6 +510,39 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
               </button>
             ))}
           </div>
+          <section
+            className="agent-recent"
+            aria-labelledby="agent-recent-title"
+          >
+            <div className="agent-recent-heading">
+              <h2 id="agent-recent-title">Recent chats</h2>
+              {s.conversations.length > 3 && (
+                <button
+                  className="agent-quiet-control"
+                  onClick={() => setHistoryOpen(true)}
+                >
+                  View all
+                </button>
+              )}
+            </div>
+            {s.conversations.slice(0, 3).map((item) => (
+              <Link
+                className="agent-recent-chat"
+                key={item.id}
+                href={`/agent/${item.id}`}
+              >
+                <Icon name="chat" size={16} />
+                <span title={item.title}>{item.title}</span>
+                <time dateTime={item.created}>{stamp(item.created)}</time>
+                <Icon name="arrow" size={15} />
+              </Link>
+            ))}
+            {!s.conversations.length && (
+              <p className="small-empty">
+                Your chats will appear here after your first message.
+              </p>
+            )}
+          </section>
         </div>
       ) : (
         <div className="agent-thread">

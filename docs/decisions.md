@@ -4,6 +4,8 @@ Baseline replaced: 2026-11-07. This register reflects the latest local-app direc
 
 ## Confirmed requirements
 
+Agent feedback, 2026-11-11: conversation names derive from the first prompt and appear after Agent in the toolbar; clicking Agent returns to a fresh chat. Remove the toolbar Settings shortcut and show a few recent chats on the welcome view. Implementation default: three saved chats in descending creation order, matching the existing history service, with View all for older entries. No extra model call or database migration is required for naming.
+
 | ID  | Decision                                                                                                                                        | Basis                                                                   |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | C01 | Kynetic helps project builders who are still learning, including people building with AI                                                        | User's selected audience                                                |

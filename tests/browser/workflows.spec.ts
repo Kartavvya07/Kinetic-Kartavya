@@ -1408,6 +1408,7 @@ test("agent composer keeps selected context and recovers a failed first send wit
     (item: { id: string }) => item.id === sends[1].conversationId,
   );
   expect(conversation.provider).toBe("antigravity");
+  expect(conversation.title).toBe("Synthetic composer recovery");
   expect(conversation.profile).toBe("synthetic-profile");
   expect(JSON.parse(conversation.context)).toEqual({
     moduleIds: [],
@@ -1425,6 +1426,17 @@ test("agent composer keeps selected context and recovers a failed first send wit
     }),
   ).toBeVisible();
   await page.reload();
+  await expect(page.locator(".agent-location-title")).toHaveText(
+    "Synthetic composer recovery",
+  );
+  await page.locator(".agent-home").click();
+  await expect(page).toHaveURL(`${connection.origin}/agent`);
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
+  await page
+    .getByRole("region", { name: "Recent chats" })
+    .getByRole("link", { name: /Synthetic composer recovery/ })
+    .click();
+  await expect(page).toHaveURL(`${connection.origin}/agent/${conversation.id}`);
   await page.getByRole("button", { name: "History", exact: true }).click();
   await page
     .getByLabel("Search conversations")
@@ -1540,6 +1552,80 @@ test("agent composer keeps selected context and recovers a failed first send wit
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/agent-conversation-mobile.png");
+});
+
+test("agent welcome shows recent chats, opens history, and handles empty history", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  const state = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (!state.preferences)
+    await page.request.post(`${connection.origin}/api/action`, {
+      headers: { origin: connection.origin },
+      data: {
+        op: "setup",
+        name: "Synthetic recent chats",
+        defaultAgent: "none",
+      },
+    });
+  const titles = [
+    "A recent chat ".repeat(12).trim(),
+    "Plan my learning",
+    "Explain retries",
+    "Older chat",
+  ];
+  let chats = titles.map((title, index) => ({
+    id: crypto.randomUUID(),
+    title,
+    provider: "codex",
+    profile: "",
+    model: "",
+    context: JSON.stringify({ moduleIds: [], sourceIds: [], jobIds: [] }),
+    created: `2026-11-${String(11 - index).padStart(2, "0")}T12:00:00.000Z`,
+  }));
+  await page.route("**/api/state", async (route) => {
+    const current = await (await route.fetch()).json();
+    await route.fulfill({
+      json: { ...current, conversations: chats, conversationTurns: [] },
+    });
+  });
+  await page.route("**/api/action", async (route) => {
+    if (route.request().postDataJSON().op === "conversation.models")
+      await route.fulfill({ json: { models: [], source: "unavailable" } });
+    else await route.continue();
+  });
+  await page.goto(`${connection.origin}/agent`);
+  const recent = page.getByRole("region", { name: "Recent chats" });
+  await expect(recent.getByRole("link")).toHaveCount(3);
+  await expect(recent.getByRole("link").locator("span")).toHaveText(
+    titles.slice(0, 3),
+  );
+  await expect(page.getByRole("link", { name: "Agent settings" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("Loading models…", { exact: true })).toHaveCount(0);
+  for (const width of [1340, 768, 390]) {
+    await page.setViewportSize({ width, height: 890 });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `test-results/agent-recent-${width}.png`);
+  }
+  await recent.getByRole("button", { name: "View all" }).click();
+  await expect(page.getByRole("dialog").getByRole("link")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await recent.getByRole("link").first().click();
+  await expect(page.locator(".agent-location-title")).toHaveText(titles[0]);
+  await expectNoHorizontalOverflow(page);
+  await page.locator(".agent-home").click();
+  await expect(page).toHaveURL(`${connection.origin}/agent`);
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
+  chats = [];
+  await page.reload();
+  await expect(recent.getByRole("link")).toHaveCount(0);
+  await expect(recent).toContainText(
+    "Your chats will appear here after your first message.",
+  );
 });
 
 test("navigation preserves the workspace without startup flashes or tab round trips", async ({

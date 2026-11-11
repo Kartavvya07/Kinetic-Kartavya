@@ -468,7 +468,7 @@ function ActiveGoalCompletion() {
       className="today-goals-panel"
       aria-labelledby="today-goals-heading"
     >
-      <h2 id="today-goals-heading" className="today-goals-heading">
+      <h2 id="today-goals-heading" className="today-section-heading">
         Goals
       </h2>
       {goals.map((goal) => {
@@ -668,6 +668,7 @@ export function AgendaPage() {
       {views.includes(view) && (
         <div className="today-layout">
           <div className="today-main">
+            <h2 className="today-section-heading">Tasks</h2>
             <section className="today-task-panel" aria-label="Today's tasks">
               <div className="today-task-tabs">
                 <Tabs

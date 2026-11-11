@@ -4237,13 +4237,18 @@ main > .error {
   font-size: 12px;
   color: var(--quiet);
 }
-.agent-location h1 {
+.agent-location h1,
+.agent-home {
   font-size: 13px;
   font-weight: 500;
   margin: 0;
   color: var(--ink);
 }
-.agent-location > span:first-of-type {
+.agent-home:hover {
+  text-decoration: underline;
+}
+.agent-location-title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4283,7 +4288,7 @@ main > .error {
 .agent-welcome {
   width: min(100%, 716px);
   margin: auto;
-  padding: 72px 0 120px;
+  padding: 40px 0 48px;
 }
 .agent-greeting {
   text-align: center;
@@ -4440,6 +4445,48 @@ main > .error {
   font-size: 12px;
   line-height: 1.6;
   color: var(--quiet);
+}
+.agent-recent {
+  margin-top: 28px;
+}
+.agent-recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 4px;
+}
+.agent-recent-heading h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.agent-recent-chat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.agent-recent-chat:hover {
+  background: var(--surface);
+}
+.agent-recent-chat > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-recent-chat > svg,
+.agent-recent-chat time {
+  flex-shrink: 0;
+  color: var(--quiet);
+}
+.agent-recent-chat time {
+  font-size: 12px;
 }
 .agent-context {
   max-height: min(440px, 50svh);
@@ -4608,12 +4655,8 @@ main > .error {
   .agent-location {
     gap: 8px;
   }
-  .agent-location > span:first-of-type {
+  .agent-location-title {
     max-width: 130px;
-  }
-  .agent-location-divider,
-  .agent-location > span:last-child {
-    display: none;
   }
   .agent-welcome {
     padding: 64px 0;
@@ -5146,19 +5189,24 @@ input[type="checkbox"]:disabled {
 }
 .today-main {
   display: grid;
-  gap: 18px;
+  gap: 12px;
 }
 .today-rail {
   display: grid;
   gap: 18px;
 }
 .today-task-panel,
-.today-goals-panel {
+.today-goal {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #151518;
   overflow: hidden;
+}
+.today-goals-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
 }
 
 .today-task-content {
@@ -5415,9 +5463,6 @@ input[type="checkbox"]:disabled {
 .today-goal {
   padding: 0;
 }
-.today-goal + .today-goal {
-  border-top: 1px solid var(--line);
-}
 .today-goal h3 {
   margin: 0 0 16px;
   font-size: 16px;
@@ -5433,7 +5478,6 @@ input[type="checkbox"]:disabled {
 }
 
 .today-goals-empty {
-  padding: 0 18px 20px;
   margin: 0;
   color: var(--quiet);
   font-size: 13px;
@@ -5624,10 +5668,10 @@ input[type="checkbox"]:disabled {
   outline: 2px solid #b8b4f7;
   outline-offset: -2px;
 }
-.today-goals-heading {
+.today-section-heading {
   font-size: 14px;
   font-weight: 500;
-  padding: 16px 18px;
+  padding: 8px 0 4px;
   margin: 0;
 }
 .today-goal-link {
@@ -5642,7 +5686,7 @@ input[type="checkbox"]:disabled {
   outline-offset: -3px;
 }
 .today-goals-footer {
-  padding: 12px 18px 18px;
+  padding-top: 4px;
 }
 .today-goals-footer .button {
   width: 100%;

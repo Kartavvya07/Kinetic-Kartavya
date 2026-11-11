@@ -90,6 +90,8 @@ Detect installed Codex, Claude Code, OpenCode, and Antigravity. Use a shared typ
 
 The Agent tab is also a conversation interface for app-wide reads and validated user-intended actions. Retain conversation/action state privately, show actual execution results, support cancellation/retry, and preserve supported native configuration/permissions. Broad in-app action access does not expand a module-scoped external MCP grant. Generated plan review/adoption can happen conversationally.
 
+Conversation navigation (2026-11-11): show the saved first-prompt title after Agent in the toolbar. Clicking Agent opens a fresh composer. Remove the toolbar Settings shortcut. Show three recent saved chats on the welcome view, newest creation first, and link to searchable history for older chats. New installations show an honest empty-history state.
+
 Acceptance: installed-version checks, meaningful connection errors, cancellation, bounded retries, scoped project context, and visible task status. Respect native permissions. Each advertised adapter and MCP client gets a real synthetic smoke test; unavailable clients remain unverified. MCP evidence writes cannot award grades or adopt plans.
 
 ## F10 — Goals, roadmaps and Today
