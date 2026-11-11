@@ -22,7 +22,7 @@ export const emptySelection: AgentSelection = {
 export const contextKinds = [
   { id: "projects", title: "Projects", icon: "project" },
   { id: "documents", title: "Documents", icon: "book" },
-  { id: "goals", title: "Goals", icon: "circle" },
+  { id: "goals", title: "Goals", icon: "goal" },
   { id: "roadmaps", title: "Roadmaps", icon: "roadmap" },
   { id: "jobs", title: "Jobs", icon: "interview" },
 ] as const;
@@ -201,12 +201,11 @@ export function ContextPicker({
             {!documents.length && (
               <p className="context-empty">
                 No matching documents.{" "}
-                <Link href="/resources">Open Documents</Link> or{" "}
-                <Link href="/profile">import a source</Link>.
+                <Link href="/resources?add=document">Add a document</Link>.
               </p>
             )}
             <p className="context-help">
-              Only included profile sources are selectable. Saved documents
+              Included documents are also retrieved automatically when relevant. Saved documents
               share bounded excerpts: up to eight sections, 3,000 characters
               each.
             </p>
@@ -240,7 +239,7 @@ export function ContextPicker({
             {!s.roadmaps.filter((r) => matches(r.title)).length && (
               <p className="context-empty">
                 No matching roadmaps. Describe what you want to learn below, or{" "}
-                <Link href="/roadmaps">open Roadmaps</Link>.
+                <Link href="/roadmaps">open Goals</Link>.
               </p>
             )}
           </>

@@ -82,3 +82,12 @@ Fresh root-app changes in `src/agents/configured.ts` and `gateway.ts` follow ins
 
 
 Agent context UI follow-up (2026-11-10): shared custom select, checkbox CSS, category/context picker, starter overlays and combined Documents library are fresh root-app code. No assets, controls or execution code were copied from `implementation/`, and no new UI dependency was installed.
+
+## Today composition and daily planning — 2026-11-11
+
+The supplied two dashboard images guide the task-panel/right-rail composition; neither image is embedded or copied into app assets. The daily selector, picker, matrix, goal rail, shared-service metadata patch and additive SQLite migration are authored in the fresh root app. Existing TaskRow, progress, task history and custom-select controls are reused locally; no reference implementation code, dependency or source data is copied. Synthetic browser/service fixtures stay in temporary directories.
+
+
+## Unified document provenance — 2026-11-11
+
+The document library, upload control, additive schema, worker parsers, category detection and shared retrieval service are fresh root-app code; no reference implementation code/assets were copied. Production dependencies are [Transformers.js](https://huggingface.co/docs/transformers.js/v3.8.1/en/index), [PDF.js](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html) and [fflate](https://github.com/101arrowz/fflate). The fixed [MiniLM model revision](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9) is fetched as a local inference asset; its model name/revision is stored with every completed index. Existing source/version/claim services and public-resource discovery are reused within the fresh app. Synthetic parser/browser files stay under temporary test data, never in the normal workspace.

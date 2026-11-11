@@ -94,3 +94,8 @@ Provide redacted run diagnostics, startup failure recovery, migration history, p
 ## Current expansion implementation
 
 Planner, Sources, Resources, Adaptive, Comparison and Conversations are focused services composed by LearningService inside the same authenticated local runtime. They add no independent deployment or cloud requirement. Durable records precede native CLI tasks; the runtime owns cancellation and restart recovery. Public retrieval uses bounded HTTPS and local heading/lexical indexing. The renderer receives ordinary service state, never database/process access or hidden rubrics. See the 2026-11-10 mvp-status.md section for tested behavior and remaining integration/scoring gates.
+
+
+## Unified document service — 2026-11-11
+
+Documents composes the existing Sources service with bounded binary parsing, durable index state, a single local embedding worker and SQLite vector/character-span storage. The renderer uploads selected bytes; it receives only document metadata until opening authenticated text detail. Worker code is copied into `dist/document-worker.mjs` for the production runtime. Automatic private retrieval is shared by Conversations, Adaptive and the module Gateway, keeping validation and inclusion/version checks in one service. Public resource retrieval continues to use its separate safe-fetch and section-review service. Profile navigation is replaced by nested Documents detail and legacy-link redirects.

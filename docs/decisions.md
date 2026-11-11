@@ -198,3 +198,33 @@ Documents combines imported source records and saved learning documents at the e
 ## Change agent and model within a conversation — 2026-11-10
 
 Confirmed: the user can switch the coding agent mid-conversation and select its model. The conversation remains one saved thread. Adopted implementation: provider/profile/model are per-message snapshots; conversation defaults update only when a send is accepted. No in-flight switch or silent provider fallback. Empty model means native default; historical default runs are not assigned a guessed resolved model. Retry uses the original turn's choices. Additive side tables preserve existing conversations and turns, rather than rewriting their schemas or transcripts. The picker uses native Codex/Antigravity discovery and documented Claude aliases, supports custom IDs, and explains discovery failures. The existing source/action permissions, native authentication and bounded history remain authoritative.
+
+
+## Goals navigation label — 2026-11-11
+
+Confirmed by design feedback: rename the Roadmaps sidebar tab to **Goals** and update its icon. Use an authored target glyph in the existing outline system. Follow-up feedback confirms **Goals** for the page heading, browser title and links to the section throughout the app. This supersedes the 2026-11-10 section naming decision. Keep the existing `/roadmaps` route and the goal-to-many-roadmaps model; individual learning plans, task filters and agent roadmap context still use the domain term roadmap.
+
+## Today daily plan and task views — 2026-11-11
+
+Confirmed by the user's two dashboard references: Today places today's tasks on the left and roadmap completion for active goals on the right. Tasks have List, Kanban and Eisenhower matrix views. The existing dark theme remains; the references guide composition rather than adding theme switching.
+
+Implementation defaults: List opens first. Users select adopted active-roadmap tasks through the empty-state Choose tasks action, or set a planned calendar date in roadmap task details. Unfinished past-day work carries forward; past-day tasks finished today remain until the next day. Future and unscheduled tasks, paused/completed/archived roadmaps and retired tasks stay out of the daily list. Legacy work is preserved without inventing planned dates. The view selector preserves local URL navigation; old Board/Overview URLs resolve to Kanban/List. Legacy filters are ignored. Activity and saved full-goal-progress links remain supported.
+
+Eisenhower priorities are explicit user choices: Do first (important/urgent), Schedule (important/not urgent), Delegate (less important/urgent), Eliminate (less important/not urgent). New tasks remain unprioritized. Selecting Delegate sends nothing and selecting Eliminate does not skip/delete work. Daily dates and priorities are independent local metadata, not generated plan revisions or assessment evidence. The rail shows goals with at least one active roadmap, aggregates required work across their active/paused/completed adopted roadmaps, and shows each roadmap and milestone separately. Alternative followed plans continue to count separately; empty required scope has no percentage.
+
+
+Annotated Today simplification (same day): remove all marked daily-plan headings/counters, task tabs/search/filter toolbar, active-goals header/count/expand, progress disclaimer, schedule summary/buttons, page Add tasks action, task footer and attention panel. Retain task/goal content and the unmarked empty-state Choose tasks action. Implementation choice: one compact Task view selector beside Activity preserves the original List/Kanban/Eisenhower requirement. The shared scheduling service and saved preferences remain intact.
+
+
+Today task tabs follow-up (2026-11-11): the user's annotated screenshot moves view switching from the page header into the task panel and explicitly requests a tabbed interface. Replace the compact dropdown with List/Kanban/Eisenhower tabs at the top of that panel. Activity remains a page action; the other removed headers, filters, counters and scheduling controls remain absent. Reuse the shared keyboard-accessible tab control and native URL updates.
+
+
+## Unified uploads and local document retrieval — 2026-11-11
+
+Confirmed by the latest design feedback: remove Profile sources as a separate page, ask for optional resume/documents during onboarding, and manage all documents through Documents. Add a drag/drop and file-picker upload dialog; replace collection tabs with category filtering; infer Resume, Job description, Learning material or Other on import and allow corrections. Use **Add a document** for the primary/empty-state actions, remove the context-introduction strip and render the empty state on the page background.
+
+Adopted implementation: preserve profile/source records and versions under Documents; old `/profile` links redirect to `/resources` or nested document review. Uploaded PDF, DOCX, UTF-8 TXT and Markdown files are parsed locally in a bounded worker and the original bytes are stored in SQLite. A single local CPU worker uses Transformers.js 3.8.1 with quantized `Xenova/all-MiniLM-L6-v2` at revision `751bff37182d3f1213fa05d7196b954e230abad9`, producing normalized 384-dimensional embeddings. Download only these fixed model assets on first use; private content is embedded locally. Persist overlapping exact-span chunks and vectors with source/version identity. Index failure is explicit and retryable; interrupted jobs requeue on startup.
+
+Automatic relevant retrieval supersedes the earlier manual-selection-only rule for included uploaded/imported documents in app AI work. Conversations, module topic/guidance requests and adaptive practice use at most six passages, at most two per source; source inclusion and versions are checked before publication. Context remains untrusted and imported claims stay unverified. Project access, public learning-resource discovery and external MCP permissions keep their existing boundaries. Learning material discovery remains a secondary dialog; public cached sources retain the existing retrieval/section-review service.
+
+Bounds/defaults: one file per upload, 5 MB/file, 100 PDF pages, 60,000 extracted characters, 100 documents, 100 MB original uploads and the existing 20 MB versioned-text limit. DOCX extraction reads bounded document XML without external relationships or HTML execution. Parsing has a 20-second deadline; embeddings allow eight queued requests and a 180-second first-model/inference deadline per batch. Scanned/encrypted PDFs and unsupported file formats show an actionable error; no OCR is claimed. Source removal erases originals/chunks/vectors and dependent private contexts, and rejects late outputs.

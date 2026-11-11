@@ -138,6 +138,11 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/setup-mobile.png");
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Start with your experience" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Choose document")).toBeAttached();
   await page.route("**/api/action", async (route) => {
     if (route.request().postDataJSON().op === "setup") {
       await route.fulfill({
@@ -152,7 +157,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   );
   await expect(page).toHaveURL(`${connection.origin}/setup`);
   await page.unroute("**/api/action");
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+  await page.getByRole("button", { name: "Finish setup", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Projects", exact: true }),
   ).toBeVisible();
@@ -624,6 +629,9 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     await page
       .getByRole("button", { name: "Skip for now", exact: true })
       .click();
+    await page
+      .getByRole("button", { name: "Finish setup", exact: true })
+      .click();
     await expect(
       page.getByRole("heading", { name: "Projects", exact: true }),
     ).toBeVisible();
@@ -634,7 +642,7 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     "Agent",
     "Today",
     "Projects",
-    "Roadmaps",
+    "Goals",
     "Jobs",
     "Skills",
     "Quiz",
@@ -676,6 +684,13 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Choose tasks", exact: true }).click();
+  await page
+    .locator(".daily-picker-row")
+    .filter({ hasText: "Read and explain a Python function" })
+    .getByRole("checkbox")
+    .check();
+  await page.getByRole("button", { name: "Add to today", exact: true }).click();
   await chooseOption(
     page
       .getByRole("article")
@@ -690,15 +705,30 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   );
   await page.reload();
   await expect(
-    page.getByText("1 / 1 required tasks complete", { exact: false }),
+    page
+      .locator(".today-roadmap-progress")
+      .filter({ hasText: "Personal foundations" })
+      .getByText("1 / 1 required tasks complete", { exact: false }),
   ).toBeVisible();
-  await page.goto(`${connection.origin}/profile`);
   for (const name of ["Resume Alpha", "Resume Beta"]) {
-    await page.getByLabel("Source name", { exact: true }).fill(name);
+    await page.goto(`${connection.origin}/resources`);
     await page
-      .getByLabel("Text or exported information")
-      .fill("Python: synthetic claimed experience.");
-    await page.getByRole("button", { name: "Import for review" }).click();
+      .getByRole("button", { name: "Add a document", exact: true })
+      .first()
+      .click();
+    await page.getByLabel("Choose document").setInputFiles({
+      name: `${name}.txt`,
+      mimeType: "text/plain",
+      buffer: Buffer.from("Python: synthetic claimed experience."),
+    });
+    await page
+      .getByRole("button", { name: "Add document", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page
+      .getByRole("link", { name: `Open ${name}.txt`, exact: true })
+      .click();
+    await page.getByText("Review skill claims", { exact: true }).click();
     await chooseOption(
       page.getByLabel("Interpretation", { exact: true }),
       "claimed",
@@ -706,7 +736,6 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     await page
       .getByRole("button", { name: "Save source review", exact: true })
       .click();
-    await page.goto(`${connection.origin}/profile`);
   }
   await page.goto(`${connection.origin}/skills`);
   await expect(page.getByText(/2 source claims/)).toBeVisible();
@@ -768,7 +797,9 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     page.getByRole("button", { name: "Generate next question", exact: true }),
   ).toBeVisible();
   await page.goto(`${connection.origin}/resources`);
-  await page.getByRole("tab", { name: "Find & review", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Find learning material", exact: true })
+    .click();
   await page
     .getByLabel("Public HTTPS resource URL")
     .fill("https://127.0.0.1/private");
@@ -818,16 +849,31 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     }),
   ).toBeVisible();
   const conversationUrl = page.url();
+  const beforeRemoval = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  const beta = beforeRemoval.profileSources.find(
+    (s: { name: string }) => s.name === "Resume Beta.txt",
+  );
+  const quiz = beforeRemoval.adaptiveSessions.find((s: { id: string }) =>
+    quizUrl.endsWith(s.id),
+  );
+  const quizUsedBeta = quiz.context.documents?.some(
+    (d: { sourceId: string }) => d.sourceId === beta.id,
+  );
   await page.goto(`${connection.origin}/profile`);
-  await page.getByRole("link", { name: "Resume Beta", exact: true }).click();
+  await expect(page).toHaveURL(`${connection.origin}/resources`);
+  await page
+    .getByRole("link", { name: "Open Resume Beta.txt", exact: true })
+    .click();
   await page
     .getByRole("button", {
-      name: "Remove source and dependent private context",
+      name: "Remove document and dependent private context",
       exact: true,
     })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Profile sources", exact: true }),
+    page.getByRole("heading", { name: "Documents", exact: true }),
   ).toBeVisible();
   await page.goto(conversationUrl);
   await expect(
@@ -838,12 +884,16 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   ).toBeVisible();
   await page.goto(quizUrl);
   await expect(
-    page.getByRole("heading", { name: /Overall basic-language score:/ }),
+    page.getByRole("heading", {
+      name: quizUsedBeta
+        ? "Session unavailable"
+        : /Overall basic-language score:/,
+    }),
   ).toBeVisible();
   await capture(page, "test-results/adaptive-python-desktop.png");
 });
 
-test("tracking views share task state, prerequisites, notes, history and scheduling", async ({
+test("Today task views share daily intent, priorities, completion, notes and retained history with minimal chrome", async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -865,6 +915,19 @@ test("tracking views share task state, prerequisites, notes, history and schedul
       name: "Synthetic tracking workspace",
       defaultAgent: "none",
     });
+  // Keep this shared synthetic workspace's day independent of earlier workflows.
+  const currentIds = initial.roadmaps.flatMap((r: { active_version: string }) =>
+    JSON.parse(
+      initial.roadmapVersions.find(
+        (v: { id: string }) => v.id === r.active_version,
+      )?.tasks || "[]",
+    ).map((t: { id: string }) => t.id),
+  );
+  const planned = initial.taskPlanning
+    .filter((p: { task_id: string }) => currentIds.includes(p.task_id))
+    .map((p: { task_id: string }) => p.task_id);
+  if (planned.length)
+    await action({ op: "task.plan", taskIds: planned, date: null });
   const goal = await action({
     op: "goal.save",
     title: "Synthetic tracking review",
@@ -877,7 +940,9 @@ test("tracking views share task state, prerequisites, notes, history and schedul
     title: "Tracking test roadmap",
   });
   const first = crypto.randomUUID(),
-    second = crypto.randomUUID();
+    second = crypto.randomUUID(),
+    future = crypto.randomUUID(),
+    unscheduled = crypto.randomUUID();
   const tasks = [
     {
       id: first,
@@ -901,6 +966,28 @@ test("tracking views share task state, prerequisites, notes, history and schedul
       moduleId: null,
       resourceId: null,
     },
+    {
+      id: future,
+      title: "Future retry practice",
+      skill: "retries",
+      milestone: "Later",
+      required: false,
+      prerequisites: [],
+      minutes: 15,
+      moduleId: null,
+      resourceId: null,
+    },
+    {
+      id: unscheduled,
+      title: "Unscheduled retry practice",
+      skill: "retries",
+      milestone: "Later",
+      required: false,
+      prerequisites: [],
+      minutes: 15,
+      moduleId: null,
+      resourceId: null,
+    },
   ];
   const proposal = await action({
     op: "roadmap.propose",
@@ -915,12 +1002,49 @@ test("tracking views share task state, prerequisites, notes, history and schedul
     revision: 0,
     versionId: proposal.id,
   });
-  await page.goto(
-    `${connection.origin}/today?view=board&roadmap=${roadmap.id}`,
-  );
+  await action({ op: "task.plan", taskIds: [future], date: "2099-01-01" });
+  await page.goto(`${connection.origin}/today?view=board`);
   await expect(
-    page.getByRole("tab", { name: "Board", exact: true }),
+    page.getByRole("tab", { name: "Kanban", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("combobox", { name: "Task view", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".today-task-panel").getByRole("tablist"),
+  ).toBeVisible();
+  await expect(page.locator(".tracked-task")).toHaveCount(0);
+  for (const removed of [
+    "Schedule",
+    "Add tasks",
+    "Adjust schedule",
+    "Add from roadmaps",
+    "View all goal progress",
+  ])
+    await expect(
+      page.getByRole("button", { name: removed, exact: true }),
+    ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Active goals", exact: false }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "Search tasks", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(
+      ".today-task-header, .today-task-footer, .today-attention, .today-progress-basis, .today-schedule, .today-view-bar",
+    ),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose tasks", exact: true }).click();
+  for (const title of ["Read retry semantics", "Explain duplicate delivery"])
+    await page
+      .locator(".daily-picker-row")
+      .filter({ hasText: title })
+      .getByRole("checkbox")
+      .check();
+  await page.getByRole("button", { name: "Add to today", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".tracked-task")).toHaveCount(2);
   await expect(
     page.getByRole("button", {
       name: "Complete Explain duplicate delivery",
@@ -942,7 +1066,6 @@ test("tracking views share task state, prerequisites, notes, history and schedul
       exact: true,
     })
     .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
   await page
     .getByLabel("Blocker / completion note", { exact: true })
     .fill("Need an example of a repeated side effect.");
@@ -951,70 +1074,127 @@ test("tracking views share task state, prerequisites, notes, history and schedul
     "blocked",
   );
   await page.getByRole("button", { name: "Save task", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await expect(
     page.getByText("Need an example of a repeated side effect.", {
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "List", exact: true }).click();
-  await chooseOption(
-    page.getByRole("combobox", { name: "Filter by roadmap", exact: true }),
-    roadmap.id,
-  );
-  await chooseOption(
-    page.getByRole("combobox", { name: "Filter by task status", exact: true }),
-    "blocked",
-  );
-  await expect(page.locator(".tracked-task")).toHaveCount(1);
-  await page
-    .getByRole("textbox", { name: "Search tasks", exact: true })
-    .fill("does-not-exist");
+  await page.getByRole("tab", { name: "Eisenhower", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "No tasks match these filters" }),
+    page
+      .getByRole("region", { name: "Unprioritized tasks", exact: true })
+      .locator(".tracked-task"),
+  ).toHaveCount(2);
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Priority for Read retry semantics",
+      exact: true,
+    }),
+    "do",
+  );
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Priority for Explain duplicate delivery",
+      exact: true,
+    }),
+    "schedule",
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "Do first quadrant", exact: true })
+      .getByRole("button", {
+        name: "Reopen Read retry semantics",
+        exact: true,
+      }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
-  await page.getByRole("tab", { name: "Progress", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Schedule quadrant", exact: true })
+      .locator(".tracked-task"),
+  ).toHaveCount(1);
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Priority for Explain duplicate delivery",
+      exact: true,
+    }),
+    "delegate",
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "Delegate quadrant", exact: true })
+      .locator(".tracked-task"),
+  ).toHaveCount(1);
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Priority for Explain duplicate delivery",
+      exact: true,
+    }),
+    "eliminate",
+  );
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Eliminate quadrant", exact: true })
+      .getByRole("combobox", { name: "Task status", exact: true }),
+  ).toHaveText("Blocked");
+  const mainBox = await page.locator(".today-task-panel").boundingBox(),
+    railBox = await page.locator(".today-goals-panel").boundingBox();
+  expect(mainBox!.x + mainBox!.width).toBeLessThan(railBox!.x);
+  await expect(
+    page.getByRole("progressbar", {
+      name: "Synthetic tracking review work completion",
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-valuenow", "1");
+  await capture(page, "test-results/today-matrix-desktop.png");
+  // Pausing hides daily work and active-goal presentation, but preserves the plan and progress.
+  await action({
+    op: "roadmap.status",
+    roadmapId: roadmap.id,
+    revision: 1,
+    status: "paused",
+  });
+  await page.reload();
+  await expect(page.locator(".tracked-task")).toHaveCount(0);
+  await expect(
+    page
+      .locator(".today-goal")
+      .filter({ hasText: "Synthetic tracking review" }),
+  ).toHaveCount(0);
+  await action({
+    op: "roadmap.status",
+    roadmapId: roadmap.id,
+    revision: 2,
+    status: "active",
+  });
+  await page.reload();
+  await expect(page.locator(".tracked-task")).toHaveCount(2);
+  // Full progress retains saved deep links after its marked header control was removed.
+  await page.goto(`${connection.origin}/today?view=progress`);
   const progress = page.getByRole("progressbar", {
     name: "Synthetic tracking review work completion",
     exact: true,
   });
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
   await expect(progress).toHaveAttribute("aria-valuemax", "2");
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
-  await chooseOption(
-    page.getByRole("combobox", { name: "Scheduling approach", exact: true }),
-    "focus",
-  );
-  await chooseOption(
-    page.getByLabel("Focus roadmap", { exact: true }),
-    roadmap.id,
-  );
-  await page
-    .getByRole("button", { name: "Save scheduling", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Activity", exact: true }).click();
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
   await expect(
     page
       .locator(".timeline-entry")
       .filter({ hasText: "Need an example of a repeated side effect." }),
   ).toBeVisible();
-  // Retirement retains completed work and its activity even when it leaves the active task list.
   const revision = await action({
     op: "roadmap.propose",
     roadmapId: roadmap.id,
-    revision: 1,
+    revision: 3,
     tasks: [{ ...tasks[1], prerequisites: [] }],
     rationale: "Retain history while retiring a completed task.",
   });
   await action({
     op: "roadmap.adopt",
     roadmapId: roadmap.id,
-    revision: 1,
+    revision: 3,
     versionId: revision.id,
   });
   await page.reload();
@@ -1023,7 +1203,7 @@ test("tracking views share task state, prerequisites, notes, history and schedul
   ).toBeVisible();
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const view of ["overview", "board", "list", "progress"]) {
+    for (const view of ["list", "kanban", "eisenhower"]) {
       await page.goto(`${connection.origin}/today?view=${view}`);
       await expect(
         page.getByRole("heading", { name: "Today", exact: true }),
@@ -1033,7 +1213,12 @@ test("tracking views share task state, prerequisites, notes, history and schedul
     }
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Details for Explain duplicate delivery",
+      exact: true,
+    })
+    .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(
     await page
@@ -1328,7 +1513,7 @@ test("navigation preserves the workspace without startup flashes or tab round tr
   for (const name of [
     "Today",
     "Projects",
-    "Roadmaps",
+    "Goals",
     "Skills",
     "Quiz",
     "Interview",
@@ -1348,8 +1533,9 @@ test("navigation preserves the workspace without startup flashes or tab round tr
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
   ).toBeVisible();
-  const tabBar = await page.getByRole("tablist").elementHandle();
-  const tabBox = await page.getByRole("tablist").boundingBox();
+  const viewControl = page.locator(".today-task-panel").getByRole("tablist");
+  const tabBar = await viewControl.elementHandle();
+  const tabBox = await viewControl.boundingBox();
   let routeRequests = 0;
   page.on("request", (request) => {
     if (
@@ -1358,17 +1544,32 @@ test("navigation preserves the workspace without startup flashes or tab round tr
     )
       routeRequests++;
   });
-  for (const view of ["Board", "List", "Progress", "Activity", "Overview"]) {
+  for (const view of ["Kanban", "List", "Eisenhower", "List"]) {
     await page.getByRole("tab", { name: view, exact: true }).click();
     await expect(
       page.getByRole("tab", { name: view, exact: true }),
     ).toHaveAttribute("aria-selected", "true");
     expect(await tabBar!.evaluate((node) => node.isConnected)).toBe(true);
-    const box = await page.getByRole("tablist").boundingBox();
+    const box = await viewControl.boundingBox();
     expect(box!.x).toBe(tabBox!.x);
     expect(box!.y).toBe(tabBox!.y);
     expect(box!.width).toBe(tabBox!.width);
   }
+  await page.getByRole("tab", { name: "List", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("tab", { name: "Kanban", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tab", { name: "Kanban", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("tab", { name: "Eisenhower", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tab", { name: "Eisenhower", exact: true }),
+  ).toBeFocused();
   expect(routeRequests).toBe(0);
   expect(
     await page.evaluate(
@@ -1779,4 +1980,135 @@ test("conversation composer switches agents and models without relabelling earli
   ).toBeVisible();
   await capture(page, "test-results/agent-models-mobile.png");
   await page.keyboard.press("Escape");
+});
+
+test("Documents upload, automatic categories, filters, correction and clean empty states work", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  const base = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (!base.preferences)
+    await page.request.post(`${connection.origin}/api/action`, {
+      headers: { origin: connection.origin },
+      data: { op: "setup", name: "Synthetic documents", defaultAgent: "none" },
+    });
+  await page.goto(`${connection.origin}/resources`);
+  await expect(
+    page.getByRole("link", { name: "Profile sources", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("tablist", { name: "Page sections" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".documents-intro")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Add a document", exact: true })
+    .first()
+    .click();
+  await capture(page, "test-results/document-upload-desktop.png");
+  await page.getByLabel("Choose document").setInputFiles({
+    name: "Synthetic specialist job description.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Responsibilities: build reliable services. Requirements: Python and SQL.",
+    ),
+  });
+  await page.getByRole("button", { name: "Add document", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const row = page
+    .locator(".document-library-row")
+    .filter({ hasText: "Synthetic specialist job description.txt" });
+  await expect(row).toContainText("Job description");
+  await chooseOption(
+    page.getByRole("combobox", { name: "Document category", exact: true }),
+    "resume",
+  );
+  await expect(row).toHaveCount(0);
+  await chooseOption(
+    page.getByRole("combobox", { name: "Document category", exact: true }),
+    "job_description",
+  );
+  await expect(row).toBeVisible();
+  await page
+    .getByRole("link", {
+      name: "Open Synthetic specialist job description.txt",
+      exact: true,
+    })
+    .click();
+  await chooseOption(
+    page.getByRole("combobox", { name: "Document type", exact: true }),
+    "other",
+  );
+  await page
+    .getByRole("button", { name: "Save document settings", exact: true })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByRole("combobox", { name: "Document type", exact: true }),
+  ).toHaveText("Other");
+  await page.getByRole("link", { name: "All documents", exact: true }).click();
+  await page
+    .getByLabel("Search documents")
+    .fill("No synthetic file matches this search");
+  await expect(
+    page.getByRole("heading", { name: "No matching documents", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".documents-empty")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  for (const width of [1289, 390]) {
+    await page.setViewportSize({ width, height: 1010 });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `test-results/documents-${width}.png`);
+  }
+  await page
+    .getByRole("button", { name: "Add a document", exact: true })
+    .first()
+    .click();
+  await page.getByLabel("Choose document").setInputFiles({
+    name: "bad.exe",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("invalid"),
+  });
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "Choose a PDF",
+  );
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Add a document", exact: true })
+    .first()
+    .click();
+  const dropped = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(
+      new File(
+        ["Synthetic tutorial chapter about SQL"],
+        "Dropped study notes.md",
+        { type: "text/markdown" },
+      ),
+    );
+    return transfer;
+  });
+  await page
+    .locator(".document-dropzone")
+    .dispatchEvent("drop", { dataTransfer: dropped });
+  await expect(page.getByRole("dialog")).toContainText(
+    "Dropped study notes.md",
+  );
+  await page.getByRole("button", { name: "Add document", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page
+      .locator(".document-library-row")
+      .filter({ hasText: "Dropped study notes.md" }),
+  ).toContainText("Learning material");
 });

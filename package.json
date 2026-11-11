@@ -31,9 +31,12 @@
     "resource:smoke": "tsx scripts/resource-smoke.ts"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "cheerio": "^1.2.0",
+    "fflate": "^0.8.3",
     "next": "16.4.5",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "zod": "^4.3.6"

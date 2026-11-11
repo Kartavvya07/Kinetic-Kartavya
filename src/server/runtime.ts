@@ -87,9 +87,13 @@ export async function createRuntime(options: {
   }
   const service = new LearningService(store),
     gateway = new Gateway(store, service);
+  service.cancelDocumentRun = (runId) => {
+    gateway.cancel(runId);
+  };
   service.conversations.recover();
   service.adaptive.recover();
   service.resources.recover();
+  service.documents.start();
   const projects = new ProjectManager(store, service);
   const server = http.createServer(async (req, res) => {
     res.setHeader("referrer-policy", "no-referrer");
@@ -161,6 +165,40 @@ export async function createRuntime(options: {
           agents: gateway.statuses,
           nativeDirectoryPicker: !!options.chooseDirectory,
         });
+        return;
+      }
+      if (url.pathname === "/api/documents/upload" && req.method === "POST") {
+        if (req.headers.origin !== requestOrigin)
+          throw new DomainError("Same-origin uploads are required.", 403);
+        if (Number(req.headers["content-length"] || 0) > 5_000_000)
+          throw new DomainError("Choose a document up to 5 MB.", 413);
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 5_000_000)
+            throw new DomainError("Choose a document up to 5 MB.", 413);
+          chunks.push(chunk);
+        }
+        const controller = new AbortController();
+        const cancel = () => {
+          if (!res.writableEnded) controller.abort();
+        };
+        res.once("close", cancel);
+        try {
+          send(
+            res,
+            200,
+            await service.documents.upload(
+              decodeURIComponent(String(req.headers["x-document-name"] || "")),
+              String(req.headers["content-type"] || ""),
+              Buffer.concat(chunks),
+              controller.signal,
+            ),
+          );
+        } finally {
+          res.off("close", cancel);
+        }
         return;
       }
       if (url.pathname === "/api/source" && req.method === "GET") {
@@ -313,6 +351,7 @@ export async function createRuntime(options: {
     projects,
     server,
     async close() {
+      await service.documents.stop();
       await service.resources.stop();
       await service.adaptive.stop();
       await service.conversations.stop();

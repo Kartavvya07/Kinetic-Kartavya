@@ -38,6 +38,13 @@ export type Task = {
   note: string;
   updated: string;
 };
+export type TaskPriority = "do" | "schedule" | "delegate" | "eliminate";
+export type TaskPlanning = {
+  task_id: string;
+  planned_date: string | null;
+  priority: TaskPriority | null;
+  updated: string;
+};
 export type Schedule = {
   order?: string[];
   deadlines?: { roadmapId: string; date: string }[];
@@ -264,6 +271,12 @@ export class Planner {
             )
               throw new DomainError("Complete prerequisite tasks first.");
         s.transaction(() => {
+          if (input.planning)
+            this.saveTaskPlanning(
+              t.id,
+              input.planning.date,
+              input.planning.priority,
+            );
           s.run(
             "UPDATE tasks SET state=?,note=?,updated=? WHERE id=?",
             input.state,
@@ -284,6 +297,28 @@ export class Planner {
               "UPDATE roadmaps SET status='active',revision=revision+1 WHERE id=?",
               r.id,
             );
+        });
+        return { ok: true };
+      }
+      case "task.plan": {
+        if (input.date === undefined && input.priority === undefined)
+          throw new DomainError("Choose a planned date or a priority.");
+        if (new Set(input.taskIds).size !== input.taskIds.length)
+          throw new DomainError("Duplicate task selection.");
+        // Validate the whole selection before writing; retired/draft IDs cannot be scheduled.
+        for (const key of input.taskIds) {
+          const t = this.learning.must(
+            s.one<Task>("SELECT * FROM tasks WHERE id=?", key),
+          );
+          const r = this.roadmap(t.roadmap_id);
+          if (!this.currentTasks(r).some((task) => task.id === key))
+            throw new DomainError(
+              "This task is retired from the current revision.",
+            );
+        }
+        s.transaction(() => {
+          for (const key of input.taskIds)
+            this.saveTaskPlanning(key, input.date, input.priority);
         });
         return { ok: true };
       }
@@ -327,6 +362,29 @@ export class Planner {
         throw new DomainError("Unknown planner action.");
     }
   }
+  private saveTaskPlanning(
+    key: string,
+    date: string | null | undefined,
+    priority: TaskPriority | null | undefined,
+  ) {
+    if (
+      date &&
+      (!Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date)
+    )
+      throw new DomainError("Use a valid planned date.");
+    const previous = this.store.one<TaskPlanning>(
+      "SELECT * FROM task_planning WHERE task_id=?",
+      key,
+    );
+    this.store.run(
+      "INSERT INTO task_planning (task_id,planned_date,priority,updated) VALUES (?,?,?,?) ON CONFLICT(task_id) DO UPDATE SET planned_date=excluded.planned_date,priority=excluded.priority,updated=excluded.updated",
+      key,
+      date === undefined ? (previous?.planned_date ?? null) : date,
+      priority === undefined ? (previous?.priority ?? null) : priority,
+      now(),
+    );
+  }
   currentTasks(r: Roadmap) {
     return r.active_version
       ? json<RoadmapTask[]>(
@@ -362,6 +420,7 @@ export class Planner {
         "SELECT * FROM roadmap_versions ORDER BY version DESC",
       ),
       tasks: s.all<Task>("SELECT * FROM tasks"),
+      taskPlanning: s.all<TaskPlanning>("SELECT * FROM task_planning"),
       taskEvents: s.all<{
         id: string;
         task_id: string;

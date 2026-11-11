@@ -38,7 +38,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
     return (
       <div className="roadmaps-page">
         <PageHeader
-          title="Roadmaps"
+          title="Goals"
           description="Turn your goals into learning paths with skills, tasks and resources."
         >
           <Link className="button secondary" href="/agent">
@@ -77,7 +77,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
         {s.goals.length === 0 && (
           <Empty
             title="What would you like to be able to build?"
-            icon="roadmap"
+            icon="goal"
           >
             <p>
               A goal describes your outcome; a roadmap breaks it into skills,
@@ -263,14 +263,14 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
       <div className="detail-back">
         <Link href="/roadmaps">
           <Icon name="back" size={14} />
-          All roadmaps
+          All goals
         </Link>
       </div>
       <PageHeader
         title={r.title}
         description={s.goals.find((g) => g.id === r.goal_id)?.outcome}
       >
-        <Link className="button secondary" href="/resources">
+        <Link className="button secondary" href="/resources?view=discover">
           <Icon name="bookmark" size={15} />
           Find resources
         </Link>

@@ -2,6 +2,11 @@ import { z } from "zod";
 const text = (max = 1000) => z.string().trim().min(1).max(max);
 const uuid = z.string().uuid();
 export const skillName = text(80);
+export const taskPriority = z.enum(["do", "schedule", "delegate", "eliminate"]);
+const plannedDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .nullable();
 const conversationProvider = z.enum(["codex", "claude", "antigravity"]);
 const nativeProfile = z
   .string()
@@ -36,6 +41,22 @@ export const sourceClaim = z
   })
   .strict();
 export const expansionOperations = [
+  z
+    .object({
+      op: z.literal("document.retry"),
+      sourceId: uuid,
+      revision: z.number().int().nonnegative(),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("document.update"),
+      sourceId: uuid,
+      revision: z.number().int().nonnegative(),
+      category: z.enum(["resume", "job_description", "learning", "other"]),
+      included: z.boolean(),
+    })
+    .strict(),
   z
     .object({
       op: z.literal("resource.manual"),
@@ -224,6 +245,18 @@ export const expansionOperations = [
       taskId: uuid,
       state: z.enum(["ready", "in_progress", "blocked", "done", "skipped"]),
       note: z.string().trim().max(2000),
+      planning: z
+        .object({ date: plannedDate, priority: taskPriority.nullable() })
+        .strict()
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("task.plan"),
+      taskIds: z.array(uuid).min(1).max(100),
+      date: plannedDate.optional(),
+      priority: taskPriority.nullable().optional(),
     })
     .strict(),
   z

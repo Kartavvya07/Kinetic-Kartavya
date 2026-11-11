@@ -427,8 +427,9 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
             Carry out requested goal, task, and scheduling actions
           </label>
           <p>
-            Goal, roadmap, and task state is included for app control. Only
-            selected files and source excerpts are shared. Generated plans stay
+            Goal, roadmap, and task state is included for app control. Relevant
+            included documents are retrieved automatically; selected project
+            files and extra context are also shared. Generated plans stay
             reviewable.
           </p>
         </div>

@@ -173,3 +173,17 @@ Run `pnpm conversation:smoke -- --antigravity` to exercise the installed `agy` C
 
 
 Agent design-feedback verification (2026-11-10): shared custom select and checkbox controls are exercised by the existing production browser suite. Agent adds category overlays and immediate starter submission; selected learning documents are bounded and checked at the same shared conversation boundary as files/sources/jobs. The synthetic context test verifies exclusion of unselected document excerpts and cancellation/erasure on removal. See mvp-status.md for the actual 40 service-test results and ten browser workflows (including the focused recovery-test rerun). Use `corepack pnpm` when the `pnpm` shim is absent from PATH; no dependency change is needed.
+
+
+## Today daily views — 2026-11-11
+
+`004_task_planning.sql` is an additive idempotent migration on Store open; it adds optional daily dates/priorities without rewriting existing tasks or roadmap versions. Restart an already-running development service after pulling this change. Existing work stays unscheduled until selected or dated. Today uses List/Kanban/Eisenhower tabs within the task panel and Activity in the page header; the user removed the former page scheduling/filter/header/footer controls. Scheduling preferences remain available to the shared service/agent, and dates can be edited in roadmap task details.
+
+Validation used `corepack pnpm build`, `corepack pnpm typecheck`, `corepack pnpm lint`, `corepack pnpm test` (43 passed), and `corepack pnpm test:e2e` (10 passed). Run standalone typecheck after build, since Next regenerates its route types during build. Browser checks use isolated temporary data and cover the simplified Today surface, durable daily planning/priorities, task/goal continuity, and responsive layouts. No provider or packaging checks were rerun.
+
+
+## Document development — 2026-11-11
+
+`pnpm test` includes synthetic PDF/DOCX/text parsing, upload origin/session validation, persistent embeddings with injected deterministic test vectors, source/version isolation, interrupted/stale indexing, retry and deletion during a conversation. `tests/browser/workflows.spec.ts` exercises onboarding upload entry, real selected-file uploads, category filtering/correction, source review, legacy redirects, responsive document lists, rejection/cancel and drag/drop. Real local model inference is checked separately with synthetic text; routine service tests do not download a model or contact inference providers.
+
+Dependencies added: Transformers.js, PDF.js and fflate. `pnpm build` copies the parser/embedding worker to `dist` alongside existing bundles. The fixed embedding model downloads on first use into the selected app-data `models` directory. Indexing can fail/retry independently while ordinary app flows remain usable; no embedding API key, remote vector database or cloud provisioning is required. Restart the local service after backend changes. Desktop packaging/platform validation remains separate.

@@ -74,7 +74,7 @@ Compare active learning/building time on comparable tasks under recorded assista
 
 ## Scope boundaries
 
-Primary tabs, in confirmed order: **Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview**. Module details, Profile sources, Documents, Settings and Setup are supporting views. Projects is a primary destination. Quiz is a direct assessment surface; do not add a separate assessment hub or curriculum browser. Sources support multiple resumes, local project roots and verified GitHub/GitLab/LeetCode/LinkedIn imports.
+Primary tabs, in confirmed order: **Agent, Today, Projects, Goals, Jobs, Skills, Quiz, Interview**. Module details, Documents, Settings and Setup are supporting views. Optional onboarding resume/document upload and the Documents library replace the separate Profile sources page. Projects is a primary destination. Quiz is a direct assessment surface; do not add a separate assessment hub or curriculum browser. Sources support multiple resumes, local project roots and verified GitHub/GitLab/LeetCode/LinkedIn imports.
 
 A native code editor replacement, automatic background surveillance, arbitrary code execution, voice interviews, mandatory resume-first onboarding, hiring decisions, credentials, teams, marketplace, cloud sync, billing and public profiles are outside the initial build. Ready-made roadmap recommendations, curriculum browsing, a separate assessment hub, resume building/improvement, theme switching and project progress tracking are outside the current feature scope. The 2026-11-10 request authorizes a complete Linear-inspired interface redesign while preserving project workflows; Projects is a primary destination. A standalone product CLI may follow when it adds value beyond MCP and the app.
 

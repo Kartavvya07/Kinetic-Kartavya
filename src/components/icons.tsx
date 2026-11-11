@@ -21,6 +21,13 @@ const glyphs = {
       <path d="m9 11-2.5 2.5L9 16m6-5 2.5 2.5L15 16" />
     </>
   ),
+  goal: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
   roadmap: (
     <>
       <circle cx="6" cy="18" r="2.5" />

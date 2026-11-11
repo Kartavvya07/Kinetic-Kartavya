@@ -19,6 +19,7 @@ export type AdaptiveContext = {
   jobId: string | null;
   jobRevision: number | null;
   sourceVersions: { sourceId: string; versionId: string }[];
+  documents?: import("./documents").DocumentContext[];
 };
 export type AdaptiveSession = {
   id: string;
@@ -102,6 +103,7 @@ export class Adaptive {
         409,
       );
     const c = json<AdaptiveContext>(session.context);
+    this.learning.documents.fresh(c.documents || []);
     if (c.moduleId) {
       const m = this.learning.module(c.moduleId);
       await this.learning.requireFresh(m);
@@ -130,6 +132,9 @@ export class Adaptive {
         if (job && !job.reviewed)
           throw new DomainError("Review the JD before using it in practice.");
         const sources = this.learning.sources.context(input.sourceIds, skills);
+        const documents = await this.learning.documents.retrieve(
+          `${input.surface} ${skills.join(" ")} ${job?.title || ""} ${m?.purpose || ""}`,
+        );
         const key = id();
         const context: AdaptiveContext = {
           moduleId: m?.id || null,
@@ -141,6 +146,7 @@ export class Adaptive {
             sourceId: x.sourceId,
             versionId: x.versionId,
           })),
+          documents,
         };
         const policy =
           skills.length === 1 &&
@@ -389,7 +395,9 @@ export class Adaptive {
     pub.exposure = s
       .all<{
         public: string;
-      }>("SELECT q.public FROM issued_questions q JOIN adaptive_answers a ON a.question_id=q.id")
+      }>(
+        "SELECT q.public FROM issued_questions q JOIN adaptive_answers a ON a.question_id=q.id",
+      )
       .some((q) => json<PublicItem>(q.public).prompt === pub.prompt)
       ? "repeat"
       : "new";
@@ -434,6 +442,7 @@ export class Adaptive {
       );
       const module = refs.moduleId ? this.learning.module(refs.moduleId) : null;
       const context = {
+        documents: refs.documents || [],
         sources,
         module: module
           ? {

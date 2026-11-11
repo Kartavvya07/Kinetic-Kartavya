@@ -67,6 +67,14 @@ export class Sources {
     const s = this.store;
     switch (input.op) {
       case "source.import": {
+        if (
+          !input.sourceId &&
+          s.one<{ n: number }>("SELECT COUNT(*) n FROM profile_sources")!.n >=
+            100
+        )
+          throw new DomainError(
+            "Document limit reached (100). Remove an unused document first.",
+          );
         const used = s.one<{ n: number }>(
           "SELECT COALESCE(SUM(length(CAST(content AS BLOB))),0) n FROM source_versions",
         )!.n;
@@ -130,6 +138,14 @@ export class Sources {
           );
           if (input.sourceId) this.invalidate(sourceId, false);
         });
+        if (input.sourceId)
+          s.run(
+            "UPDATE documents SET original=NULL,filename=?,mime='text/plain',bytes=? WHERE source_id=?",
+            input.name,
+            Buffer.byteLength(input.content),
+            sourceId,
+          );
+        this.learning.documents.queue(sourceId);
         return { id: sourceId };
       }
       case "source.review": {
@@ -183,6 +199,7 @@ export class Sources {
           );
           this.invalidate(source.id, false);
         });
+        this.learning.documents.queue(source.id);
         return { ok: true };
       }
       case "source.remove": {
@@ -204,6 +221,33 @@ export class Sources {
     }
   }
   invalidate(sourceId: string, erase: boolean) {
+    for (const use of this.store.all<{ owner_kind: string; owner_id: string }>(
+      "SELECT owner_kind,owner_id FROM document_uses WHERE source_id=?",
+      sourceId,
+    )) {
+      if (use.owner_kind === "conversation") {
+        if (erase) {
+          for (const turn of this.store.all<{ id: string }>(
+            "SELECT id FROM conversation_turns WHERE conversation_id=?",
+            use.owner_id,
+          ))
+            this.learning.conversations.controllers.get(turn.id)?.abort();
+          this.store.run("DELETE FROM conversations WHERE id=?", use.owner_id);
+        } else
+          this.store.run(
+            "UPDATE conversation_turns SET status='stale',response=NULL,actions=NULL,error='document_changed' WHERE conversation_id=? AND status IN ('queued','running','succeeded')",
+            use.owner_id,
+          );
+      } else {
+        this.learning.cancelDocumentRun?.(use.owner_id);
+        this.store.run(
+          "UPDATE runs SET status='stale',result=NULL,error='document_changed' WHERE id=?",
+          use.owner_id,
+        );
+      }
+    }
+    if (erase)
+      this.store.run("DELETE FROM document_uses WHERE source_id=?", sourceId);
     // Remove derived private content, including generated prompts and transcripts, on deletion.
     for (const row of this.store.all<{ id: string; context: string }>(
       "SELECT id,context FROM adaptive_sessions",
@@ -211,7 +255,10 @@ export class Sources {
       if (
         json<{ sourceVersions?: { sourceId: string }[] }>(
           row.context,
-        ).sourceVersions?.some((v) => v.sourceId === sourceId)
+        ).sourceVersions?.some((v) => v.sourceId === sourceId) ||
+        json<{ documents?: { sourceId: string }[] }>(
+          row.context,
+        ).documents?.some((v) => v.sourceId === sourceId)
       ) {
         if (erase) {
           this.learning.adaptive.controllers.get(row.id)?.abort();

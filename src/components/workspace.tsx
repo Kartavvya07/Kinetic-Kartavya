@@ -7,7 +7,7 @@ import { ProjectsPage, ProjectPage } from "./project-views";
 import { ModulePage, AssessmentPage } from "./learning-views";
 import { JobsPage, InterviewsPage, InterviewPage } from "./career-views";
 import { AgendaPage, RoadmapsPage } from "./planning-views";
-import { SourcesPage, ResourcesPage } from "./source-resource-views";
+import { DocumentsPage } from "./document-views";
 import { SkillsPage, PracticePage } from "./practice-agent-views";
 import { AgentPage } from "./agent-view";
 import { SetupPage, SettingsPage } from "./settings-views";
@@ -32,11 +32,20 @@ export default function Workspace() {
     setNotice("");
   }, [route, load]);
   useEffect(() => {
+    if (route === "/profile" || route.startsWith("/profile/"))
+      router.replace(
+        route
+          .replace("/profile", "/resources/documents")
+          .replace(/\/documents$/, ""),
+      );
+  }, [route, router]);
+  useEffect(() => {
     if (!s) return;
     if (!s.preferences && route !== "/setup") router.replace("/setup");
     else if (s.preferences && route === "/setup") router.replace("/projects");
   }, [s, route, router]);
   const running =
+    s?.documents.some((d) => ["queued", "indexing"].includes(d.status)) ||
     s?.resourceDiscoveries.some((d) => d.status === "running") ||
     s?.adaptiveSessions.some((se) => se.status === "generating") ||
     s?.conversationTurns.some((t) =>
@@ -133,7 +142,7 @@ export default function Workspace() {
     { url: "/agent", label: "Agent", icon: "agent" },
     { url: "/today", label: "Today", icon: "today" },
     { url: "/projects", label: "Projects", icon: "project" },
-    { url: "/roadmaps", label: "Roadmaps", icon: "roadmap" },
+    { url: "/roadmaps", label: "Goals", icon: "goal" },
     { url: "/jobs", label: "Jobs", icon: "briefcase" },
     { url: "/skills", label: "Skills", icon: "skills" },
     { url: "/quiz", label: "Quiz", icon: "quiz" },
@@ -149,9 +158,18 @@ export default function Workspace() {
   ) : parts[0] === "roadmaps" ? (
     <RoadmapsPage key={parts[1] || "roadmaps"} roadmapId={parts[1]} />
   ) : parts[0] === "profile" ? (
-    <SourcesPage key={parts[1] || "profile"} sourceId={parts[1]} />
+    <DocumentsPage sourceId={parts[1]} />
   ) : parts[0] === "resources" ? (
-    <ResourcesPage key={parts[1] || "resources"} selectionId={parts[1]} />
+    <DocumentsPage
+      key={parts.slice(1).join("/") || "resources"}
+      sourceId={parts[1] === "documents" ? parts[2] : undefined}
+      libraryId={parts[1] === "library" ? parts[2] : undefined}
+      selectionId={
+        parts[1] && !["documents", "library"].includes(parts[1])
+          ? parts[1]
+          : undefined
+      }
+    />
   ) : parts[0] === "quiz" || parts[0] === "interview" ? (
     <PracticePage
       key={route}
@@ -241,13 +259,6 @@ export default function Workspace() {
                 >
                   <Icon name="book" size={17} />
                   Documents
-                </Link>
-                <Link
-                  href="/profile"
-                  aria-current={parts[0] === "profile" ? "page" : undefined}
-                >
-                  <Icon name="profile" size={17} />
-                  Profile sources
                 </Link>
               </div>
               <Link

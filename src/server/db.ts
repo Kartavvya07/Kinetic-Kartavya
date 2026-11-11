@@ -50,6 +50,15 @@ export class Store {
         ),
       ),
     );
+    this.db.exec(
+      readFileSync(
+        join(process.cwd(), "migrations/004_task_planning.sql"),
+        "utf8",
+      ),
+    );
+    this.db.exec(
+      readFileSync(join(process.cwd(), "migrations/005_documents.sql"), "utf8"),
+    );
     this.db
       .prepare("INSERT OR IGNORE INTO meta VALUES (?, ?)")
       .run("schema", "1");
@@ -69,7 +78,7 @@ export class Store {
   one<T>(sql: string, ...params: (string | number | null)[]): T | undefined {
     return this.db.prepare(sql).get(...params) as T | undefined;
   }
-  run(sql: string, ...params: (string | number | null)[]) {
+  run(sql: string, ...params: (string | number | null | Uint8Array)[]) {
     return this.db.prepare(sql).run(...params);
   }
   transaction<T>(fn: () => T): T {

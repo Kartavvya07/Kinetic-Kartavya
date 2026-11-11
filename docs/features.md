@@ -8,28 +8,27 @@ The latest 2026-11-09 requirements below define the expanded target; [product-ex
 
 ## Page inventory
 
-The eight primary tabs and their order are confirmed: **Agent, Today, Projects, Roadmaps, Jobs, Skills, Quiz, Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
+The eight primary tabs and their order are confirmed: **Agent, Today, Projects, Goals, Jobs, Skills, Quiz, Interview**. Routes are proposed contracts; preserve or redirect existing assessment/interview links when changing them.
 
 | Page                         | Proposed route                                     | Responsibilities                                                                                                                          |
 | ---------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Agent                     | /agent and /agent/{conversationId}                 | Configured installed-agent conversation, planning and validated actions across the app; saved context, results, cancellation and recovery |
 | 2. Today                     | /today                                             | Actionable tasks, active roadmaps, goal completion, resume, blockers and chosen scheduling approach                                       |
-| 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Sources, Roadmaps and Jobs; no separate project-progress tracker |
-| 4. Roadmaps            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
+| 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Documents, Goals and Jobs; no separate project-progress tracker |
+| 4. Goals            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
 | 5. Jobs                      | /jobs and /jobs/{jobId}                            | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and later supplied discovery tool                        |
 | 6. Skills                    | /skills and /skills/{topicId}                      | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history  |
 | 7. Quiz (assessment)         | /quiz and /quiz/{sessionId}                        | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry                    |
 | 8. Interview                 | /interview and /interview/{sessionId}              | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks                         |
 | Supporting: Setup            | /setup                                             | Procedural workspace/agent setup and skippable sources/goals; no required position/title                                                  |
-| Supporting: Profile sources  | /profile                                           | Multiple resumes and imported profile context; review, conflicts, refresh and removal, without a resume builder         |
-| Supporting: Documents | /resources and resource detail | Reviewed learning sections, discovery, public retrieval, suitability review, notes and read state |
+| Supporting: Documents | /resources and resource detail | Document uploads, automatic categories and filters, local semantic indexing, included context, source review and learning sections |
 | Supporting: Settings         | /settings                                          | Agents, grants, runs, local data and diagnostics; theme switching deferred                                                                |
 
 Module details, resources, results and source reviews are nested/supporting views. Projects is primary under the 2026-11-10 correction. No separate curriculum browser, ready-made roadmap library or assessment hub is required. Each screen must contain actual relevant work and functioning controls, rather than unrelated dashboard sections.
 
 ## F01 — Local workspace and setup
 
-On first launch, show procedural local-data and coding-agent setup, with optional goals/time constraints and source steps. Local project directories, resumes, GitHub, GitLab, LeetCode and LinkedIn can be skipped and added later. Show relevant fields per step, support Back, and persist completion after successful save. No workspace naming or switcher is presented; Settings is a direct sidebar link and Setup is not a navigation option; later configuration belongs in supporting Sources/Settings. Existing saved preferences count as completed setup. No account system or required current position is introduced. Current setup has a local-data introduction and coding-agent selection, with no workspace-name field.
+On first launch, show procedural local-data and coding-agent setup, with optional goals/time constraints and source steps. Local project directories, resumes, GitHub, GitLab, LeetCode and LinkedIn can be skipped and added later. Show relevant fields per step, support Back, and persist completion after successful save. No workspace naming or switcher is presented; Settings is a direct sidebar link and Setup is not a navigation option; later configuration belongs in supporting Sources/Settings. A third, skippable Documents step asks for a resume, job description or notes using the shared file uploader. Existing saved preferences count as completed setup. No account system or required current position is introduced. Current setup has a local-data introduction and coding-agent selection, with no workspace-name field.
 
 Create/open a local workspace and data store. Let users add a selected project folder and skip unavailable agent setup. Authentication to an agent stays with that tool's supported flow.
 
@@ -121,3 +120,9 @@ Context opens a drop-up category menu with project/module, document, goal, roadm
 ### Agent and model controls
 
 Agent and Model are selectable in both new and existing conversation composers. Switching keeps the thread and selected context; per-agent model/profile draft choices are remembered while the page is open. Choices lock during sending or a queued/running turn. Installed model catalogs, native Claude aliases, Agent default and custom IDs are distinguished, with loading, unavailable-reason and retry states. The last accepted choice survives reopening. Each response displays its own agent and requested model; Agent default explicitly leaves resolution to native configuration. Retry retains that turn's execution choices and current eligible context. No new provider, model-access or authentication entitlement is implied.
+
+## Today composition update — 2026-11-11
+
+The latest user request replaces the previous Overview-first presentation. Today defaults to List, with Kanban and Eisenhower task views inside one left-hand daily-work panel and active-goal roadmap/milestone completion on the right. The empty-state Choose tasks action selects actual unfinished adopted-roadmap work for the current local day; further work can be scheduled through roadmap task details. Task details can move work to another date or clear its daily plan. Unfinished past-day tasks carry forward; future, unscheduled, paused and retired work does not appear as today's tasks. Dates/priorities persist across reloads without revising roadmap scope or awarding skill.
+
+Eisenhower exposes the four importance/urgency quadrants and a separate unprioritized area. Explicit priority controls move tasks between quadrants. Task completion, prerequisites, status, notes and history work in every task view. List, Kanban and Eisenhower tabs sit at the top of the daily task panel; Activity remains in the page header. The annotated follow-up removes daily headings/counts, the active-goals header, scheduling/add buttons, progress disclaimer, footer and attention panel. Legacy filter parameters do not hide tasks. Activity remains a page action; detailed goal-progress deep links remain valid. On narrow screens, panels and matrix quadrants stack and Kanban scrolls within its panel.

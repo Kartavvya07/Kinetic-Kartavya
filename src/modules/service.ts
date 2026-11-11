@@ -3,6 +3,7 @@ import { Conversations } from "../agents/conversations";
 import { Adaptive } from "./adaptive";
 import { Resources } from "./resources";
 import { Sources } from "./sources";
+import { Documents } from "./documents";
 import { Planner } from "./planner";
 import { topics, questions, catalogReview } from "../../resources/catalog";
 import { Store, id, now, json } from "../server/db";
@@ -30,12 +31,15 @@ import type {
 export class LearningService {
   planner: Planner;
   sources: Sources;
+  documents: Documents;
   resources: Resources;
   adaptive: Adaptive;
   conversations: Conversations;
+  cancelDocumentRun?: (runId: string) => void;
   constructor(readonly store: Store) {
     this.planner = new Planner(store, this);
     this.sources = new Sources(store, this);
+    this.documents = new Documents(store, this);
     this.resources = new Resources(store, this);
     this.adaptive = new Adaptive(store, this);
     this.conversations = new Conversations(store, this);
@@ -189,6 +193,7 @@ export class LearningService {
     return { id: projectId };
   }
   async perform(input: Operation): Promise<unknown> {
+    if (input.op.startsWith("document.")) return this.documents.perform(input);
     if (
       [
         "goal.save",
@@ -197,6 +202,7 @@ export class LearningService {
         "roadmap.adopt",
         "roadmap.status",
         "task.update",
+        "task.plan",
         "schedule.save",
       ].includes(input.op)
     )
@@ -1137,6 +1143,7 @@ export class LearningService {
     return {
       ...this.planner.view(),
       ...this.sources.view(),
+      ...this.documents.view(),
       profileSkills: this.skillInventory(),
       ...this.resources.view(),
       ...this.adaptive.view(),

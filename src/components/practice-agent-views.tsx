@@ -28,7 +28,7 @@ export function SkillsPage() {
         title="Skills"
         description="What you’ve claimed, practised, and demonstrated—with the evidence to tell them apart."
       >
-        <Link href="/profile" className="button secondary">
+        <Link href="/resources" className="button secondary">
           <Icon name="plus" size={15} />
           Add skill sources
         </Link>
@@ -111,7 +111,7 @@ export function SkillsPage() {
                       ))}
                       {skill.claims.map((c, i) => (
                         <p key={i}>
-                          <Link href={`/profile/${c.sourceId}`}>
+                          <Link href={`/resources/documents/${c.sourceId}`}>
                             {c.sourceName}
                           </Link>{" "}
                           · {c.stance} · characters {c.span.start}–{c.span.end}

@@ -13,18 +13,15 @@ import {
   parse,
   stamp,
 } from "./ui";
+import { DocumentUpload } from "./document-views";
 export function SetupPage() {
   const { s, act, busy } = useWorkspace();
   const [step, setStep] = useState(1);
+  const [uploading, setUploading] = useState(false);
   const [agent, setAgent] = useState<"none" | "codex" | "claude" | "opencode">(
     "none",
   );
-  const [sourceKind, setSourceKind] = useState<
-      "resume" | "github" | "gitlab" | "leetcode" | "linkedin" | "manual"
-    >("resume"),
-    [sourceName, setSourceName] = useState(""),
-    [sourceText, setSourceText] = useState(""),
-    [goalTitle, setGoalTitle] = useState(""),
+  const [goalTitle, setGoalTitle] = useState(""),
     [goalOutcome, setGoalOutcome] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -36,13 +33,6 @@ export function SetupPage() {
         op: "setup",
         name: "Kynetic",
         defaultAgent,
-        initialSource: sourceText.trim()
-          ? {
-              kind: sourceKind,
-              name: sourceName.trim() || "Setup source",
-              content: sourceText,
-            }
-          : undefined,
         initialGoal:
           goalTitle.trim() && goalOutcome.trim()
             ? { title: goalTitle, outcome: goalOutcome, depth: "applied" }
@@ -66,13 +56,24 @@ export function SetupPage() {
         >
           2 <strong>Coding agent</strong>
         </span>
+        <i aria-hidden="true" />
+        <span
+          className={step === 3 ? "selected" : ""}
+          aria-current={step === 3 ? "step" : undefined}
+        >
+          3 <strong>Documents</strong>
+        </span>
       </div>
       <PageHeader
         title="Set up Kynetic"
         description="A few details before you start learning from your projects."
       />
       <h2 ref={heading} tabIndex={-1}>
-        {step === 1 ? "Your learning, on this device" : "Choose a coding agent"}
+        {step === 1
+          ? "Your learning, on this device"
+          : step === 2
+            ? "Choose a coding agent"
+            : "Start with your experience"}
       </h2>
       {step === 1 ? (
         <ActionForm label="Continue" submit={async () => setStep(2)}>
@@ -91,15 +92,15 @@ export function SetupPage() {
             </p>
           </details>
         </ActionForm>
-      ) : (
+      ) : step === 2 ? (
         <>
           <p className="muted">
             You can change this later in Settings. Credentials stay with your
             agent.
           </p>
           <ActionForm
-            label="Finish setup"
-            submit={() => finish(agent)}
+            label="Continue"
+            submit={async () => setStep(3)}
             cancel="Back"
             onCancel={() => setStep(1)}
           >
@@ -154,68 +155,7 @@ export function SetupPage() {
                 Continue without an agent
               </label>
             </div>
-            <details>
-              <summary>Optional goal and sources — skip or add later</summary>
-              <p>
-                Selected local folders are available in Projects after setup.
-                Import resume text or permitted GitHub/GitLab/LeetCode/LinkedIn
-                exports here; direct account synchronization is unavailable.
-                Claims require review and start unverified.
-              </p>
-              <label>
-                Initial goal title (optional)
-                <input
-                  value={goalTitle}
-                  maxLength={150}
-                  onChange={(e) => setGoalTitle(e.target.value)}
-                />
-              </label>
-              <label>
-                Initial goal outcome (optional)
-                <textarea
-                  value={goalOutcome}
-                  maxLength={3000}
-                  onChange={(e) => setGoalOutcome(e.target.value)}
-                />
-              </label>
-              <label>
-                Optional source type
-                <Select
-                  aria-label="Optional source type"
-                  value={sourceKind}
-                  onChange={(e) =>
-                    setSourceKind(e.target.value as typeof sourceKind)
-                  }
-                >
-                  {[
-                    "resume",
-                    "github",
-                    "gitlab",
-                    "leetcode",
-                    "linkedin",
-                    "manual",
-                  ].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </Select>
-              </label>
-              <label>
-                Optional source name
-                <input
-                  maxLength={150}
-                  value={sourceName}
-                  onChange={(e) => setSourceName(e.target.value)}
-                />
-              </label>
-              <label>
-                Optional source text
-                <textarea
-                  value={sourceText}
-                  maxLength={60000}
-                  onChange={(e) => setSourceText(e.target.value)}
-                />
-              </label>
-            </details>
+
             <div className="row">
               <button
                 type="button"
@@ -229,12 +169,67 @@ export function SetupPage() {
                 type="button"
                 className="ghost"
                 disabled={busy}
-                onClick={() => void finish("none")}
+                onClick={() => {
+                  setAgent("none");
+                  setStep(3);
+                }}
               >
                 Skip for now
               </button>
             </div>
           </ActionForm>
+        </>
+      ) : (
+        <>
+          <p className="muted">
+            Add your resume, a job description or notes. Kynetic keeps them in
+            Documents and retrieves relevant passages for your learning. You can
+            skip this and add them later.
+          </p>
+          <DocumentUpload onUploaded={() => {}} onBusyChange={setUploading} />
+          {s.profileSources.length > 0 && (
+            <p role="status">
+              {s.profileSources.length}{" "}
+              {s.profileSources.length === 1
+                ? "document added"
+                : "documents added"}
+              . You can manage them in Documents after setup.
+            </p>
+          )}
+          <details>
+            <summary>Optional learning goal</summary>
+            <label>
+              Initial goal title (optional)
+              <input
+                value={goalTitle}
+                maxLength={150}
+                onChange={(e) => setGoalTitle(e.target.value)}
+              />
+            </label>
+            <label>
+              Initial goal outcome (optional)
+              <textarea
+                value={goalOutcome}
+                maxLength={3000}
+                onChange={(e) => setGoalOutcome(e.target.value)}
+              />
+            </label>
+          </details>
+          <div className="form-actions">
+            <button
+              className="secondary"
+              disabled={uploading}
+              onClick={() => setStep(2)}
+            >
+              Back
+            </button>
+            <button
+              disabled={busy || uploading}
+              onClick={() => void finish(agent)}
+            >
+              Finish setup
+            </button>
+          </div>
         </>
       )}
     </div>

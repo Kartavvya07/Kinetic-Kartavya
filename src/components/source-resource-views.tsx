@@ -2,21 +2,13 @@
 import { Select } from "./select";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  useWorkspace,
-  parse,
-  value,
-  PageHeader,
-  Tabs,
-  Empty,
-  Icon,
-  stamp,
-} from "./ui";
+import { useWorkspace, parse, value, PageHeader } from "./ui";
 import type { SourceVersion } from "../modules/sources";
 import type { SourceClaim } from "../modules/expansion-contracts";
 export function SourcesPage({ sourceId }: { sourceId?: string }) {
   const { s, act, busy } = useWorkspace();
   const source = s.profileSources.find((x) => x.id === sourceId);
+  const metadata = s.documents.find((d) => d.source_id === sourceId);
   const [doc, setDoc] = useState<SourceVersion | null>(null),
     [error, setError] = useState(""),
     [claims, setClaims] = useState<SourceClaim[]>([]);
@@ -43,303 +35,261 @@ export function SourcesPage({ sourceId }: { sourceId?: string }) {
     return (
       <>
         <p>
-          <Link href="/profile">Sources</Link>
+          <Link href="/resources">All documents</Link>
         </p>
-        <h1>{source?.name || "Source unavailable"}</h1>
+        <h1>{source?.name || "Document unavailable"}</h1>
         {error && <p role="alert">{error}</p>}
         {source && doc && (
           <>
             <p>
-              {source.kind} · import version {source.version} · manual/imported
-              text
+              {metadata?.filename || source.kind} · version {source.version} ·{" "}
+              {metadata?.status || "queued"}
             </p>
+            {metadata && (
+              <form
+                className="document-settings"
+                key={source.revision}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const data = new FormData(e.currentTarget);
+                  await act({
+                    op: "document.update",
+                    sourceId: source.id,
+                    revision: source.revision,
+                    category: String(data.get("category")) as "resume",
+                    included: data.get("included") === "on",
+                  });
+                }}
+              >
+                <label>
+                  Document type
+                  <Select
+                    aria-label="Document type"
+                    name="category"
+                    defaultValue={metadata.category}
+                  >
+                    <option value="resume">Resume</option>
+                    <option value="job_description">Job description</option>
+                    <option value="learning">Learning material</option>
+                    <option value="other">Other</option>
+                  </Select>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="included"
+                    defaultChecked={!!source.included}
+                  />
+                  Use relevant passages as context across Kynetic
+                </label>
+                <button disabled={busy}>Save document settings</button>
+              </form>
+            )}
+            {metadata?.status === "failed" && (
+              <div role="alert">
+                <p>{metadata.error}</p>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void act({
+                      op: "document.retry",
+                      sourceId: source.id,
+                      revision: source.revision,
+                    })
+                  }
+                >
+                  Retry indexing
+                </button>
+              </div>
+            )}
             <details>
-              <summary>Inspect imported source and locators</summary>
+              <summary>Read document text</summary>
               <pre style={{ whiteSpace: "pre-wrap" }}>{doc.content}</pre>
             </details>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await act({
-                  op: "source.review",
-                  sourceId: source.id,
-                  revision: source.revision,
-                  included:
-                    new FormData(e.currentTarget).get("include") === "on",
-                  claims,
-                });
-              }}
-            >
-              <label>
-                <input
-                  type="checkbox"
-                  name="include"
-                  defaultChecked={!!source.included}
-                />
-                Include reviewed claims in the skill profile
-              </label>
-              <p>
-                Literal mentions are proposals. Review claims and disputes; no
-                import awards a score.
-              </p>
-              {claims.map((c, i) => (
-                <fieldset key={i}>
-                  <legend>Claim {i + 1}</legend>
-                  <label>
-                    Skill
-                    <input
-                      value={c.skill}
-                      maxLength={80}
-                      required
-                      onChange={(e) =>
-                        setClaims(
-                          claims.map((x, j) =>
-                            i === j ? { ...x, skill: e.target.value } : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <blockquote>{doc.content.slice(c.start, c.end)}</blockquote>
-                  <label>
-                    Start character
-                    <input
-                      type="number"
-                      min={0}
-                      value={c.start}
-                      onChange={(e) =>
-                        setClaims(
-                          claims.map((x, j) =>
-                            i === j
-                              ? { ...x, start: Number(e.target.value) }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    End character
-                    <input
-                      type="number"
-                      min={1}
-                      max={doc.content.length}
-                      value={c.end}
-                      onChange={(e) =>
-                        setClaims(
-                          claims.map((x, j) =>
-                            i === j ? { ...x, end: Number(e.target.value) } : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Interpretation
-                    <Select
-                      aria-label="Interpretation"
-                      value={c.stance}
-                      onChange={(e) =>
-                        setClaims(
-                          claims.map((x, j) =>
-                            i === j
-                              ? { ...x, stance: e.target.value as "claimed" }
-                              : x,
-                          ),
-                        )
-                      }
-                    >
-                      <option value="excluded">
-                        Excluded / awaiting review
-                      </option>
-                      <option value="claimed">
-                        Claimed skill (unverified)
-                      </option>
-                      <option value="disputed">Disputed / correction</option>
-                    </Select>
-                  </label>
-                  <label>
-                    Correction note
-                    <input
-                      value={c.note}
-                      onChange={(e) =>
-                        setClaims(
-                          claims.map((x, j) =>
-                            i === j ? { ...x, note: e.target.value } : x,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                </fieldset>
-              ))}
-              <button
-                type="button"
-                className="secondary"
-                onClick={() =>
-                  setClaims([
-                    ...claims,
-                    {
-                      skill: "",
-                      start: 0,
-                      end: doc.content.length,
-                      stance: "claimed",
-                      note: "",
-                    },
-                  ])
-                }
+            <details className="document-claims">
+              <summary>Review skill claims</summary>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await act({
+                    op: "source.review",
+                    sourceId: source.id,
+                    revision: source.revision,
+                    included:
+                      new FormData(e.currentTarget).get("include") === "on",
+                    claims,
+                  });
+                }}
               >
-                Add a claim with a source span
-              </button>
-              <button disabled={busy}>Save source review</button>
-            </form>
-            <h2>Refresh this source</h2>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await act({
-                  op: "source.import",
-                  sourceId: source.id,
-                  revision: source.revision,
-                  kind: source.kind as "resume",
-                  name: source.name,
-                  identity: source.identity,
-                  content: value(new FormData(e.currentTarget), "content"),
-                });
-              }}
-            >
-              <label>
-                Replacement text
-                <textarea name="content" required maxLength={60000} />
-              </label>
-              <button disabled={busy}>Import new version for review</button>
-            </form>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="include"
+                    defaultChecked={!!source.included}
+                  />
+                  Include this document and reviewed claims
+                </label>
+                <p>
+                  Literal mentions are proposals. Review claims and disputes; no
+                  import awards a score.
+                </p>
+                {claims.map((c, i) => (
+                  <fieldset key={i}>
+                    <legend>Claim {i + 1}</legend>
+                    <label>
+                      Skill
+                      <input
+                        value={c.skill}
+                        maxLength={80}
+                        required
+                        onChange={(e) =>
+                          setClaims(
+                            claims.map((x, j) =>
+                              i === j ? { ...x, skill: e.target.value } : x,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    <blockquote>{doc.content.slice(c.start, c.end)}</blockquote>
+                    <label>
+                      Start character
+                      <input
+                        type="number"
+                        min={0}
+                        value={c.start}
+                        onChange={(e) =>
+                          setClaims(
+                            claims.map((x, j) =>
+                              i === j
+                                ? { ...x, start: Number(e.target.value) }
+                                : x,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      End character
+                      <input
+                        type="number"
+                        min={1}
+                        max={doc.content.length}
+                        value={c.end}
+                        onChange={(e) =>
+                          setClaims(
+                            claims.map((x, j) =>
+                              i === j
+                                ? { ...x, end: Number(e.target.value) }
+                                : x,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      Interpretation
+                      <Select
+                        aria-label="Interpretation"
+                        value={c.stance}
+                        onChange={(e) =>
+                          setClaims(
+                            claims.map((x, j) =>
+                              i === j
+                                ? { ...x, stance: e.target.value as "claimed" }
+                                : x,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="excluded">
+                          Excluded / awaiting review
+                        </option>
+                        <option value="claimed">
+                          Claimed skill (unverified)
+                        </option>
+                        <option value="disputed">Disputed / correction</option>
+                      </Select>
+                    </label>
+                    <label>
+                      Correction note
+                      <input
+                        value={c.note}
+                        onChange={(e) =>
+                          setClaims(
+                            claims.map((x, j) =>
+                              i === j ? { ...x, note: e.target.value } : x,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  </fieldset>
+                ))}
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() =>
+                    setClaims([
+                      ...claims,
+                      {
+                        skill: "",
+                        start: 0,
+                        end: doc.content.length,
+                        stance: "claimed",
+                        note: "",
+                      },
+                    ])
+                  }
+                >
+                  Add a claim with a source span
+                </button>
+                <button disabled={busy}>Save source review</button>
+              </form>
+            </details>
+            <details className="document-claims">
+              <summary>Replace document text</summary>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await act({
+                    op: "source.import",
+                    sourceId: source.id,
+                    revision: source.revision,
+                    kind: source.kind as "resume",
+                    name: source.name,
+                    identity: source.identity,
+                    content: value(new FormData(e.currentTarget), "content"),
+                  });
+                }}
+              >
+                <label>
+                  Replacement text
+                  <textarea name="content" required maxLength={60000} />
+                </label>
+                <button disabled={busy}>Import new version for review</button>
+              </form>
+            </details>
             <button
               className="secondary"
               disabled={busy}
               onClick={() =>
                 void act(
                   { op: "source.remove", sourceId: source.id },
-                  "/profile",
+                  "/resources",
                 )
               }
             >
-              Remove source and dependent private context
+              Remove document and dependent private context
             </button>
           </>
         )}
       </>
     );
-  return (
-    <>
-      <PageHeader
-        title="Profile sources"
-        description="Bring your experience into focus. Review the claims you want to learn from."
-      >
-        <Link className="button secondary" href="/projects">
-          <Icon name="project" size={15} />
-          Project sources
-        </Link>
-        <Link className="button secondary" href="/skills">
-          View skills
-          <Icon name="arrow" size={15} />
-        </Link>
-      </PageHeader>
-      <div className="sources-workbench">
-        <div>
-          <section className="panel">
-            <h2>Add information</h2>
-            <p>
-              Direct account synchronization is unavailable. Paste permitted
-              text/exports from GitHub, GitLab, LeetCode or LinkedIn, or resume
-              text. A URL alone does not import information. Local repositories
-              use Projects and selected module files.
-            </p>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                await act(
-                  {
-                    op: "source.import",
-                    kind: value(f, "kind") as "resume",
-                    name: value(f, "name"),
-                    identity: value(f, "identity"),
-                    content: value(f, "content"),
-                  },
-                  (r) => `/profile/${r.id}`,
-                );
-              }}
-            >
-              <label>
-                Source type
-                <Select aria-label="Source type" name="kind">
-                  {[
-                    "resume",
-                    "github",
-                    "gitlab",
-                    "leetcode",
-                    "linkedin",
-                    "manual",
-                  ].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </Select>
-              </label>
-              <label>
-                Source name
-                <input name="name" required maxLength={150} />
-              </label>
-              <label>
-                Source URL or identity (optional)
-                <input name="identity" maxLength={2000} />
-              </label>
-              <label>
-                Text or exported information
-                <textarea name="content" required maxLength={60000} />
-              </label>
-              <button disabled={busy}>Import for review</button>
-            </form>
-          </section>
-        </div>
-        <div className="source-library">
-          <div className="block-heading">
-            <h2>Imported sources</h2>
-            <span className="count">{s.profileSources.length}</span>
-          </div>
-          {s.profileSources.map((src) => (
-            <section key={src.id} className="panel source-card">
-              <h2>
-                <Link href={`/profile/${src.id}`}>{src.name}</Link>
-              </h2>
-              <p>
-                {src.kind} · version {src.version} ·{" "}
-                {src.included ? "included" : "excluded"} ·{" "}
-                {src.claims.filter((c) => c.stance !== "excluded").length}{" "}
-                reviewed claims
-              </p>
-            </section>
-          ))}
-          {!s.profileSources.length && (
-            <Empty title="Your experience has a place here" icon="profile">
-              <p>
-                Add resume text or permitted profile exports to review your
-                skill claims. Sources are optional; you can start learning from
-                a project right away.
-              </p>
-              <Link href="/projects" className="button secondary">
-                Open projects
-              </Link>
-            </Empty>
-          )}
-        </div>
-      </div>
-    </>
-  );
+  return <Link href="/resources">Open Documents</Link>;
 }
-export function ResourcesPage({ selectionId }: { selectionId?: string }) {
+export function ResourceTools({ selectionId }: { selectionId?: string }) {
   const { s, act, busy } = useWorkspace();
-  const [tab, setTab] = useState("All documents");
   const [query, setQuery] = useState(""),
     [found, setFound] = useState<
       {
@@ -357,7 +307,7 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
     return (
       <>
         <p>
-          <Link href="/resources">Learning resources</Link>
+          <Link href="/resources">All documents</Link>
         </p>
         <h1>{selection.title}</h1>
         <p>{selection.outcome}</p>
@@ -403,97 +353,13 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
           description="This saved section may have been removed."
         />
         <Link href="/resources" className="button secondary">
-          Return to resources
+          Return to documents
         </Link>
       </>
     );
   return (
     <>
-      <PageHeader
-        title="Documents"
-        description="Imported documents and saved learning material available as context across Kynetic."
-      >
-        <button onClick={() => setTab("Find & review")}>
-          <Icon name="plus" size={15} />
-          Find a resource
-        </button>
-      </PageHeader>
-      <Tabs
-        items={[
-          "All documents",
-          "Saved sections",
-          "Find & review",
-          "Retrieved sources",
-        ]}
-        active={tab}
-        onChange={setTab}
-      />
-      {tab === "All documents" && (
-        <>
-          <div className="documents-intro">
-            <p>
-              Choose documents in Agent to share their excerpts. Imported claims
-              stay unverified until assessed.
-            </p>
-            <Link href="/profile" className="button secondary">
-              <Icon name="plus" size={15} />
-              Import a document
-            </Link>
-          </div>
-          {s.profileSources.length + s.learningResources.length === 0 ? (
-            <Empty title="Your documents, in one place" icon="file">
-              <p>
-                Import a resume or other source text, or save a learning
-                document. Review sources before including them as agent context.
-              </p>
-              <Link href="/profile" className="button secondary">
-                Import your first document
-              </Link>
-            </Empty>
-          ) : (
-            <div className="document-library">
-              {s.profileSources.map((doc) => (
-                <Link
-                  key={doc.id}
-                  href={`/profile/${doc.id}`}
-                  className="document-library-row"
-                >
-                  <Icon name="file" size={20} />
-                  <span>
-                    <strong>{doc.name}</strong>
-                    <small>
-                      {doc.kind} · version {doc.version} ·{" "}
-                      {doc.included
-                        ? "Available as context"
-                        : "Excluded from context"}
-                    </small>
-                  </span>
-                  <Icon name="arrow" size={16} />
-                </Link>
-              ))}
-              {s.learningResources.map((doc) => (
-                <article key={doc.id} className="document-library-row">
-                  <Icon name="book" size={20} />
-                  <span>
-                    <strong>{doc.title}</strong>
-                    <small>
-                      Saved learning document · {doc.chunks.length} sections ·
-                      available as context
-                    </small>
-                  </span>
-                  <button
-                    className="secondary"
-                    onClick={() => setTab("Retrieved sources")}
-                  >
-                    View source
-                  </button>
-                </article>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-      {tab === "Find & review" && (
+      {
         <div className="resource-discovery">
           <form
             className="panel"
@@ -765,98 +631,11 @@ export function ResourcesPage({ selectionId }: { selectionId?: string }) {
             </form>
           </details>
         </div>
-      )}
-      {tab === "Saved sections" && (
-        <>
-          {s.resourceSelections.length ? (
-            <div className="resource-gallery">
-              {s.resourceSelections.map((x) => (
-                <article className="saved-resource-card" key={x.id}>
-                  <div className="block-heading">
-                    <Icon name="bookmark" size={22} />
-                    <span className="state-label">
-                      {x.is_read ? "Read" : "To read"}
-                    </span>
-                  </div>
-                  <h2>
-                    <Link href={`/resources/${x.id}`}>{x.title}</Link>
-                  </h2>
-                  <p>{x.chunk.heading}</p>
-                  <div className="resource-outcome">
-                    <span>Learning outcome</span>
-                    <strong>{x.outcome}</strong>
-                  </div>
-                  <Link
-                    className="skill-card-action"
-                    href={`/resources/${x.id}`}
-                  >
-                    Open section
-                    <Icon name="arrow" size={15} />
-                  </Link>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <Empty title="Save the part that matters" icon="bookmark">
-              <p>
-                Keep documentation sections, articles and video chapters here
-                with your notes and read status. Find material when you need it,
-                then link a reviewed section to a roadmap task.
-              </p>
-              <button
-                className="secondary"
-                onClick={() => setTab("Find & review")}
-              >
-                Find your first resource
-                <Icon name="arrow" size={15} />
-              </button>
-            </Empty>
-          )}
-        </>
-      )}
-      {tab === "Retrieved sources" && (
-        <>
-          {!s.learningResources.length && (
-            <Empty
-              title="A library that grows with your projects"
-              icon="layers"
-            >
-              <p>
-                Retrieved public sources appear here with their sections and
-                source versions.
-              </p>
-              <button
-                className="secondary"
-                onClick={() => setTab("Find & review")}
-              >
-                Add a resource
-              </button>
-            </Empty>
-          )}
-          {s.learningResources.map((r) => (
-            <section key={r.id}>
-              <h3>{r.title}</h3>
-              <p>
-                {r.chunks.length} sections · retrieved {stamp(r.created)} ·
-                version {r.version.slice(0, 12)}
-              </p>
-              <p>{r.metadata}</p>
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() =>
-                  void act({ op: "resource.remove", resourceId: r.id })
-                }
-              >
-                Remove cached source and selections
-              </button>
-            </section>
-          ))}
-        </>
-      )}
+      }
     </>
   );
 }
+
 export function ComparisonPanel({ jobId }: { jobId?: string }) {
   const { s, busy } = useWorkspace();
   const [result, setResult] = useState<Awaited<
