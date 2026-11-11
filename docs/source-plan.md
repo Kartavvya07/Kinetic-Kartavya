@@ -91,3 +91,9 @@ The supplied two dashboard images guide the task-panel/right-rail composition; n
 ## Unified document provenance — 2026-11-11
 
 The document library, upload control, additive schema, worker parsers, category detection and shared retrieval service are fresh root-app code; no reference implementation code/assets were copied. Production dependencies are [Transformers.js](https://huggingface.co/docs/transformers.js/v3.8.1/en/index), [PDF.js](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html) and [fflate](https://github.com/101arrowz/fflate). The fixed [MiniLM model revision](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9) is fetched as a local inference asset; its model name/revision is stored with every completed index. Existing source/version/claim services and public-resource discovery are reused within the fresh app. Synthetic parser/browser files stay under temporary test data, never in the normal workspace.
+
+
+Single-goal pathway refinement (2026-11-11): fresh root-app edits reuse the existing planner, learning card, task controls and tabs. The additive insert guard retains legacy alternate plans/history. Today removes the separate task picker and includes undated active-goal work through the existing daily selector. No new dependency, external asset or prototype code is used.
+
+
+Today/Documents annotation refinement (2026-11-11): reused the fresh app's task modal, completion/status/priority operations, progress component, links and document uploader. Removed the standalone discovery UI while preserving its shared service and saved section renderer. Native buttons/links provide whole-surface task/goal activation without wrapping interactive controls in another button. No dependency, asset, prototype code, database migration or learner data change was introduced.

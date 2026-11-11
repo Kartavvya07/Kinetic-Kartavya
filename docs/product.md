@@ -26,7 +26,7 @@ Skills, goals and eligible evidence drive personalization. A current position/ti
 
 Only relevant topics means relevant topics plus necessary prerequisites and requested advanced depth. It does not mean omitting foundations needed to understand the module. A plain Python claim receives a basic language assessment with overall/subtopic scores; advanced assessment is optional and separate.
 
-Users can maintain multiple goals and revisable roadmaps, pause/resume and switch scheduling approaches with the agent. Track completion per goal/roadmap and show it on Today alongside actionable tasks. Project progress tracking was explicitly withdrawn: projects provide context and comparisons, without a separate project-completion system. Task completion and assessed skill remain different measures.
+Users can maintain multiple goals, each with one revisable personalized roadmap, pause/resume and switch scheduling approaches with the agent. Track completion per goal/roadmap and show it on Today alongside actionable tasks. Project progress tracking was explicitly withdrawn: projects provide context and comparisons, without a separate project-completion system. Task completion and assessed skill remain different measures.
 
 ## Interview workflow
 
@@ -84,3 +84,6 @@ This is a fresh implementation. Reuse reviewed components and data from implemen
 ## Current interface simplification
 
 The 2026-11-10 feedback removes user-facing workspaces: no workspace naming, switcher or global top bar. Kynetic presents one local app with direct sidebar Settings access. Existing data and internal source-isolation identifiers remain intact.
+
+
+Documents is the library for user-uploaded/imported documents. App-discovered internet learning resources belong to roadmap/Agent planning rather than a separate finder window or collection in Documents.

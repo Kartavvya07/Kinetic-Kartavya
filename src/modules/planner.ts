@@ -67,47 +67,44 @@ export class Planner {
     switch (input.op) {
       case "goal.save": {
         const key = input.id || id();
-        if (input.id) {
-          const g = this.learning.must(
-            s.one<Goal>("SELECT * FROM goals WHERE id=?", key),
-          );
-          this.learning.revision(g.revision, input.revision ?? -1);
-          s.run(
-            "UPDATE goals SET title=?,outcome=?,depth=?,revision=revision+1 WHERE id=?",
-            input.title,
-            input.outcome,
-            input.depth,
-            key,
-          );
-        } else
-          s.run(
-            "INSERT INTO goals (id,title,outcome,depth,created) VALUES (?,?,?,?,?)",
-            key,
-            input.title,
-            input.outcome,
-            input.depth,
-            now(),
-          );
-        if (input.id)
-          s.run(
-            "UPDATE roadmaps SET revision=revision+1 WHERE goal_id=?",
-            input.id,
-          );
-        return { id: key };
+        return s.transaction(() => {
+          if (input.id) {
+            const g = this.learning.must(
+              s.one<Goal>("SELECT * FROM goals WHERE id=?", key),
+            );
+            this.learning.revision(g.revision, input.revision ?? -1);
+            s.run(
+              "UPDATE goals SET title=?,outcome=?,depth=?,revision=revision+1 WHERE id=?",
+              input.title,
+              input.outcome,
+              input.depth,
+              key,
+            );
+            s.run(
+              "UPDATE roadmaps SET revision=revision+1 WHERE goal_id=?",
+              key,
+            );
+            s.run(
+              "UPDATE roadmaps SET title=? WHERE id=(SELECT id FROM roadmaps WHERE goal_id=? ORDER BY created,id LIMIT 1)",
+              input.title,
+              key,
+            );
+          } else {
+            s.run(
+              "INSERT INTO goals (id,title,outcome,depth,created) VALUES (?,?,?,?,?)",
+              key,
+              input.title,
+              input.outcome,
+              input.depth,
+              now(),
+            );
+          }
+          return { id: key, roadmapId: this.ensureRoadmap(key) };
+        });
       }
       case "roadmap.create": {
-        this.learning.must(
-          s.one("SELECT id FROM goals WHERE id=?", input.goalId),
-        );
-        const key = id();
-        s.run(
-          "INSERT INTO roadmaps (id,goal_id,title,created) VALUES (?,?,?,?)",
-          key,
-          input.goalId,
-          input.title,
-          now(),
-        );
-        return { id: key };
+        // Compatibility for existing callers: creating again opens the goal's pathway.
+        return s.transaction(() => ({ id: this.ensureRoadmap(input.goalId) }));
       }
       case "roadmap.propose": {
         const r = this.roadmap(input.roadmapId);
@@ -361,6 +358,25 @@ export class Planner {
       default:
         throw new DomainError("Unknown planner action.");
     }
+  }
+  private ensureRoadmap(goalId: string) {
+    const goal = this.learning.must(
+      this.store.one<Goal>("SELECT * FROM goals WHERE id=?", goalId),
+    );
+    const existing = this.store.one<{ id: string }>(
+      "SELECT id FROM roadmaps WHERE goal_id=? ORDER BY created,id LIMIT 1",
+      goalId,
+    );
+    if (existing) return existing.id;
+    const key = id();
+    this.store.run(
+      "INSERT INTO roadmaps (id,goal_id,title,created) VALUES (?,?,?,?)",
+      key,
+      goalId,
+      goal.title,
+      now(),
+    );
+    return key;
   }
   private saveTaskPlanning(
     key: string,

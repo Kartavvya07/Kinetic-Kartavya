@@ -30,9 +30,19 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
   const [filter, setFilter] = useState("All");
   const [detailTab, setDetailTab] = useState("Tasks");
   const [goalEdit, setGoalEdit] = useState<string | null>(null);
-  const roadmapCount = s.roadmaps.filter(
-    (r) => filter === "All" || r.status === filter.toLowerCase(),
-  ).length;
+  const goals = s.goals.map((goal) => ({
+    goal,
+    roadmaps: s.roadmaps
+      .filter((r) => r.goal_id === goal.id)
+      .sort(
+        (a, b) =>
+          a.created.localeCompare(b.created) || a.id.localeCompare(b.id),
+      ),
+  }));
+  const visibleGoals = goals.filter(
+    ({ roadmaps }) =>
+      filter === "All" || roadmaps[0]?.status === filter.toLowerCase(),
+  );
   if (roadmapId && !r) return <h1>Roadmap not found</h1>;
   if (!r)
     return (
@@ -56,7 +66,7 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
           </button>
         </PageHeader>
         <div className="collection-toolbar">
-          <div className="filter-segments" aria-label="Roadmap status">
+          <div className="filter-segments" aria-label="Goal status">
             {["All", "Active", "Paused", "Completed", "Draft", "Archived"].map(
               (x) => (
                 <button
@@ -71,18 +81,14 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
             )}
           </div>
           <span className="muted">
-            {roadmapCount} {roadmapCount === 1 ? "roadmap" : "roadmaps"}
+            {visibleGoals.length} {visibleGoals.length === 1 ? "goal" : "goals"}
           </span>
         </div>
         {s.goals.length === 0 && (
-          <Empty
-            title="What would you like to be able to build?"
-            icon="goal"
-          >
+          <Empty title="What would you like to be able to build?" icon="goal">
             <p>
-              A goal describes your outcome; a roadmap breaks it into skills,
-              tasks and resource sections. Start with a goal, then plan the
-              steps.
+              Set your destination. Your goal’s personalized roadmap brings
+              together the skills, tasks and resources to get you there.
             </p>
             <button onClick={() => setShowGoal(true)}>
               Create your first goal
@@ -90,88 +96,75 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
             </button>
           </Empty>
         )}
-        {s.goals.map((g) => {
-          const roadmaps = s.roadmaps.filter(
-            (r) =>
-              r.goal_id === g.id &&
-              (filter === "All" || r.status === filter.toLowerCase()),
-          );
-          const allRoadmaps = s.roadmaps.filter((r) => r.goal_id === g.id);
-          if (!roadmaps.length && filter !== "All") return null;
-          return (
-            <section className="goal-collection" key={g.id}>
-              <div className="goal-heading">
-                <div>
-                  <h2>{g.title}</h2>
-                  <p>{g.outcome}</p>
-                </div>
-                <button
-                  className="ghost"
-                  onClick={() => {
+        <div className="learning-grid roadmap-gallery">
+          {visibleGoals.map(({ goal: g, roadmaps: [roadmap, ...earlier] }) => (
+            <section className="goal-pathway" key={g.id}>
+              {roadmap ? (
+                <RoadmapCard
+                  roadmap={roadmap}
+                  onEdit={() => {
                     setGoalEdit(g.id);
                     setShowGoal(true);
                   }}
-                >
-                  <Icon name="edit" size={14} />
-                  Edit goal
-                </button>
-              </div>
-              <div className="learning-grid roadmap-gallery">
-                {roadmaps.map((r) => (
-                  <RoadmapCard key={r.id} roadmap={r} />
-                ))}
-              </div>
-              <details
-                className="add-roadmap-disclosure"
-                open={allRoadmaps.length === 0}
-              >
-                <summary>
-                  <Icon name="plus" size={14} />
-                  Add a roadmap
-                </summary>
-                <form
-                  className="inline-create"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    await act(
-                      {
-                        op: "roadmap.create",
-                        goalId: g.id,
-                        title: value(new FormData(e.currentTarget), "title"),
-                      },
-                      (r) => `/roadmaps/${r.id}`,
-                    );
-                  }}
-                >
-                  <label>
-                    New roadmap title
-                    <input
-                      name="title"
-                      required
-                      maxLength={150}
-                      placeholder="e.g. Reliable background jobs…"
-                    />
-                  </label>
-                  <button disabled={busy}>Create roadmap</button>
-                </form>
-              </details>
+                />
+              ) : (
+                <article className="learning-card">
+                  <h3>{g.title}</h3>
+                  <p>{g.outcome}</p>
+                  <div className="learning-card-footer">
+                    <button
+                      className="ghost"
+                      onClick={() => {
+                        setGoalEdit(g.id);
+                        setShowGoal(true);
+                      }}
+                    >
+                      Edit goal
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        act(
+                          {
+                            op: "roadmap.create",
+                            goalId: g.id,
+                            title: g.title,
+                          },
+                          (r) => `/roadmaps/${r.id}`,
+                        )
+                      }
+                    >
+                      Plan roadmap
+                    </button>
+                  </div>
+                </article>
+              )}
+              {earlier.length > 0 && (
+                <details className="earlier-pathways">
+                  <summary>
+                    Previously saved pathways ({earlier.length})
+                  </summary>
+                  <p className="muted">
+                    Your earlier work and learning history are preserved.
+                  </p>
+                  {earlier.map((r) => (
+                    <Link key={r.id} href={`/roadmaps/${r.id}`}>
+                      {r.title} · {r.status}
+                    </Link>
+                  ))}
+                </details>
+              )}
             </section>
-          );
-        })}
-        {s.goals.length > 0 &&
-          filter !== "All" &&
-          !s.roadmaps.some((r) => r.status === filter.toLowerCase()) && (
-            <Empty title={`No ${filter.toLowerCase()} roadmaps`} icon="roadmap">
-              <p>
-                {filter === "Active"
-                  ? "Review and adopt a draft, or resume a paused roadmap."
-                  : "Roadmaps in this state will appear here."}
-              </p>
-              <button className="secondary" onClick={() => setFilter("All")}>
-                View all roadmaps
-              </button>
-            </Empty>
-          )}
+          ))}
+        </div>
+        {s.goals.length > 0 && !visibleGoals.length && (
+          <Empty title={`No ${filter.toLowerCase()} goals`} icon="goal">
+            <p>Goals in this state will appear here.</p>
+            <button className="secondary" onClick={() => setFilter("All")}>
+              View all goals
+            </button>
+          </Empty>
+        )}
         {showGoal && (
           <Modal
             title={goalEdit ? "Edit goal" : "Add a goal"}
@@ -188,14 +181,19 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
                 const f = new FormData(e.currentTarget),
                   g = s.goals.find((g) => g.id === goalEdit);
                 if (
-                  await act({
-                    op: "goal.save",
-                    id: g?.id,
-                    revision: g?.revision,
-                    title: value(f, "title"),
-                    outcome: value(f, "outcome"),
-                    depth: value(f, "depth") as "basic",
-                  })
+                  await act(
+                    {
+                      op: "goal.save",
+                      id: g?.id,
+                      revision: g?.revision,
+                      title: value(f, "title"),
+                      outcome: value(f, "outcome"),
+                      depth: value(f, "depth") as "basic",
+                    },
+                    goalEdit
+                      ? undefined
+                      : (result) => `/roadmaps/${result.roadmapId}`,
+                  )
                 ) {
                   setGoalEdit(null);
                   setShowGoal(false);
@@ -267,14 +265,9 @@ export function RoadmapsPage({ roadmapId }: { roadmapId?: string }) {
         </Link>
       </div>
       <PageHeader
-        title={r.title}
+        title={s.goals.find((g) => g.id === r.goal_id)?.title || r.title}
         description={s.goals.find((g) => g.id === r.goal_id)?.outcome}
-      >
-        <Link className="button secondary" href="/resources?view=discover">
-          <Icon name="bookmark" size={15} />
-          Find resources
-        </Link>
-      </PageHeader>
+      />
       <div className="roadmap-progress-header">
         <span className="state-label">{r.status}</span>
         <Progress {...r.progress} label={`${r.title} work completion`} />

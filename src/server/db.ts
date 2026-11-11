@@ -59,6 +59,12 @@ export class Store {
     this.db.exec(
       readFileSync(join(process.cwd(), "migrations/005_documents.sql"), "utf8"),
     );
+    this.db.exec(
+      readFileSync(
+        join(process.cwd(), "migrations/006_goal_roadmap.sql"),
+        "utf8",
+      ),
+    );
     this.db
       .prepare("INSERT OR IGNORE INTO meta VALUES (?, ?)")
       .run("schema", "1");

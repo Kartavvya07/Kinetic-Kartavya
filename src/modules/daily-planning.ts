@@ -27,7 +27,7 @@ export function isPlannedForDay(
   day: string,
 ) {
   const date = planning?.planned_date;
-  if (!date || date > day) return false;
+  if (date && date > day) return false;
   if (date === day) return true;
   // Carry unfinished work forward; keep work finished today visible until tomorrow.
   return (

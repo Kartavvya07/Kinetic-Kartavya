@@ -10,6 +10,136 @@ import {
   pythonItem,
   basicPythonSubtopics,
 } from "../resources/assessment-policy";
+test("goals create one durable pathway and repeated creation cannot add siblings", async () => {
+  const f = fixture();
+  try {
+    const input = {
+      op: "goal.save" as const,
+      title: "Learn reliable queues",
+      outcome: "Explain duplicate delivery",
+      depth: "applied" as const,
+    };
+    const goal = (await f.service.perform(input)) as {
+      id: string;
+      roadmapId: string;
+    };
+    const roadmap = f.service.planner.roadmap(goal.roadmapId);
+    assert.equal(roadmap.goal_id, goal.id);
+    assert.equal(roadmap.title, input.title);
+    assert.equal(roadmap.status, "draft");
+    const repeated = await Promise.all(
+      Array.from({ length: 3 }, () =>
+        f.service.perform({
+          op: "roadmap.create",
+          goalId: goal.id,
+          title: "Alternate route",
+        }),
+      ),
+    );
+    assert.deepEqual(repeated, Array(3).fill({ id: roadmap.id }));
+    assert.equal(f.service.planner.view().roadmaps.length, 1);
+    assert.throws(
+      () =>
+        f.store.run(
+          "INSERT INTO roadmaps (id,goal_id,title,created) VALUES (?,?,?,?)",
+          randomUUID(),
+          goal.id,
+          "Duplicate",
+          new Date().toISOString(),
+        ),
+      /already has a roadmap/,
+    );
+    await f.service.perform({
+      ...input,
+      id: goal.id,
+      revision: 0,
+      title: "Understand queue delivery",
+    });
+    assert.equal(
+      f.service.planner.roadmap(roadmap.id).title,
+      "Understand queue delivery",
+    );
+    assert.equal(f.service.planner.roadmap(roadmap.id).revision, 1);
+    await assert.rejects(
+      f.service.perform({ ...input, id: goal.id, revision: 0 }),
+      /changed/,
+    );
+    const restarted = new Store(f.store.directory);
+    assert.equal(
+      new LearningService(restarted).planner.view().roadmaps.length,
+      1,
+    );
+    restarted.close();
+  } finally {
+    f.close();
+  }
+});
+
+test("single-pathway migration retains legacy alternate plans, versions and task history", async () => {
+  const f = fixture();
+  try {
+    const goal = (await f.service.perform({
+      op: "goal.save",
+      title: "Legacy goal",
+      outcome: "Preserve my learning",
+      depth: "basic",
+    })) as { id: string; roadmapId: string };
+    f.store.db.exec("DROP TRIGGER one_roadmap_per_goal");
+    const alternate = randomUUID();
+    f.store.run(
+      "INSERT INTO roadmaps (id,goal_id,title,created) VALUES (?,?,?,?)",
+      alternate,
+      goal.id,
+      "Earlier alternative",
+      "2099-01-01T00:00:00Z",
+    );
+    const task = randomUUID();
+    f.store.run(
+      "INSERT INTO tasks (id,roadmap_id,state,note,updated) VALUES (?,?,?,?,?)",
+      task,
+      alternate,
+      "done",
+      "Earlier demonstration",
+      new Date().toISOString(),
+    );
+    f.store.run(
+      "INSERT INTO task_events VALUES (?,?,?,?,?)",
+      randomUUID(),
+      task,
+      "done",
+      "Saved history",
+      new Date().toISOString(),
+    );
+    const restarted = new Store(f.store.directory);
+    const service = new LearningService(restarted);
+    assert.equal(service.planner.view().roadmaps.length, 2);
+    assert.equal(service.planner.view().tasks[0].state, "done");
+    assert.equal(service.planner.view().taskEvents[0].note, "Saved history");
+    assert.deepEqual(
+      await service.perform({
+        op: "roadmap.create",
+        goalId: goal.id,
+        title: "Retry",
+      }),
+      { id: goal.roadmapId },
+    );
+    assert.throws(
+      () =>
+        restarted.run(
+          "INSERT INTO roadmaps (id,goal_id,title,created) VALUES (?,?,?,?)",
+          randomUUID(),
+          goal.id,
+          "Third",
+          new Date().toISOString(),
+        ),
+      /already has a roadmap/,
+    );
+    restarted.close();
+  } finally {
+    f.close();
+  }
+});
+
 test("roadmap revisions preserve completed task identity and events, pause/scheduling and SQLite restart", async () => {
   const f = fixture();
   try {

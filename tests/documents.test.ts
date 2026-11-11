@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { copyFileSync } from "node:fs";
+import { Worker } from "node:worker_threads";
+import { once } from "node:events";
 import { zipSync, strToU8 } from "fflate";
 import {
   Documents,
@@ -46,6 +49,25 @@ function pdf(text: string) {
     .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return Buffer.from(body);
 }
+test("missing parser dependencies report an installation problem without blaming the document", async () => {
+  const f = fixture();
+  const path = join(f.dir, "document-worker.mjs");
+  copyFileSync("src/server/document-worker.mjs", path);
+  const worker = new Worker(path, { stdout: true, stderr: true });
+  try {
+    // The temporary worker has no node_modules, reproducing an incomplete installation.
+    for (const extension of ["pdf", "docx"]) {
+      const result = once(worker, "message");
+      worker.postMessage({ type: "parse", extension, data: pdf("Synthetic resume") });
+      const [message] = await result;
+      assert.match(message.error, /Document reader is unavailable/);
+      assert.doesNotMatch(message.error, /Could not read|Synthetic|node_modules/);
+    }
+  } finally {
+    await worker.terminate();
+    f.close();
+  }
+});
 test("document parsers read bounded UTF-8, PDF and DOCX without running imported content", async () => {
   const f = fixture();
   const cache = join(f.dir, "models");

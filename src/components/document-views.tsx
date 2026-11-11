@@ -11,7 +11,7 @@ import {
   stamp,
   type Result,
 } from "./ui";
-import { SourcesPage, ResourceTools } from "./source-resource-views";
+import { SourcesPage, ResourceSection } from "./source-resource-views";
 import type { DocumentCategory } from "../modules/documents";
 export const categoryLabels: Record<DocumentCategory, string> = {
   resume: "Resume",
@@ -165,17 +165,16 @@ export function DocumentsPage({
   const { s, act, busy } = useWorkspace();
   const query = useSearchParams();
   const [upload, setUpload] = useState(query.get("add") === "document"),
-    [discovery, setDiscovery] = useState(query.get("view") === "discover"),
     [filter, setFilter] = useState("all"),
     [search, setSearch] = useState("");
   if (sourceId) return <SourcesPage sourceId={sourceId} />;
-  if (selectionId) return <ResourceTools selectionId={selectionId} />;
+  if (selectionId) return <ResourceSection selectionId={selectionId} />;
   const library = s.learningResources.find((r) => r.id === libraryId);
   if (libraryId)
     return (
       <>
-        <Link href="/resources" className="detail-back">
-          <Icon name="back" size={14} /> All documents
+        <Link href="/roadmaps" className="detail-back">
+          <Icon name="back" size={14} /> All goals
         </Link>
         <PageHeader title={library?.title || "Document unavailable"} />
         {library && (
@@ -217,37 +216,22 @@ export function DocumentsPage({
         )}
       </>
     );
-  const documents = [
-    ...s.profileSources.map((source) => {
-      const metadata = s.documents.find((d) => d.source_id === source.id);
-      return {
-        id: source.id,
-        title: source.name,
-        category:
-          metadata?.category ||
-          ((source.kind === "resume" ? "resume" : "other") as DocumentCategory),
-        href: `/resources/documents/${source.id}`,
-        status: metadata?.status || "queued",
-        error: metadata?.error,
-        included: !!source.included,
-        date: source.created,
-        revision: source.revision,
-        uploaded: true,
-      };
-    }),
-    ...s.learningResources.map((doc) => ({
-      id: doc.id,
-      title: doc.title,
-      category: "learning" as DocumentCategory,
-      href: `/resources/library/${doc.id}`,
-      status: "saved",
-      error: null,
-      included: true,
-      date: doc.created,
-      revision: 0,
-      uploaded: false,
-    })),
-  ];
+  const documents = s.profileSources.map((source) => {
+    const metadata = s.documents.find((d) => d.source_id === source.id);
+    return {
+      id: source.id,
+      title: source.name,
+      category:
+        metadata?.category ||
+        ((source.kind === "resume" ? "resume" : "other") as DocumentCategory),
+      href: `/resources/documents/${source.id}`,
+      status: metadata?.status || "queued",
+      error: metadata?.error,
+      included: !!source.included,
+      date: source.created,
+      revision: source.revision,
+    };
+  });
   const matching = documents.filter(
     (d) =>
       (filter === "all" || d.category === filter) &&
@@ -257,7 +241,7 @@ export function DocumentsPage({
     <div className="documents-page">
       <PageHeader
         title="Documents"
-        description="Your resumes, job descriptions and learning material, ready when you need them."
+        description="Your uploaded resumes, job descriptions, notes and learning material."
       >
         <button onClick={() => setUpload(true)}>
           <Icon name="plus" size={15} />
@@ -321,16 +305,14 @@ export function DocumentsPage({
                     ? "Excluded from context"
                     : doc.status === "ready"
                       ? "Ready"
-                      : doc.status === "saved"
-                        ? "Saved"
-                        : doc.status === "failed"
-                          ? "Indexing failed"
-                          : doc.status === "indexing"
-                            ? "Indexing…"
-                            : "Waiting to index"}
+                      : doc.status === "failed"
+                        ? "Indexing failed"
+                        : doc.status === "indexing"
+                          ? "Indexing…"
+                          : "Waiting to index"}
                 </small>
               </Link>
-              {doc.error && doc.uploaded && (
+              {doc.error && (
                 <button
                   className="secondary"
                   disabled={busy}
@@ -378,25 +360,12 @@ export function DocumentsPage({
           )}
         </div>
       )}
-      <div className="documents-secondary-actions">
-        <button className="ghost" onClick={() => setDiscovery(true)}>
-          <Icon name="search" size={14} /> Find learning material
-        </button>
-      </div>
       {upload && (
         <Modal title="Add a document" onClose={() => setUpload(false)}>
           <DocumentUpload
             onCancel={() => setUpload(false)}
             onUploaded={() => setUpload(false)}
           />
-        </Modal>
-      )}
-      {discovery && (
-        <Modal
-          title="Find learning material"
-          onClose={() => setDiscovery(false)}
-        >
-          <ResourceTools />
         </Modal>
       )}
     </div>

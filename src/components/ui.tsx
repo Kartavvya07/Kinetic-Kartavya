@@ -24,6 +24,7 @@ export type State = View & {
 export type Result = {
   id?: string;
   taskId?: string;
+  roadmapId?: string;
   path?: string;
   ok?: boolean;
 };

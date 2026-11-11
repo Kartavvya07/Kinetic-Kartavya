@@ -656,14 +656,10 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     .getByLabel("Concrete outcome")
     .fill("Explain basic Python functions independently.");
   await page.getByRole("button", { name: "Save goal", exact: true }).click();
-  const goal = page.locator("section").filter({
-    has: page.getByRole("heading", {
-      name: "Synthetic basic Python",
-      exact: true,
-    }),
-  });
-  await goal.getByLabel("New roadmap title").fill("Personal foundations");
-  await goal.getByRole("button", { name: "Create roadmap" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Synthetic basic Python", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("New roadmap title")).toHaveCount(0);
   await page.getByRole("button", { name: "Edit roadmap revision" }).click();
   await page.getByRole("button", { name: "Add task", exact: true }).click();
   await page
@@ -684,32 +680,46 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Choose tasks", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Choose tasks", exact: true }),
+  ).toHaveCount(0);
   await page
-    .locator(".daily-picker-row")
-    .filter({ hasText: "Read and explain a Python function" })
-    .getByRole("checkbox")
-    .check();
-  await page.getByRole("button", { name: "Add to today", exact: true }).click();
-  await chooseOption(
-    page
-      .getByRole("article")
-      .filter({
-        has: page.getByRole("heading", {
-          name: "Read and explain a Python function",
-          exact: true,
-        }),
-      })
-      .getByRole("combobox", { name: "Task status", exact: true }),
-    "done",
-  );
+    .getByRole("button", {
+      name: "Complete Read and explain a Python function",
+      exact: true,
+    })
+    .click();
   await page.reload();
   await expect(
     page
-      .locator(".today-roadmap-progress")
-      .filter({ hasText: "Personal foundations" })
+      .locator(".today-goal")
+      .filter({ hasText: "Synthetic basic Python" })
       .getByText("1 / 1 required tasks complete", { exact: false }),
   ).toBeVisible();
+  await nav.getByRole("link", { name: "Goals", exact: true }).click();
+  const goalCard = page
+    .locator(".goal-pathway")
+    .filter({ hasText: "Synthetic basic Python" });
+  await expect(goalCard.locator(".learning-card")).toHaveCount(1);
+  await expect(page.getByText("Add a roadmap", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("New roadmap title")).toHaveCount(0);
+  for (const width of [1340, 768, 390]) {
+    await page.setViewportSize({ width, height: 890 });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `test-results/goals-single-pathway-${width}.png`);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await goalCard
+    .getByRole("button", { name: "Edit goal", exact: true })
+    .click();
+  await page
+    .getByLabel("Concrete outcome")
+    .fill("Explain and trace basic Python functions independently.");
+  await page.getByRole("button", { name: "Save goal", exact: true }).click();
+  await expect(goalCard).toContainText(
+    "Explain and trace basic Python functions independently.",
+  );
+  await expect(goalCard.locator(".learning-card")).toHaveCount(1);
   for (const name of ["Resume Alpha", "Resume Beta"]) {
     await page.goto(`${connection.origin}/resources`);
     await page
@@ -796,19 +806,12 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   await expect(
     page.getByRole("button", { name: "Generate next question", exact: true }),
   ).toBeVisible();
-  await page.goto(`${connection.origin}/resources`);
-  await page
-    .getByRole("button", { name: "Find learning material", exact: true })
-    .click();
-  await page
-    .getByLabel("Public HTTPS resource URL")
-    .fill("https://127.0.0.1/private");
-  await page
-    .getByRole("button", { name: "Retrieve and split into sections" })
-    .click();
-  await expect(page.locator("main").getByRole("alert")).toContainText(
-    "Private/local",
-  );
+  await page.goto(`${connection.origin}/resources?view=discover`);
+  await expect(
+    page.getByRole("button", { name: "Find learning material", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Public HTTPS resource URL")).toHaveCount(0);
   await page.goto(`${connection.origin}/agent`);
   await page
     .getByLabel("Message", { exact: true })
@@ -915,7 +918,7 @@ test("Today task views share daily intent, priorities, completion, notes and ret
       name: "Synthetic tracking workspace",
       defaultAgent: "none",
     });
-  // Keep this shared synthetic workspace's day independent of earlier workflows.
+  // Explicitly defer earlier fixtures so only this goal's work appears today.
   const currentIds = initial.roadmaps.flatMap((r: { active_version: string }) =>
     JSON.parse(
       initial.roadmapVersions.find(
@@ -923,11 +926,8 @@ test("Today task views share daily intent, priorities, completion, notes and ret
       )?.tasks || "[]",
     ).map((t: { id: string }) => t.id),
   );
-  const planned = initial.taskPlanning
-    .filter((p: { task_id: string }) => currentIds.includes(p.task_id))
-    .map((p: { task_id: string }) => p.task_id);
-  if (planned.length)
-    await action({ op: "task.plan", taskIds: planned, date: null });
+  if (currentIds.length)
+    await action({ op: "task.plan", taskIds: currentIds, date: "2099-01-01" });
   const goal = await action({
     op: "goal.save",
     title: "Synthetic tracking review",
@@ -1005,6 +1005,15 @@ test("Today task views share daily intent, priorities, completion, notes and ret
   await action({ op: "task.plan", taskIds: [future], date: "2099-01-01" });
   await page.goto(`${connection.origin}/today?view=board`);
   await expect(
+    page.getByRole("heading", {
+      name: "Unscheduled retry practice",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Future retry practice", exact: true }),
+  ).toHaveCount(0);
+  await expect(
     page.getByRole("tab", { name: "Kanban", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
@@ -1013,7 +1022,39 @@ test("Today task views share daily intent, priorities, completion, notes and ret
   await expect(
     page.locator(".today-task-panel").getByRole("tablist"),
   ).toBeVisible();
-  await expect(page.locator(".tracked-task")).toHaveCount(0);
+  await expect(page.locator(".tracked-task")).toHaveCount(3);
+  await expect(
+    page.getByRole("combobox", { name: "Task status", exact: true }),
+  ).toHaveCount(3);
+  await expect(page.locator(".task-check")).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: /^Priority for/ }),
+  ).toHaveCount(0);
+  await page.getByRole("tab", { name: "List", exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Task status", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: /^Priority for/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(
+      ".task-list-heading, .task-details-button, .task-status-control .status-mark",
+    ),
+  ).toHaveCount(0);
+  const rowSpacing = await page
+    .locator(".task-line")
+    .first()
+    .evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.paddingTop,
+        style.paddingRight,
+        style.paddingBottom,
+        style.paddingLeft,
+      ];
+    });
+  expect(rowSpacing).toEqual(["16px", "16px", "16px", "16px"]);
   for (const removed of [
     "Schedule",
     "Add tasks",
@@ -1035,16 +1076,10 @@ test("Today task views share daily intent, priorities, completion, notes and ret
       ".today-task-header, .today-task-footer, .today-attention, .today-progress-basis, .today-schedule, .today-view-bar",
     ),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Choose tasks", exact: true }).click();
-  for (const title of ["Read retry semantics", "Explain duplicate delivery"])
-    await page
-      .locator(".daily-picker-row")
-      .filter({ hasText: title })
-      .getByRole("checkbox")
-      .check();
-  await page.getByRole("button", { name: "Add to today", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".tracked-task")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Choose tasks", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".tracked-task")).toHaveCount(3);
   await expect(
     page.getByRole("button", {
       name: "Complete Explain duplicate delivery",
@@ -1061,11 +1096,13 @@ test("Today task views share daily intent, priorities, completion, notes and ret
     }),
   ).toBeEnabled();
   await page
-    .getByRole("button", {
-      name: "Details for Explain duplicate delivery",
-      exact: true,
-    })
-    .click();
+    .locator(".tracked-task")
+    .filter({ hasText: "Explain duplicate delivery" })
+    .click({ position: { x: 200, y: 12 } });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByLabel("Eisenhower priority", { exact: true }),
+  ).toHaveCount(0);
   await page
     .getByLabel("Blocker / completion note", { exact: true })
     .fill("Need an example of a repeated side effect.");
@@ -1085,7 +1122,7 @@ test("Today task views share daily intent, priorities, completion, notes and ret
     page
       .getByRole("region", { name: "Unprioritized tasks", exact: true })
       .locator(".tracked-task"),
-  ).toHaveCount(2);
+  ).toHaveCount(3);
   await chooseOption(
     page.getByRole("combobox", {
       name: "Priority for Read retry semantics",
@@ -1136,8 +1173,26 @@ test("Today task views share daily intent, priorities, completion, notes and ret
   await expect(
     page
       .getByRole("region", { name: "Eliminate quadrant", exact: true })
-      .getByRole("combobox", { name: "Task status", exact: true }),
-  ).toHaveText("Blocked");
+      .getByText("Need an example of a repeated side effect.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Task status", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("tab", { name: "List", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Explain duplicate delivery", exact: true })
+    .click();
+  await expect(
+    page.getByLabel("Eisenhower priority", { exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Save task", exact: true }).click();
+  await page.getByRole("tab", { name: "Eisenhower", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Eliminate quadrant", exact: true })
+      .locator(".tracked-task"),
+  ).toHaveCount(1);
   const mainBox = await page.locator(".today-task-panel").boundingBox(),
     railBox = await page.locator(".today-goals-panel").boundingBox();
   expect(mainBox!.x + mainBox!.width).toBeLessThan(railBox!.x);
@@ -1147,6 +1202,30 @@ test("Today task views share daily intent, priorities, completion, notes and ret
       exact: true,
     }),
   ).toHaveAttribute("aria-valuenow", "1");
+  const goalCard = page
+    .locator(".today-goal")
+    .filter({ hasText: "Synthetic tracking review" });
+  await expect(
+    page
+      .locator(".today-rail")
+      .getByRole("heading", { name: "Goals", exact: true }),
+  ).toBeVisible();
+  await expect(
+    goalCard.locator(
+      ".today-goal-outcome, .today-milestone, .today-roadmap-progress, .today-goal-label",
+    ),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "View all goals", exact: true }),
+  ).toHaveCount(1);
+  await goalCard
+    .getByRole("link", {
+      name: "Open goal Synthetic tracking review",
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(`${connection.origin}/roadmaps/${roadmap.id}`);
+  await page.goto(`${connection.origin}/today?view=eisenhower`);
   await capture(page, "test-results/today-matrix-desktop.png");
   // Pausing hides daily work and active-goal presentation, but preserves the plan and progress.
   await action({
@@ -1169,7 +1248,7 @@ test("Today task views share daily intent, priorities, completion, notes and ret
     status: "active",
   });
   await page.reload();
-  await expect(page.locator(".tracked-task")).toHaveCount(2);
+  await expect(page.locator(".tracked-task")).toHaveCount(3);
   // Full progress retains saved deep links after its marked header control was removed.
   await page.goto(`${connection.origin}/today?view=progress`);
   const progress = page.getByRole("progressbar", {
@@ -1179,11 +1258,11 @@ test("Today task views share daily intent, priorities, completion, notes and ret
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
   await expect(progress).toHaveAttribute("aria-valuemax", "2");
   await page.getByRole("button", { name: "Activity", exact: true }).click();
-  await expect(
-    page
-      .locator(".timeline-entry")
-      .filter({ hasText: "Need an example of a repeated side effect." }),
-  ).toBeVisible();
+  const noteHistory = page
+    .locator(".timeline-entry")
+    .filter({ hasText: "Need an example of a repeated side effect." });
+  await expect(noteHistory).toHaveCount(2);
+  await expect(noteHistory.first()).toBeVisible();
   const revision = await action({
     op: "roadmap.propose",
     roadmapId: roadmap.id,
@@ -1214,11 +1293,9 @@ test("Today task views share daily intent, priorities, completion, notes and ret
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page
-    .getByRole("button", {
-      name: "Details for Explain duplicate delivery",
-      exact: true,
-    })
-    .click();
+    .getByRole("button", { name: "Explain duplicate delivery", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(
     await page
@@ -1787,9 +1864,9 @@ test("agent starters send selected context and context drop-up opens focused ove
     page.getByRole("heading", { name: "Documents", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /Picker resume/ })).toBeVisible();
-  await expect(
-    page.getByText("Picker document", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Picker document", { exact: true })).toHaveCount(
+    0,
+  );
   await expect(page.locator("select:visible")).toHaveCount(0);
 });
 
@@ -1994,6 +2071,43 @@ test("Documents upload, automatic categories, filters, correction and clean empt
       headers: { origin: connection.origin },
       data: { op: "setup", name: "Synthetic documents", defaultAgent: "none" },
     });
+  const savedMaterial = await page.request.post(
+    `${connection.origin}/api/action`,
+    {
+      headers: { origin: connection.origin },
+      data: {
+        op: "resource.manual",
+        url: "https://example.com/queues",
+        locator: "https://example.com/queues#retries",
+        title: "Agent-selected queue resource",
+        excerpt: "A permitted synthetic passage about safe retries.",
+        format: "documentation",
+        language: "English",
+        cost: "free",
+        effort: "short",
+      },
+    },
+  );
+  expect(savedMaterial.ok()).toBeTruthy();
+  await page.goto(`${connection.origin}/resources?view=discover`);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Find learning material", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", {
+      name: "Open Agent-selected queue resource",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  const documentState = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  expect(
+    documentState.learningResources.some(
+      (r: { title: string }) => r.title === "Agent-selected queue resource",
+    ),
+  ).toBe(true);
   await page.goto(`${connection.origin}/resources`);
   await expect(
     page.getByRole("link", { name: "Profile sources", exact: true }),
@@ -2111,4 +2225,65 @@ test("Documents upload, automatic categories, filters, correction and clean empt
       .locator(".document-library-row")
       .filter({ hasText: "Dropped study notes.md" }),
   ).toContainText("Learning material");
+});
+
+test("Today empty state leads directly to goal creation with compact tabs", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  await page.request.post(`${connection.origin}/api/action`, {
+    headers: { origin: connection.origin },
+    data: { op: "setup", name: "Synthetic empty state", defaultAgent: "none" },
+  });
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...state,
+        goals: [],
+        roadmaps: [],
+        roadmapVersions: [],
+        tasks: [],
+        taskPlanning: [],
+        taskEvents: [],
+      },
+    });
+  });
+  await page.goto(`${connection.origin}/today`);
+  await expect(
+    page.getByRole("heading", { name: "Start with a goal", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Choose tasks", exact: true }),
+  ).toHaveCount(0);
+  for (const width of [1340, 768, 390]) {
+    await page.setViewportSize({ width, height: 890 });
+    await expectNoHorizontalOverflow(page);
+    const list = page.getByRole("tab", { name: "List", exact: true });
+    expect((await list.boundingBox())!.height).toBeLessThanOrEqual(36);
+    expect(
+      await page
+        .locator(".today-task-tabs .tabs")
+        .evaluate((el) => getComputedStyle(el).paddingBottom),
+    ).toBe("0px");
+    await capture(page, `test-results/today-goal-empty-${width}.png`);
+  }
+  await page.getByRole("link", { name: "Create a goal", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Add a goal", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Goal title", { exact: true })
+    .fill("Learn dependable queues");
+  await page
+    .getByLabel("Concrete outcome")
+    .fill("Explain retry safety and duplicate delivery.");
+  await page.unroute("**/api/state");
+  await page.getByRole("button", { name: "Save goal", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Learn dependable queues", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("New roadmap title")).toHaveCount(0);
 });

@@ -85,8 +85,10 @@ export function StatusMark({ state }: { state: string }) {
 }
 export function RoadmapCard({
   roadmap,
+  onEdit,
 }: {
   roadmap: Roadmap & { progress: { done: number; total: number } };
+  onEdit: () => void;
 }) {
   const { s } = useWorkspace();
   const tasks = parse<RoadmapTask[]>(
@@ -112,7 +114,9 @@ export function RoadmapCard({
         </span>
       </div>
       <h3>
-        <Link href={`/roadmaps/${roadmap.id}`}>{roadmap.title}</Link>
+        <Link href={`/roadmaps/${roadmap.id}`}>
+          {goal?.title || roadmap.title}
+        </Link>
       </h3>
       <p>{goal?.outcome || "Your personal learning plan"}</p>
       <div className="skill-tags">
@@ -126,6 +130,10 @@ export function RoadmapCard({
         label={`${roadmap.title} work completion`}
       />
       <div className="learning-card-footer">
+        <button className="ghost" onClick={onEdit}>
+          <Icon name="edit" size={14} />
+          Edit goal
+        </button>
         <span>
           {milestones.length
             ? `${milestones.length} milestone${milestones.length === 1 ? "" : "s"}`
@@ -144,11 +152,13 @@ export function TaskRow({
   roadmap,
   card = false,
   daily = false,
+  view = "list",
 }: {
   task: RoadmapTask;
   roadmap: Roadmap;
   card?: boolean;
   daily?: boolean;
+  view?: "list" | "kanban" | "eisenhower";
 }) {
   const { s, act, busy } = useWorkspace();
   const [open, setOpen] = useState(false);
@@ -166,28 +176,32 @@ export function TaskRow({
       <article
         className={`tracked-task ${card ? "task-card" : "task-line"} ${state === "done" ? "task-done" : ""}`}
       >
-        <button
-          className={`task-check ${state === "done" ? "checked" : ""}`}
-          aria-label={
-            state === "done" ? `Reopen ${task.title}` : `Complete ${task.title}`
-          }
-          title={
-            waiting.length && state !== "done"
-              ? "Complete prerequisite tasks first"
-              : undefined
-          }
-          disabled={busy || (waiting.length > 0 && state !== "done")}
-          onClick={() =>
-            void act({
-              op: "task.update",
-              taskId: task.id,
-              state: state === "done" ? "ready" : "done",
-              note: saved?.note || "",
-            })
-          }
-        >
-          <Icon name="check" size={13} />
-        </button>
+        {view !== "kanban" && (
+          <button
+            className={`task-check ${state === "done" ? "checked" : ""}`}
+            aria-label={
+              state === "done"
+                ? `Reopen ${task.title}`
+                : `Complete ${task.title}`
+            }
+            title={
+              waiting.length && state !== "done"
+                ? "Complete prerequisite tasks first"
+                : undefined
+            }
+            disabled={busy || (waiting.length > 0 && state !== "done")}
+            onClick={() =>
+              void act({
+                op: "task.update",
+                taskId: task.id,
+                state: state === "done" ? "ready" : "done",
+                note: saved?.note || "",
+              })
+            }
+          >
+            <Icon name="check" size={13} />
+          </button>
+        )}
         <div className="task-body">
           <h3>
             <button className="task-title" onClick={() => setOpen(true)}>
@@ -195,7 +209,10 @@ export function TaskRow({
             </button>
           </h3>
           <div className="task-context">
-            <Link href={`/roadmaps/${roadmap.id}`}>{roadmap.title}</Link>
+            <Link href={`/roadmaps/${roadmap.id}`}>
+              {s.goals.find((g) => g.id === roadmap.goal_id)?.title ||
+                roadmap.title}
+            </Link>
             <span>{task.skill}</span>
             {task.minutes && (
               <span>
@@ -221,60 +238,56 @@ export function TaskRow({
           )}
           {saved?.note && <p className="task-note">{saved.note}</p>}
         </div>
-        <div className="task-trailing">
-          <label className="task-status-control">
-            <span className="sr-only">Task status</span>
-            <StatusMark state={state} />
-            <Select
-              aria-label="Task status"
-              value={state}
-              disabled={busy}
-              onChange={(e) =>
-                void act({
-                  op: "task.update",
-                  taskId: task.id,
-                  state: e.target.value as "ready",
-                  note: saved?.note || "",
-                })
-              }
-            >
-              {taskStates.map((x) => (
-                <option value={x} key={x}>
-                  {taskLabels[x]}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {daily && (
-            <Select
-              aria-label={`Priority for ${task.title}`}
-              className="task-priority-select"
-              value={planning?.priority || ""}
-              disabled={busy}
-              onChange={(e) =>
-                void act({
-                  op: "task.plan",
-                  taskIds: [task.id],
-                  priority: (e.target.value || null) as TaskPriority | null,
-                })
-              }
-            >
-              <option value="">Set priority</option>
-              {priorities.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </Select>
-          )}
-          <button
-            className="icon-button ghost task-details-button"
-            aria-label={`Details for ${task.title}`}
-            onClick={() => setOpen(true)}
-          >
-            <Icon name="dots" size={16} />
-          </button>
-        </div>
+        {view !== "list" && (
+          <div className="task-trailing">
+            {view === "kanban" && (
+              <label className="task-status-control">
+                <span className="sr-only">Task status</span>
+                <Select
+                  aria-label="Task status"
+                  value={state}
+                  disabled={busy}
+                  onChange={(e) =>
+                    void act({
+                      op: "task.update",
+                      taskId: task.id,
+                      state: e.target.value as "ready",
+                      note: saved?.note || "",
+                    })
+                  }
+                >
+                  {taskStates.map((x) => (
+                    <option value={x} key={x}>
+                      {taskLabels[x]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            {view === "eisenhower" && (
+              <Select
+                aria-label={`Priority for ${task.title}`}
+                className="task-priority-select"
+                value={planning?.priority || ""}
+                disabled={busy}
+                onChange={(e) =>
+                  void act({
+                    op: "task.plan",
+                    taskIds: [task.id],
+                    priority: (e.target.value || null) as TaskPriority | null,
+                  })
+                }
+              >
+                <option value="">Set priority</option>
+                {priorities.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+        )}
       </article>
       {open && (
         <Modal title={task.title} onClose={() => setOpen(false)}>
@@ -348,8 +361,11 @@ export function TaskRow({
                   note: value(f, "note"),
                   planning: {
                     date: value(f, "plannedDate") || null,
-                    priority: (value(f, "priority") ||
-                      null) as TaskPriority | null,
+                    priority:
+                      view === "eisenhower"
+                        ? ((value(f, "priority") ||
+                            null) as TaskPriority | null)
+                        : planning?.priority || null,
                   },
                 })
               )
@@ -375,25 +391,27 @@ export function TaskRow({
                   defaultValue={planning?.planned_date || ""}
                 />
               </label>
-              <label>
-                Eisenhower priority
-                <Select
-                  aria-label="Eisenhower priority"
-                  name="priority"
-                  defaultValue={planning?.priority || ""}
-                >
-                  <option value="">Not prioritized</option>
-                  {priorities.map((p) => (
-                    <option value={p.id} key={p.id}>
-                      {p.title} · {p.description}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              {view === "eisenhower" && (
+                <label>
+                  Eisenhower priority
+                  <Select
+                    aria-label="Eisenhower priority"
+                    name="priority"
+                    defaultValue={planning?.priority || ""}
+                  >
+                    <option value="">Not prioritized</option>
+                    {priorities.map((p) => (
+                      <option value={p.id} key={p.id}>
+                        {p.title} · {p.description}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
             </div>
             <p className="field-help">
-              Clear the date to remove this task from your daily plan. Priority
-              never changes task status.
+              Tasks without a date appear in Today automatically. Set a future
+              date to work on this later. Priority never changes task status.
             </p>
             <label>
               Blocker / completion note
@@ -440,131 +458,6 @@ export function TaskRow({
     </>
   );
 }
-type DailyEntry = {
-  task: RoadmapTask;
-  roadmap: Roadmap;
-  state: string;
-};
-
-function DailyTaskPicker({
-  entries,
-  day,
-  onClose,
-}: {
-  entries: DailyEntry[];
-  day: string;
-  onClose: () => void;
-}) {
-  const { s, act, busy } = useWorkspace();
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const available = entries.filter(
-    (entry) =>
-      !["done", "skipped"].includes(entry.state) &&
-      !isPlannedForDay(
-        s.taskPlanning.find((p) => p.task_id === entry.task.id),
-        entry.state,
-        s.tasks.find((t) => t.id === entry.task.id)?.updated,
-        day,
-      ),
-  );
-  const matching = available.filter((entry) =>
-    `${entry.task.title} ${entry.roadmap.title}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-  return (
-    <Modal title="Add tasks to today" onClose={onClose}>
-      <p className="muted">
-        Choose unfinished work from your active roadmaps. Tasks planned for
-        another day will move to today.
-      </p>
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (await act({ op: "task.plan", taskIds: selected, date: day }))
-            onClose();
-        }}
-      >
-        <label className="daily-picker-search">
-          Search roadmap tasks
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Find a task or roadmap…"
-          />
-        </label>
-        <div className="daily-picker-list">
-          {matching.map((entry) => {
-            const planning = s.taskPlanning.find(
-              (p) => p.task_id === entry.task.id,
-            );
-            return (
-              <label className="daily-picker-row" key={entry.task.id}>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(entry.task.id)}
-                  disabled={
-                    busy ||
-                    (!selected.includes(entry.task.id) &&
-                      selected.length >= 100)
-                  }
-                  onChange={(event) =>
-                    setSelected((previous) =>
-                      event.target.checked
-                        ? [...previous, entry.task.id]
-                        : previous.filter((id) => id !== entry.task.id),
-                    )
-                  }
-                />
-                <span>
-                  <strong>{entry.task.title}</strong>
-                  <small>
-                    {entry.roadmap.title}
-                    {planning?.planned_date
-                      ? ` · Planned ${stamp(`${planning.planned_date}T12:00:00`)}`
-                      : " · Not scheduled"}
-                  </small>
-                </span>
-                {entry.task.minutes && <small>{entry.task.minutes} min</small>}
-              </label>
-            );
-          })}
-          {!matching.length && (
-            <div className="daily-picker-empty">
-              <Icon name="checklist" size={24} />
-              <h3>
-                {available.length
-                  ? "No matching tasks"
-                  : "No more tasks to add"}
-              </h3>
-              <p>
-                {available.length
-                  ? "Try a different search."
-                  : "Adopt or resume a roadmap to plan more work here."}
-              </p>
-              {!available.length && (
-                <Link className="inline-link" href="/roadmaps">
-                  Open goals <Icon name="arrow" size={14} />
-                </Link>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="form-actions">
-          <span className="muted">{selected.length} selected</span>
-          <button className="secondary" type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button disabled={busy || !selected.length}>
-            {busy ? "Adding…" : "Add to today"}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 function ActiveGoalCompletion() {
   const { s } = useWorkspace();
   const goals = s.goals.filter((goal) =>
@@ -573,106 +466,51 @@ function ActiveGoalCompletion() {
   return (
     <section
       className="today-goals-panel"
-      aria-label="Active goal roadmap completion"
+      aria-labelledby="today-goals-heading"
     >
+      <h2 id="today-goals-heading" className="today-goals-heading">
+        Goals
+      </h2>
       {goals.map((goal) => {
-        const roadmaps = s.roadmaps.filter(
-          (r) =>
-            r.goal_id === goal.id &&
-            ["active", "paused", "completed"].includes(r.status),
-        );
+        const roadmaps = s.roadmaps
+          .filter(
+            (r) =>
+              r.goal_id === goal.id &&
+              ["active", "paused", "completed"].includes(r.status),
+          )
+          .sort(
+            (a, b) =>
+              a.created.localeCompare(b.created) || a.id.localeCompare(b.id),
+          );
         const total = roadmaps.reduce((n, r) => n + r.progress.total, 0);
         const done = roadmaps.reduce((n, r) => n + r.progress.done, 0);
         return (
           <article className="today-goal" key={goal.id}>
-            <div className="today-goal-label">Goal</div>
-            <h3>{goal.title}</h3>
-            <p className="today-goal-outcome">{goal.outcome}</p>
-            <Progress
-              done={done}
-              total={total}
-              label={`${goal.title} work completion`}
-            />
-            <div className="today-goal-roadmaps">
-              {roadmaps.map((roadmap) => {
-                const tasks = parse<RoadmapTask[]>(
-                  s.roadmapVersions.find((v) => v.id === roadmap.active_version)
-                    ?.tasks || "[]",
-                );
-                const milestones = [
-                  ...new Set(
-                    tasks.filter((t) => t.required).map((t) => t.milestone),
-                  ),
-                ];
-                return (
-                  <div className="today-roadmap-progress" key={roadmap.id}>
-                    <Link
-                      href={`/roadmaps/${roadmap.id}`}
-                      className="today-roadmap-link"
-                    >
-                      <Icon name="roadmap" size={14} />
-                      <strong>{roadmap.title}</strong>
-                      <Icon name="arrow" size={13} />
-                    </Link>
-                    <span className={`today-roadmap-status ${roadmap.status}`}>
-                      {roadmap.status}
-                    </span>
-                    <Progress
-                      {...roadmap.progress}
-                      label={`${roadmap.title} roadmap completion`}
-                    />
-                    {milestones.slice(0, 3).map((milestone) => {
-                      const required = tasks.filter(
-                        (t) => t.required && t.milestone === milestone,
-                      );
-                      const complete = required.filter(
-                        (t) =>
-                          s.tasks.find((saved) => saved.id === t.id)?.state ===
-                          "done",
-                      ).length;
-                      return (
-                        <div className="today-milestone" key={milestone}>
-                          <StatusMark
-                            state={
-                              complete === required.length ? "done" : "ready"
-                            }
-                          />
-                          <span>{milestone}</span>
-                          <small>
-                            {complete}/{required.length}
-                          </small>
-                        </div>
-                      );
-                    })}
-                    {milestones.length > 3 && (
-                      <Link
-                        className="today-more-milestones"
-                        href={`/roadmaps/${roadmap.id}`}
-                      >
-                        +{milestones.length - 3} more milestones
-                      </Link>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <Link
+              className="today-goal-link"
+              href={`/roadmaps/${roadmaps[0].id}`}
+              aria-label={`Open goal ${goal.title}`}
+            >
+              <h3>{goal.title}</h3>
+              <Progress
+                done={done}
+                total={total}
+                label={`${goal.title} work completion`}
+              />
+            </Link>
           </article>
         );
       })}
-      {!goals.length && (
-        <div className="today-goals-empty">
-          <span className="course-symbol">
-            <Icon name="goal" size={24} />
-          </span>
-          <h3>A bigger picture for each day.</h3>
-          <p>
-            Create a goal and adopt a roadmap to see your progress here. Paused
-            goals return when you resume a roadmap.
-          </p>
+      {goals.length > 0 ? (
+        <div className="today-goals-footer">
           <Link className="button secondary" href="/roadmaps">
-            Open goals <Icon name="arrow" size={14} />
+            View all goals <Icon name="arrow" size={14} />
           </Link>
         </div>
+      ) : (
+        <p className="today-goals-empty">
+          Your goal progress will appear here once you adopt a roadmap.
+        </p>
       )}
     </section>
   );
@@ -693,7 +531,6 @@ export function AgendaPage() {
             ? "Progress"
             : "Activity"
           : views.find((v) => v.toLowerCase() === requested) || "List";
-  const [picker, setPicker] = useState(false);
   const [day, setDay] = useState(() => localDay());
   useEffect(() => {
     const timer = window.setInterval(() => setDay(localDay()), 30_000);
@@ -780,15 +617,29 @@ export function AgendaPage() {
       <span className="today-empty-icon">
         <Icon name="checklist" size={28} />
       </span>
-      <h3>What will you work on today?</h3>
+      <h3>
+        {active.length
+          ? "No tasks due today"
+          : s.goals.length
+            ? "Your next steps start with a goal"
+            : "Start with a goal"}
+      </h3>
       <p>
-        Choose a few tasks from your roadmaps and make space for focused
-        progress.
+        {active.length
+          ? "Your goal tasks will appear here when they’re due. You can review your pathway from the Goals panel."
+          : s.goals.length
+            ? "Tasks from your active goal roadmaps appear here automatically. Open Goals to plan or resume your pathway."
+            : "Create a goal and plan your personalized roadmap. Its tasks will appear here as you work toward it."}
       </p>
-      <button className="secondary" onClick={() => setPicker(true)}>
-        <Icon name="plus" size={15} />
-        Choose tasks
-      </button>
+      {!active.length && (
+        <Link
+          className="button secondary"
+          href={s.goals.length ? "/roadmaps" : "/roadmaps?new=goal"}
+        >
+          <Icon name={s.goals.length ? "goal" : "plus"} size={15} />
+          {s.goals.length ? "Open goals" : "Create a goal"}
+        </Link>
+      )}
     </div>
   );
   return (
@@ -834,10 +685,6 @@ export function AgendaPage() {
                   empty
                 ) : view === "List" ? (
                   <div className="task-list full-task-list">
-                    <div className="task-list-heading">
-                      <span>Task / roadmap</span>
-                      <span>Status & priority</span>
-                    </div>
                     {filtered.map((entry) => (
                       <TaskRow key={entry.task.id} {...entry} daily />
                     ))}
@@ -869,6 +716,7 @@ export function AgendaPage() {
                                   {...entry}
                                   card
                                   daily
+                                  view="kanban"
                                 />
                               ))}
                               {!entries.length && (
@@ -923,6 +771,7 @@ export function AgendaPage() {
                                   {...entry}
                                   card
                                   daily
+                                  view="eisenhower"
                                 />
                               ))}
                               {!entries.length && (
@@ -965,7 +814,12 @@ export function AgendaPage() {
                             )?.priority,
                         )
                         .map((entry) => (
-                          <TaskRow key={entry.task.id} {...entry} daily />
+                          <TaskRow
+                            key={entry.task.id}
+                            {...entry}
+                            daily
+                            view="eisenhower"
+                          />
                         ))}
                     </section>
                     <p className="today-matrix-help">
@@ -1134,14 +988,6 @@ export function AgendaPage() {
             </Empty>
           )}
         </section>
-      )}
-
-      {picker && (
-        <DailyTaskPicker
-          entries={all}
-          day={day}
-          onClose={() => setPicker(false)}
-        />
       )}
     </div>
   );

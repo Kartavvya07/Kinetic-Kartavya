@@ -88,3 +88,10 @@ Additive idempotent `004_task_planning.sql` stores `task_planning`: task FK with
 ## Document upload and semantic index — 2026-11-11
 
 Additive idempotent `005_documents.sql` keeps existing profile/source versions. `documents` is keyed by source FK and stores filename, validated MIME, byte count, optional original BLOB, editable category, queued/indexing/ready/failed state, sanitized error, indexed source-version FK, model revision and timestamp. `document_chunks` stores exact character spans, overlapping text and normalized 384-dimensional embeddings under source/version FKs. `document_uses` associates automatically retrieved versions with conversations/module runs, enabling invalidation even without manually selected source IDs. Adaptive sessions keep retrieved passages and version identities in their private context. Deletion cascades through originals and vectors; dependent private sessions/conversations/runs are invalidated or erased. SQLite backups include the originals and index with the existing backup/deletion-intent policy. No separate file-store backup is needed.
+
+
+## Single goal pathway — 2026-11-11
+
+`goal.save` creates the goal and its draft roadmap atomically, returning `{ id, roadmapId }`. Goal edits update the primary pathway title and invalidate all associated roadmap revisions for stale-proposal protection. `roadmap.create` remains compatible with existing callers but returns the existing primary pathway (oldest creation time, ID tie-breaker); its historical title argument does not create or rename another plan. Legacy goals without a pathway receive one on save/create. `006_goal_roadmap.sql` prevents new sibling roadmaps through an insert trigger, while retaining all existing alternate records. No source, version, task or event is rewritten/deleted. Normal backups retain the trigger and migration is idempotent.
+
+Nullable task dates now mean automatically available goal work in Today, rather than excluded work. Future dates still defer tasks. No planned date is fabricated in storage.

@@ -222,8 +222,11 @@ test("planning rejects foreign, invalid and duplicate selections atomically, wit
       false,
     );
     assert.equal(
-      operations.safeParse({ op: "task.plan", taskIds: ids, date: "not-a-date" })
-        .success,
+      operations.safeParse({
+        op: "task.plan",
+        taskIds: ids,
+        date: "not-a-date",
+      }).success,
       false,
     );
   } finally {
@@ -232,7 +235,7 @@ test("planning rejects foreign, invalid and duplicate selections atomically, wit
   }
 });
 
-test("Today scopes local calendar dates, carryover and today's completions without treating future or unscheduled work as daily work", () => {
+test("Today includes unscheduled goal tasks, respects future dates and carries unfinished work forward", () => {
   const day = "2026-11-11";
   const plan = (planned_date: string | null): TaskPlanning => ({
     task_id: "synthetic",
@@ -241,15 +244,17 @@ test("Today scopes local calendar dates, carryover and today's completions witho
     updated: "2026-11-10T12:00:00Z",
   });
   assert.equal(localDay(new Date(2026, 10, 11, 0, 15)), day);
-  assert.equal(isPlannedForDay(undefined, "ready", undefined, day), false);
+  assert.equal(isPlannedForDay(undefined, "ready", undefined, day), true);
   assert.equal(
     isPlannedForDay(plan(null), "in_progress", undefined, day),
-    false,
+    true,
   );
   assert.equal(
     isPlannedForDay(plan("2026-11-12"), "ready", undefined, day),
     false,
   );
+  assert.equal(isPlannedForDay(undefined, "done", undefined, day), false);
+  assert.equal(isPlannedForDay(plan(null), "skipped", undefined, day), false);
   assert.equal(isPlannedForDay(plan(day), "done", undefined, day), true);
   assert.equal(
     isPlannedForDay(plan("2026-11-10"), "blocked", undefined, day),

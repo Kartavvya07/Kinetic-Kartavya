@@ -57,8 +57,12 @@ parentPort.on('message', async (request) => {
     text = text.trim();
     if (!text || text.length > 60000) throw Error();
     parentPort.postMessage({ value: text });
-  } catch {
+  } catch (error) {
     // Never log parser/provider errors: they can contain private document text.
+    if (request.type !== 'embed' && ['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'].includes(error?.code)) {
+      parentPort.postMessage({ error: 'Document reader is unavailable. Restart Kynetic or repair the installation, then retry.' });
+      return;
+    }
     parentPort.postMessage({ error: request.type === 'embed'
       ? 'Local embedding model unavailable. Check your connection for the first model download, then retry indexing.'
       : 'Could not read this document. Use an unencrypted, text-based PDF, DOCX, TXT or Markdown file (up to 100 pages and 60,000 characters). Scanned PDFs need OCR first.' });
