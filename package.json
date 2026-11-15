@@ -17,6 +17,8 @@
     "lint": "eslint src tests scripts desktop",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
+    "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e",
+    "test:assessment": "tsx --test tests/assessment-policy.test.ts",
     "agent:smoke": "tsx scripts/agent-smoke.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "mcp": "tsx src/mcp/main.ts",

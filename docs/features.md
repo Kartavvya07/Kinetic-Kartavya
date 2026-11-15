@@ -1,5 +1,9 @@
 # Pages and feature specification
 
+Latest target (2026-11-13): see [production-readiness-plan.md](production-readiness-plan.md) for the source-checked implementation matrix, required discovery/assessment/career backlog, live voice/video/coding/whiteboard interview features, and the per-surface UI simplification plan. That document supersedes conflicting older voice deferrals below. It records planning and checks, not implementation of those additions.
+
+Commercial follow-up: the [commercial-launch plan](commercial-launch-plan.md) adds paid accounts/licenses, revocable tester grants, institutional seats and the small online commercial service plus download/pricing/legal site. Its commercial activation contract supersedes older no-account target wording; the existing app still has no such implemented commercial gate. This session is documentation only.
+
 Implementation update (2026-11-10): the root application now implements the connected expansion flows described in [mvp-status.md](mvp-status.md). That status distinguishes working behavior from remaining calibration/integration gates; the proposal text below retains its historical design context.
 
 Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
@@ -82,7 +86,7 @@ Acceptance: failed attempts are never marked passed; unknowns are separate from 
 
 Generate questions and adaptive follow-ups from selected skills, project decisions and/or reviewed JD requirements. Sessions can start without a JD. Adapt within declared scope, preserve issued questions/criteria and recorded assistance, and connect eligible feedback to skill history and roadmap tasks. Preparation uses available time and learning history. Text comes first; current saved generic review prompts do not satisfy the dynamic/evaluated target.
 
-Acceptance: retain session state and feedback; reveal coaching/hints only in an appropriate mode and mark assistance; link follow-up tasks to specific gaps. Separate technical understanding from answer clarity. Never fabricate personal accomplishments. Voice is a later option.
+Acceptance: retain session state and feedback; reveal coaching/hints only in an appropriate mode and mark assistance; link follow-up tasks to specific gaps. Separate technical understanding from answer clarity. Never fabricate personal accomplishments. The 2026-11-13 target additionally requires live voice/video, captions and fallback, interruptible turns, a coding workspace with separately isolated execution, and whiteboarding with version-bound feedback; delivery is staged in the production-readiness plan.
 
 ## F09 — Agent invocation and MCP access
 
@@ -103,6 +107,22 @@ Support multiple goals and editable/versioned roadmaps, pause/resume, milestones
 Sources include selected local project directories, any number of added resumes and supported GitHub/GitLab/LeetCode/LinkedIn inputs. Use bounded imports/pagination/quotas without a one-source or latest-resume-only product rule. Preserve source versions/locators, extractor provenance, user corrections, conflicts and source eligibility. Retrieve only relevant authorized context per action; every source need not be included in every prompt. Source deletion revokes retrieval and invalidates derived chunks, summaries and pending work. Resume building/improvement is deferred.
 
 ## Cross-cutting behavior
+
+### F12 — Commercial accounts and revocable local licenses
+
+Paid local app, managed account login, fresh online authorization at every distributed launch, bounded running-session authority and revocation, device management, founder MFA/audit and protected public release configuration. Enforce through shared local services/jobs/MCP while preserving narrow local recovery/export. Test grants use the same paths with explicit expiry/reason. No public free tier or licensed-content upload is implied. Full contracts and acceptance: commercial-launch plan sections 4, 6 and 11.
+
+### F13 — University/company purchasing and seats
+
+Institutional purchaser, billing contact, seat admin and learner roles; paid pools, named assignments/releases, concurrency-safe caps and independent device limits. No admin access to private learner history/projects by default. Handle reassignment, expiry/renewal/downgrade and independent personal licenses. See commercial-launch plan section 5.
+
+### F14 — Pricing and payment lifecycle
+
+Approved versioned offer, server-owned checkout/order, verified payment events, idempotency/reconciliation, receipt/refund/chargeback/renewal and institutional quote/invoice support. Placeholder prices/currencies/terms are drafts; real sales remain disabled until approved/configured. See commercial-launch plan section 7.
+
+### F15 — Download-led commercial website and release operations
+
+Separate simple landing page, truthful feature/support claims, pricing, account/devices/seats, verified versioned downloads and setup/changelog/support/Terms/Privacy/Refunds/security content. No learner workspace or private API mounted publicly. Real commercial tester packages and public releases pass the applicable launch checklist; unsigned/unsupported/unverified platforms are disclosed. See commercial-launch plan sections 8–14.
 
 Every page has useful loading, empty, error, retry, and offline/unavailable states as applicable. Long work continues durably outside the view and is recoverable after restart. Plan adoption is explicit. The same rules apply through app, jobs, and MCP.
 

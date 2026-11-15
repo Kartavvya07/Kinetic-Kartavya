@@ -53,7 +53,7 @@ const output = await packager({
   name: "Kynetic",
   platform: "linux",
   arch: "x64",
-  electronVersion: "45.2.3",
+  electronVersion: manifest.devDependencies.electron,
   asar: false,
   overwrite: true,
   prune: false,

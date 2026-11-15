@@ -33,10 +33,17 @@ try {
   }, project);
   const page = await application.firstWindow();
   await expect(
-    page.getByRole("heading", { name: "Name your workspace", exact: true }),
+    page.getByRole("heading", {
+      name: "Your learning, on this device",
+      exact: true,
+    }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Start with your experience" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Finish setup", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Projects", exact: true }),
   ).toBeVisible();

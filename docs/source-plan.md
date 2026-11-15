@@ -1,5 +1,19 @@
 # Requirement traceability and selective reuse
 
+## Implementation checkpoint — 2026-11-14
+
+The topic contracts, source-owned definition projection, validation, UI, GitLab configuration and regression tests are fresh root-app code, reusing the existing plan JSON, services, controls and fixtures. No new code/assets were copied from `implementation/` or Trove, and neither reference checkout was modified/launched. Trove's read-only review reconfirmed HEAD `ef17062f8454f34c02aa641d7de725f0a23dc2d4` with pre-existing working-tree edits. Its licensing/release patterns remain reference material, not Kynetic functionality or security certification; its optional sharing pipeline is not adopted.
+
+Inspected Trove source hashes (SHA-256; exact bytes, including working-tree state):
+
+| Path relative to Trove | SHA-256 |
+| --- | --- |
+| `docs/sales-readiness-plan.md` | `a4cfb1c8cd8d30a600edc0f90e18dfc10ebc03bf1a892f08fe2d0067ca020fde` |
+| `commercial/contracts.ts` | `fe8dfc548e08c833506b7c4d510982c21482bd861ff475a42d59b9314ba57f06` |
+| `commercial/release-config.mjs` | `dca74dcef643f873f738416213b8bd0d2a9b47e386e0f7a75926dc25a63ddaf3` |
+| `lib/licensing.ts` | `da453253cd60434b5ff842856bd129194e6cbb007e7c32c921d540b75c45f315` |
+| `desktop/licensing.cjs` | `93c4a92ed2ea894792d744482940d6dee56d92e566d39153002b12124e5313d1` |
+
 ## Current source of truth
 
 The latest user instructions replace the previous broad cloud-first plan with a fresh local learning and interview-preparation app. The current docs are self-contained; no prior chat, downloaded PDF, or running prototype is needed to understand the target.

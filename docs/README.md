@@ -1,6 +1,12 @@
 # Documentation index
 
+Implementation resumed (2026-11-14): the user requested execution of `implementation-prompt.md`. [release-validation.md](release-validation.md) records the first baseline/topic implementation checkpoint and remaining product/commercial gates. Earlier references to “this session is documentation only” describe the 2026-11-13 planning session, not the new build authorization. No commercial deployment or public sales are claimed.
+
 Baseline: 2026-11-07; expanded implementation: 2026-11-10. These documents define the local product. A first fresh MVP now exists; [mvp-status.md](mvp-status.md) distinguishes implemented behavior from the full planned product and lists remaining work.
+
+Latest planning update (2026-11-13): [production-readiness-plan.md](production-readiness-plan.md) audits the fresh app against the expanded source/module/assessment/career product, adds voice/video interviews with coding/whiteboarding to the target, and specifies a minimal UI for each flow. It is a plan, not a claim that the new features or UI changes have shipped.
+
+Commercial follow-up: [commercial-launch-plan.md](commercial-launch-plan.md) adds the paid local-app model for individuals, universities and companies, revocable tester grants, accounts/devices/seats, minimal online licensing/payment infrastructure and a simple download/pricing/legal site. [implementation-prompt.md](implementation-prompt.md) is the separate new-session build prompt. Current-session scope is documentation only; filler seller/pricing details must be replaced before launch.
 
 ## Read order for a new build session
 
@@ -16,7 +22,11 @@ Baseline: 2026-11-07; expanded implementation: 2026-11-10. These documents defin
 
 | File                                                             | Purpose                                                                                                                                                                   |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [release-validation.md](release-validation.md) | Current implementation checkpoint, reproducible commands, actual qualification evidence and remaining commercial/product gates |
 | [mvp-status.md](mvp-status.md)                                   | Implemented MVP, actual checks, limitations and next iterations                                                                                                           |
+| [production-readiness-plan.md](production-readiness-plan.md)     | 2026-11-13 implementation audit, required backlog, production gates, per-feature UI plan and optional product improvements                                               |
+| [commercial-launch-plan.md](commercial-launch-plan.md)         | Paid local launch, Trove reference, accounts/licensing, institutional seats, billing, landing/download/legal site and mandatory launch checklist                         |
+| [implementation-prompt.md](implementation-prompt.md)           | Copyable prompt for a new session to implement the product and commercial launch plans                                                                                  |
 | [product-expansion-proposal.md](product-expansion-proposal.md)   | 2026-11-09 direction: multiple roadmaps, task-based Today, app agent, optional profile sources, assessment and career extensions; confirmed requirements versus proposals |
 | [product.md](product.md)                                         | Audience, module learning, JD/interview workflows, scope, success measures                                                                                                |
 | [features.md](features.md)                                       | Page inventory, nested views, feature behavior and acceptance                                                                                                             |

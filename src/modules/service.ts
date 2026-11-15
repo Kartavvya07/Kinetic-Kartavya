@@ -5,7 +5,8 @@ import { Resources } from "./resources";
 import { Sources } from "./sources";
 import { Documents } from "./documents";
 import { Planner } from "./planner";
-import { topics, questions, catalogReview } from "../../resources/catalog";
+import { questions, catalogReview } from "../../resources/catalog";
+import { Topics } from "./topics";
 import { Store, id, now, json } from "../server/db";
 import { DomainError, capture, projectRoot, digest } from "../server/files";
 import type { Operation } from "./contracts";
@@ -29,6 +30,7 @@ import type {
 } from "./types";
 
 export class LearningService {
+  topics: Topics;
   planner: Planner;
   sources: Sources;
   documents: Documents;
@@ -37,6 +39,7 @@ export class LearningService {
   conversations: Conversations;
   cancelDocumentRun?: (runId: string) => void;
   constructor(readonly store: Store) {
+    this.topics = new Topics(store);
     this.planner = new Planner(store, this);
     this.sources = new Sources(store, this);
     this.documents = new Documents(store, this);
@@ -119,39 +122,18 @@ export class LearningService {
       );
   }
   validateTopics(selected: PlanTopic[]) {
-    if (new Set(selected.map((t) => t.id)).size !== selected.length)
-      throw new DomainError("Topics must be unique.");
-    for (const topic of selected)
-      for (const prerequisite of this.must(
-        topics.find((t) => t.id === topic.id),
-      ).prerequisites)
-        if (!selected.some((t) => t.id === prerequisite))
-          throw new DomainError(`Include prerequisite: ${prerequisite}.`);
-    const visited = new Set<string>(),
-      visiting = new Set<string>();
-    const visit = (key: string) => {
-      if (visiting.has(key))
-        throw new DomainError("Topic prerequisites contain a cycle.");
-      if (visited.has(key)) return;
-      visiting.add(key);
-      for (const dep of this.must(topics.find((t) => t.id === key))
-        .prerequisites)
-        visit(dep);
-      visiting.delete(key);
-      visited.add(key);
-    };
-    selected.forEach((t) => visit(t.id));
+    return this.topics.validate(selected);
   }
   propose(
     moduleId: string,
     revision: number,
     selected: PlanTopic[],
-    provenance = "User-selected reviewed catalog",
+    provenance = "User-selected topic proposal; custom criteria are ungraded",
   ) {
     const m = this.module(moduleId);
     this.active(m);
     this.revision(m.revision, revision);
-    this.validateTopics(selected);
+    selected = this.validateTopics(selected);
     if (!m.snapshot_id) throw new DomainError("Capture context first.");
     const planId = id();
     const version = this.store.one<{ n: number }>(
@@ -495,6 +477,10 @@ export class LearningService {
         const p = this.plan(input.planId);
         if (!json<PlanTopic[]>(p.topics).some((t) => t.id === input.resourceId))
           throw new DomainError("Resource is outside this plan.");
+        if (input.read && !this.topics.get(input.resourceId).url)
+          throw new DomainError(
+            "This topic has no reviewed resource to mark as read. You can still save a note.",
+          );
         s.run(
           "INSERT OR REPLACE INTO progress VALUES (?,?,?,?)",
           p.id,
@@ -518,16 +504,21 @@ export class LearningService {
         const assigned = questions.filter((q) =>
           selected.some((t) => t.id === q.topic),
         );
-        const first = selected[0];
-        assigned.push({
-          id: `explain-${first.id}`,
-          version: 1,
-          topic: first.id,
-          type: "explanation",
-          prompt: `For ${m.name}, explain one decision involving ${this.must(topics.find((t) => t.id === first.id)).title}. Describe a failure case and a change you would make. No code will be executed.`,
-          criterion:
-            "Explain the decision, failure case, tradeoff and a concrete change using your selected module.",
-        });
+        const explanations = selected.filter(
+          (t) => !questions.some((q) => q.topic === t.id),
+        );
+        if (!explanations.length) explanations.push(selected[0]);
+        for (const topic of explanations)
+          assigned.push({
+            id: `explain-${topic.id}`,
+            version: 1,
+            topic: topic.id,
+            type: "explanation",
+            prompt: `For ${m.name}, explain one decision involving ${this.topics.get(topic.id).title}. Describe a failure case and a change you would make. No code will be executed.`,
+            criterion: questions.some((q) => q.topic === topic.id)
+              ? "Explain the decision, failure case, tradeoff and a concrete change using your selected module."
+              : this.topics.get(topic.id).criterion,
+          });
         const seen = s.one("SELECT id FROM sessions WHERE plan_id=?", p.id);
         const sessionId = id(),
           mode =
@@ -713,6 +704,7 @@ export class LearningService {
           );
           if (job.description.slice(req.start, req.end) !== req.text)
             throw new DomainError("Requirement source span is invalid.");
+          if (edit.topic) this.topics.get(edit.topic);
           Object.assign(req, {
             topic: edit.topic,
             skill: edit.skill?.toLowerCase() || edit.topic || null,
@@ -1084,21 +1076,19 @@ export class LearningService {
   }
   skillInventory() {
     const entries = new Map(
-      this.sources
-        .skills()
-        .map((s) => [
-          s.name,
-          {
-            ...s,
-            artifactContexts: [] as {
-              moduleId: string;
-              projectId: string;
-              module: string;
-              snapshotId: string | null;
-              relevance: string;
-            }[],
-          },
-        ]),
+      this.sources.skills().map((s) => [
+        s.name,
+        {
+          ...s,
+          artifactContexts: [] as {
+            moduleId: string;
+            projectId: string;
+            module: string;
+            snapshotId: string | null;
+            relevance: string;
+          }[],
+        },
+      ]),
     );
     const ensure = (name: string) => {
       const key = name.toLowerCase();
@@ -1226,7 +1216,7 @@ export class LearningService {
       submissions: s.all<Submission>(
         "SELECT * FROM submissions ORDER BY created DESC LIMIT 100",
       ),
-      topics,
+      topics: this.topics.list(),
       catalogReview,
     };
   }
@@ -1297,9 +1287,13 @@ export class LearningService {
     if (tool === "get_module_resources")
       return {
         resources: plan
-          ? topics.filter((t) =>
-              json<PlanTopic[]>(plan.topics).some((p) => p.id === t.id),
-            )
+          ? this.topics
+              .list()
+              .filter(
+                (t) =>
+                  t.url &&
+                  json<PlanTopic[]>(plan.topics).some((p) => p.id === t.id),
+              )
           : [],
         catalogReview,
       };

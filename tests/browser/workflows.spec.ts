@@ -1605,7 +1605,9 @@ test("agent welcome shows recent chats, opens history, and handles empty history
   await expect(page.getByRole("link", { name: "Agent settings" })).toHaveCount(
     0,
   );
-  await expect(page.getByText("Loading models…", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Loading models…", { exact: true })).toHaveCount(
+    0,
+  );
   for (const width of [1340, 768, 390]) {
     await page.setViewportSize({ width, height: 890 });
     await expectNoHorizontalOverflow(page);
@@ -2372,4 +2374,159 @@ test("Today empty state leads directly to goal creation with compact tabs", asyn
     page.getByRole("heading", { name: "Learn dependable queues", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("New roadmap title")).toHaveCount(0);
+});
+
+test("unfamiliar module topics require review and stay ungraded without invented resources", async ({
+  page,
+}) => {
+  const topicRoot = join(directory, "topic-project");
+  mkdirSync(topicRoot);
+  writeFileSync(
+    join(topicRoot, "cache.ts"),
+    "export const cache = new Map();\n",
+  );
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  async function action(data: Record<string, unknown>) {
+    const response = await page.request.post(
+      `${connection.origin}/api/action`,
+      {
+        headers: { origin: connection.origin },
+        data,
+      },
+    );
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }
+  await action({
+    op: "setup",
+    name: "Synthetic topic review",
+    defaultAgent: "none",
+  });
+  const project = await action({
+    op: "project.add",
+    name: "Cache fixture",
+    root: topicRoot,
+    purpose: "Review stale reads",
+  });
+  const module = await action({
+    op: "module.add",
+    projectId: project.id,
+    name: "Cache layer",
+    purpose: "Invalidate stale cache entries",
+    paths: ["cache.ts"],
+  });
+  await page.goto(
+    `${connection.origin}/projects/${project.id}/modules/${module.id}`,
+  );
+  await page
+    .getByRole("button", { name: "Choose topics", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Add a topic", { exact: true }).click();
+  await dialog
+    .getByLabel("Topic name", { exact: true })
+    .fill("Cache invalidation");
+  await dialog
+    .getByLabel("Description and module relevance")
+    .fill("Keep cached values consistent with writes in this module.");
+  await dialog
+    .getByLabel("What should you be able to explain?")
+    .fill(
+      "Explain when a stale read can happen and how this module invalidates it.",
+    );
+  await dialog
+    .getByLabel("Other names (comma-separated, optional)")
+    .fill("cache freshness");
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `test-results/custom-topic-form-${width}.png`);
+  }
+  await dialog
+    .getByRole("button", { name: "Propose selected topics for review" })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  const proposal = page
+    .locator(".proposal")
+    .filter({ hasText: "Cache invalidation" });
+  await expect(proposal).toContainText("Ungraded explanation practice");
+  await expect(proposal).toContainText("Explain when a stale read can happen");
+  await capture(page, "test-results/custom-topic-proposal-mobile.png");
+  await proposal.getByRole("button", { name: /Adopt/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(proposal).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", {
+      name: "Cache invalidation",
+      exact: true,
+      level: 3,
+    }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Resources", exact: true }).click();
+  await expect(
+    page.getByText(/No reviewed resource is linked yet/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open resource", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Practise module topics" }),
+  ).toBeEnabled();
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `test-results/custom-topic-resource-${width}.png`);
+  }
+  await page.getByRole("button", { name: "Practise module topics" }).click();
+  await expect(page).toHaveURL(/\/assessments\/[a-f0-9-]+$/);
+  const session = { id: new URL(page.url()).pathname.split("/").at(-1)! };
+  const state = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  const question = state.sessions.find(
+    (s: { id: string }) => s.id === session.id,
+  ).questions[0];
+  await action({
+    op: "assessment.submit",
+    sessionId: session.id,
+    key: session.id,
+    assistance: "none",
+    answers: [
+      {
+        questionId: question.id,
+        version: 1,
+        value:
+          "Cache entries need invalidation after a write. This explanation still needs review.",
+      },
+    ],
+  });
+  await page.goto(`${connection.origin}/assessments/${session.id}`);
+  await expect(
+    page.getByText(/No automatic conceptual grade has been awarded/).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open selected section", exact: true }),
+  ).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/custom-topic-feedback-mobile.png");
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Your feedback", exact: true }),
+  ).toBeVisible();
+  await page.goto(`${connection.origin}/skills`);
+  await page
+    .getByRole("textbox", { name: "Search skills" })
+    .fill("Cache invalidation");
+  const skill = page.locator(".skill-card").filter({
+    has: page.getByRole("heading", {
+      name: "Cache invalidation",
+      exact: true,
+    }),
+  });
+  await expect(skill).toContainText("Score: not assessed");
+  await expect(
+    skill.getByRole("link", { name: "Open module check" }),
+  ).toHaveAttribute("href", `/projects/${project.id}/modules/${module.id}`);
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/custom-topic-skills-mobile.png");
 });

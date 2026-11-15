@@ -1,19 +1,9 @@
 import { z } from "zod";
 import { expansionOperations } from "./expansion-contracts";
-export const topicId = z.enum([
-  "http",
-  "csrf",
-  "typescript",
-  "retries",
-  "idempotency",
-  "sql",
-]);
+import { topicId, topicList } from "./topics";
+export { topicId, topicList } from "./topics";
 const text = (max = 1000) => z.string().trim().min(1).max(max);
 const uuid = z.string().uuid();
-export const topicList = z
-  .array(z.object({ id: topicId, relevance: text(1000) }).strict())
-  .min(1)
-  .max(6);
 export const permissions = z
   .array(
     z.enum([
@@ -191,7 +181,7 @@ export const operations = z.discriminatedUnion("op", [
             .strict(),
         )
         .min(1)
-        .max(10),
+        .max(25),
     })
     .strict(),
   z

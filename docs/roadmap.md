@@ -1,5 +1,11 @@
 # Fresh local app delivery roadmap
 
+2026-11-14 implementation checkpoint: [release-validation.md](release-validation.md) records reproducible-baseline work and extensible reviewed module topics. The next product dependencies are claim extraction/review and module discovery; complete production/commercial exit gates remain open. Earlier documentation-only restrictions describe their planning session and are superseded by the current explicit build request.
+
+Latest delivery plan (2026-11-13): [production-readiness-plan.md](production-readiness-plan.md) provides the current audit and ordered exit gates for source ingestion, automatic modules, broader assessed understanding, recommendations and live voice/video interviews with coding/whiteboarding. It supersedes conflicting deferrals below. The earlier phases/results remain implementation history, not completion of the expanded target.
+
+The [commercial-launch plan](commercial-launch-plan.md) is a required parallel launch track: paid local distribution, managed accounts, revocable individual/test/institution licenses, seats, billing and the download/pricing/legal site. Its delivery order and launch checklist govern commercial release readiness. Use [implementation-prompt.md](implementation-prompt.md) in a new session to implement both plans; this planning session makes no code/provisioning/release claim.
+
 The earlier explicit build request activated the baseline phases below. A fresh local MVP exists; [mvp-status.md](mvp-status.md) records actual checks. The latest 2026-11-09 feature specification expands the target; baseline phases do not imply the new features are implemented.
 
 Current state: phase 0 complete; phase 1 has a runnable/persisted browser app and tested Linux desktop feasibility package; phase 2 has the reviewed-catalog learning slice; phase 3 has Codex/Claude candidate invocation and tested SDK MCP, with agent/client compatibility work remaining; phase 4 has manual reviewed JD/preparation/text practice; phase 5 has initial security/deletion/backup checks but is not release-complete.
@@ -64,7 +70,7 @@ Exit: packaged app installs/runs/restarts on the tested platform; the two main w
 
 ## Later, separate scope
 
-Optional automatic project watching, standalone product CLI, voice interviews, cloud sync/accounts, additional domains, teams, billing and public sharing require separate scope. The 2026-11-10 request supersedes visual-redesign deferral; theme switching remains deferred; current connector, retrieval, multi-roadmap and adaptive-question requirements above are not deferred merely because the earlier baseline was narrower.
+Optional automatic project watching, standalone product CLI, cloud sync/accounts, additional domains, teams, billing and public sharing require separate scope. Voice/video interviews with coding/whiteboarding joined the planned target on 2026-11-13; see the production-readiness plan for implementation and release gates. The 2026-11-10 request supersedes visual-redesign deferral; theme switching remains deferred; current connector, retrieval and adaptive-question requirements above are not deferred merely because the earlier baseline was narrower. The 2026-11-11 single-pathway decision supersedes older multiple-roadmaps-per-goal proposals.
 
 ## Dependency principles
 

@@ -20,6 +20,8 @@ try {
     desktopSmoke?: boolean;
     node?: string;
     title?: string;
+    runtime?: string;
+    electron?: string;
   };
   if (
     !result.desktopSmoke ||
@@ -36,6 +38,9 @@ try {
   if (metadata) throw new Error("Runtime metadata was not cleaned up.");
   console.log(
     "Packaged Linux launch, SQLite persistence, renderer isolation and shutdown: passed.",
+  );
+  console.log(
+    `Runtime: Node ${result.runtime}; Electron ${result.electron}; ${process.platform} ${process.arch}.`,
   );
 } finally {
   await rm(directory, { recursive: true, force: true });

@@ -18,8 +18,15 @@ export function SkillsPage() {
   const { s } = useWorkspace();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("Your skills");
+  const topicNames = new Map(
+    s.topics
+      .filter((topic) => !topic.url)
+      .map((topic) => [topic.id, topic.title]),
+  );
   const skills = s.profileSkills.filter((skill) =>
-    skill.name.toLowerCase().includes(search.toLowerCase()),
+    (topicNames.get(skill.name) || skill.name)
+      .toLowerCase()
+      .includes(search.toLowerCase()),
   );
   const results = s.adaptiveSessions.filter((se) => se.summary);
   return (
@@ -59,6 +66,10 @@ export function SkillsPage() {
           {skills.length ? (
             <div className="skills-grid">
               {skills.map((skill) => {
+                const customTopic = s.topics.find(
+                  (topic) => topic.id === skill.name && !topic.url,
+                );
+                const context = skill.artifactContexts[0];
                 const assessed = results.filter((se) =>
                   se.skills.includes(skill.name),
                 );
@@ -70,7 +81,7 @@ export function SkillsPage() {
                         {skill.conflict ? "Conflicting claims" : skill.status}
                       </span>
                     </div>
-                    <h2>{skill.name}</h2>
+                    <h2>{topicNames.get(skill.name) || skill.name}</h2>
                     <p>
                       {skill.claims.length} source claims
                       {skill.duplicates
@@ -121,9 +132,15 @@ export function SkillsPage() {
                     </details>
                     <Link
                       className="skill-card-action"
-                      href={`/quiz?skill=${encodeURIComponent(skill.name)}`}
+                      href={
+                        customTopic && context
+                          ? `/projects/${context.projectId}/modules/${context.moduleId}`
+                          : `/quiz?skill=${encodeURIComponent(skill.name)}`
+                      }
                     >
-                      Start assessment
+                      {customTopic && context
+                        ? "Open module check"
+                        : "Start assessment"}
                       <Icon name="arrow" size={15} />
                     </Link>
                   </section>

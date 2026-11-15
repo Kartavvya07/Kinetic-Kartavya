@@ -1,5 +1,7 @@
 # Kynetic interface
 
+Topic extension (2026-11-14): retain the existing module plan dialog and add a secondary Add a topic disclosure with name, relevance, explanation criterion, optional aliases and explicitly labelled Requires prerequisites. New definitions appear in review with their criterion and prerequisite context; only adoption adds them to the topic inventory. Custom-only resource views omit the catalog's dated review banner, show the missing-resource state and start practice against the module's saved criteria. Skills uses the custom topic name and a module-check link, keeping internal identities out of the learning UI. Custom explanation feedback stays visibly ungraded and has no fabricated resource link. Existing Today, Documents, Agent and goal simplifications remain intact.
+
 The 2026-11-10 redesign is an **Operate** surface: a working learning workspace. The user's Linear reference pins the charcoal aesthetic; the LMS references inform learning cards and the overview. This replaces the earlier sage interface and the earlier decision to defer visual redesign. Theme switching remains outside this change.
 
 ## Navigation and product structure

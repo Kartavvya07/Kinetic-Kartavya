@@ -1,5 +1,7 @@
 # Services, installed agents, and MCP
 
+Implementation update (2026-11-14): `plan.propose` accepts 1–24 stable topic IDs with optional version-1 definitions; unfamiliar IDs require definitions. Shared validation enforces identity, bounds, prerequisites/cycles and definition immutability; `plan.adopt` rechecks inside its transaction. New definitions remain proposals until adoption. `assessment.submit` accepts up to 25 issued answers to support larger maps; new topic explanations remain ungradable. `job.review` accepts only known adopted/catalog topic mappings. `resource.save` can save notes for new topics but cannot mark a nonexistent resource read. MCP permissions are unchanged: learning context includes adopted definitions, and module-resource reads contain actual linked references only. Existing issued sessions/IDs remain compatible. See [release-validation.md](release-validation.md).
+
 Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
 These are planned contracts, not implemented endpoints. Native adapters use the installed tools' supported interfaces, checked against their current help and official documentation before implementation.

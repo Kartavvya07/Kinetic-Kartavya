@@ -279,14 +279,61 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
       <ActionForm
         label="Propose selected topics for review"
         submit={async (f) => {
+          const added: PlanTopic[] = [];
+          const title = value(f, "new-topic-title");
+          if (
+            !title &&
+            [
+              "new-topic-description",
+              "new-topic-criterion",
+              "new-topic-aliases",
+            ].some((key) => value(f, key))
+          )
+            throw new Error("Add a name for your new topic.");
+          const prerequisiteIds = f
+            .getAll("new-topic-prerequisite")
+            .map(String);
+          if (title) {
+            const description = value(f, "new-topic-description");
+            const criterion = value(f, "new-topic-criterion");
+            if (!description || !criterion)
+              throw new Error(
+                "Add a description and check criterion for your new topic.",
+              );
+            added.push({
+              id: `topic-${crypto.randomUUID()}`,
+              relevance: description,
+              definition: {
+                version: 1,
+                title,
+                description,
+                criterion,
+                domain: "software",
+                aliases: value(f, "new-topic-aliases")
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                prerequisites: prerequisiteIds,
+              },
+            });
+          }
+          const ids = [
+            ...new Set([
+              ...f.getAll("topics").map(String),
+              ...(title ? prerequisiteIds : []),
+            ]),
+          ];
           const result = await act({
             op: "plan.propose",
             moduleId: m.id,
             revision: m.revision,
-            topics: f.getAll("topics").map((id) => ({
-              id: String(id) as TopicId,
-              relevance: value(f, `reason-${id}`),
-            })),
+            topics: [
+              ...ids.map((id) => ({
+                id,
+                relevance: value(f, `reason-${id}`),
+              })),
+              ...added,
+            ],
           });
           if (result) setDialog(null);
         }}
@@ -316,6 +363,52 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
             />
           </fieldset>
         ))}
+        <details>
+          <summary>Add a topic</summary>
+          <p>
+            New topics require review. Their check criteria support ungraded
+            explanation practice.
+          </p>
+          <Field
+            name="new-topic-title"
+            label="Topic name"
+            max={80}
+            required={false}
+          />
+          <Field
+            name="new-topic-description"
+            label="Description and module relevance"
+            multiline
+            max={1000}
+            required={false}
+          />
+          <Field
+            name="new-topic-criterion"
+            label="What should you be able to explain?"
+            multiline
+            max={1000}
+            required={false}
+          />
+          <Field
+            name="new-topic-aliases"
+            label="Other names (comma-separated, optional)"
+            max={1000}
+            required={false}
+          />
+          <fieldset>
+            <legend>Prerequisites (optional)</legend>
+            {s.topics.map((t) => (
+              <label key={t.id}>
+                <input
+                  type="checkbox"
+                  name="new-topic-prerequisite"
+                  value={t.id}
+                />
+                Requires {t.title}
+              </label>
+            ))}
+          </fieldset>
+        </details>
       </ActionForm>
     );
   }
@@ -323,6 +416,29 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
     const topic = s.topics.find((t) => t.id === topicId)!,
       progress = s.progress.find(
         (p) => p.plan_id === plan?.id && p.resource_id === topicId,
+      );
+    if (!topic.url)
+      return (
+        <article className="panel resource-card">
+          <h2>{topic.title}</h2>
+          <p>No reviewed resource is linked yet. {topic.criterion}</p>
+          <button
+            className="button secondary"
+            disabled={busy || !m.fresh}
+            onClick={() =>
+              void act(
+                {
+                  op: "assessment.issue",
+                  moduleId: m.id,
+                  mode: "practice",
+                },
+                (result) => `/assessments/${result.id}`,
+              )
+            }
+          >
+            Practise module topics
+          </button>
+        </article>
       );
     return (
       <article className="panel resource-card">
@@ -486,9 +602,8 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
               <div className="panel">
                 <h3>Start with the concepts this module needs</h3>
                 <p>
-                  Select from the reviewed catalog, explain the relevance, then
-                  adopt a proposal. An installed agent can also suggest catalog
-                  topics.
+                  Choose relevant topics or add your own, then review the
+                  proposal. An installed agent can also suggest topic maps.
                 </p>
                 <button className="secondary" onClick={() => setDialog("plan")}>
                   Choose topics manually
@@ -503,9 +618,20 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
                   {parse<PlanTopic[]>(p.topics).map((t) => (
                     <li key={t.id}>
                       <strong>
-                        {s.topics.find((topic) => topic.id === t.id)?.title}
+                        {t.definition?.title ||
+                          s.topics.find((topic) => topic.id === t.id)?.title}
                       </strong>{" "}
                       — {t.relevance}
+                      {t.definition && (
+                        <p>
+                          {t.definition.description} Check:{" "}
+                          {t.definition.criterion}.
+                          {t.definition.prerequisites.length
+                            ? ` Prerequisites: ${t.definition.prerequisites.map((id) => parse<PlanTopic[]>(p.topics).find((t) => t.id === id)?.definition?.title || s.topics.find((t) => t.id === id)?.title || id).join(", ")}.`
+                            : ""}{" "}
+                          Ungraded explanation practice.
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -599,10 +725,14 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
       ) : tab === "Resources" ? (
         <>
           <h2 className="section-heading">Selected resource sections</h2>
-          <p className="muted">
-            Reviewed public references · Checked {s.catalogReview.date} ·{" "}
-            {s.catalogReview.effort}
-          </p>
+          {selected.some(
+            (t) => s.topics.find((topic) => topic.id === t.id)?.url,
+          ) && (
+            <p className="muted">
+              Reviewed public references · Checked {s.catalogReview.date} ·{" "}
+              {s.catalogReview.effort}
+            </p>
+          )}
           {selected.map((t) => (
             <ResourceCard key={t.id} topicId={t.id} />
           ))}
@@ -747,7 +877,7 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
                 <label htmlFor="kind">Task</label>
                 <Select id="kind" name="kind">
                   <option value="guidance">Explain this module</option>
-                  <option value="topics">Propose catalog topics</option>
+                  <option value="topics">Propose module topics</option>
                 </Select>
               </div>
             </div>
@@ -1190,18 +1320,21 @@ export function AssessmentPage({ sessionId }: { sessionId: string }) {
             <h2>A useful next step</h2>
             <h3>{topic?.title}</h3>
             <p>
-              Review the selected section, then explain its relevance to your
-              module.
+              {topic?.url
+                ? "Review the selected section, then explain its relevance to your module."
+                : "Use the check criterion to revisit your explanation. No automatic conceptual grade has been awarded."}
             </p>
-            <a
-              className="button"
-              href={topic?.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open selected section
-              <Icon name="external" size={18} />
-            </a>
+            {topic?.url && (
+              <a
+                className="button"
+                href={topic?.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open selected section
+                <Icon name="external" size={18} />
+              </a>
+            )}
           </section>
           {attempt && (
             <section className="panel">

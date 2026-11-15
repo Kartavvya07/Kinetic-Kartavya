@@ -1,5 +1,9 @@
 # Development and build handoff
 
+Implementation resumed 2026-11-14: [release-validation.md](release-validation.md) records the reproducible-baseline/topic slice and actual current qualification boundaries. `pnpm verify` builds first (generating Next types), then runs typecheck, lint, service tests and production-browser checks. `pnpm test:assessment` runs the bounded Python semantic regression harness, not conceptual-grading calibration. The root pnpm lockfile is canonical; the competing Bun lockfile is removed. `.gitlab-ci.yml` adds automatic application checks and a separate manual Linux desktop job requiring the documented sandbox-capable runner. Its remote execution is not yet verified.
+
+`pnpm package` currently produces an **engineering-only, unlicensed directory bundle** for isolated local checks. It is not an authorized tester/customer distribution until commercial enforcement, real service configuration and the mandatory launch gates are implemented and verified. The packaged picker check now follows the current three-step setup.
+
 ## Current repository state
 
 The fresh root app is implemented. [mvp-status.md](mvp-status.md) is the current handoff; the later sections retain the target workflow and release checks. `implementation/` is still an unchanged reference checkout. The explicit build request authorized local scaffold, dependencies, migrations, synthetic fixtures and local checks. Cloud setup/publishing remains outside scope.

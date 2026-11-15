@@ -4,6 +4,12 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 30000,
-  use: { headless: true, viewport: { width: 1280, height: 900 } },
+  globalTimeout: 600000,
+  forbidOnly: !!process.env.CI,
+  use: {
+    headless: true,
+    viewport: { width: 1280, height: 900 },
+    trace: "retain-on-failure",
+  },
   reporter: "list",
 });

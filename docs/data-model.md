@@ -1,5 +1,9 @@
 # Proposed local data model
 
+## Extensible topic records — 2026-11-14
+
+`plans.topics` retains the original `{ id, relevance }` catalog shape and optionally embeds a custom `definition: { version: 1, title, description, domain, aliases, prerequisites, criterion }`. Normalization stores lowercase unique aliases and sorted prerequisite IDs. Definitions and IDs are immutable once adopted; a conflicting concurrent proposal fails adoption. Only adopted/superseded source-owned plans contribute reusable topic records. Rejected/proposed definitions cannot become accepted topic inventory. Deleting a project cascades through these records; no new global private cache or destructive migration is introduced. A definition deliberately reused in another adopted plan belongs to that independent plan as well. Old question/attempt JSON retains its issued topic/criterion unchanged. Future definition-version upgrades remain a separate migration contract.
+
 Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
 Conceptual model for a fresh app, not a migration or a requirement to create every table before the first working slice. Default proposal: SQLite with reviewed migrations, foreign keys, transactional updates, and versioned JSON stored only where appropriate.

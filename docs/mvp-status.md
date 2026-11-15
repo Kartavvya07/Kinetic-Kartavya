@@ -1,3 +1,15 @@
+## Implementation started — 2026-11-14
+
+The explicit request to execute `implementation-prompt.md` resumes implementation. The first checkpoint adds canonical pnpm/GitLab checks, current desktop onboarding smokes and extensible reviewed module topics with immutable definitions, prerequisite validation, larger issued checks, history/JD/MCP compatibility and honest ungraded/missing-resource states. Skills displays custom topic names and retains a module-check path. Legacy IDs, questions, attempts and user documentation edits are preserved; no destructive database migration was needed.
+
+Actual checks: frozen install, build/bundle, TypeScript, ESLint, **58 service tests**, **14 production-browser workflows**, synthetic migration, Linux package/renderer/SQLite/shutdown and stubbed native-picker IPC smokes passed. Rendered desktop/tablet/phone captures were inspected. See [release-validation.md](release-validation.md) for files, commands, versions, artifacts and exact remaining gates. Remote CI, real changed-prompt agent runs, expert grading evaluation, account connectors, job discovery, live media/runner, commercial identity/licensing/billing and paid launch remain unfinished. The engineering package must not be distributed as a tester/customer build.
+
+## Production-readiness audit — 2026-11-13
+
+Commercial documentation follow-up: [commercial-launch-plan.md](commercial-launch-plan.md) specifies the paid local-app model, individual/institutional seats and revocable tester grants, accounts/payment/licensing, download/legal site and pre-launch placeholder checklist. [implementation-prompt.md](implementation-prompt.md) is the separate new-session handoff. Per the latest instruction, this remains documentation only: temporary source/dependency edits from this turn were removed. No commercial functionality, deployment, payment or website verification is claimed.
+
+See [production-readiness-plan.md](production-readiness-plan.md) for the consolidated source-checked feature inventory, new voice/video/coding/whiteboard target, production gates and per-feature UI plan. This was documentation work; no application features/UI were changed. Fresh checks in this checkout passed: all 53 service tests, strict TypeScript and ESLint. Build, browser, visual, packaged-app, live-agent, connector and media checks were not rerun. The dated sections below retain their own check scope; new target features are not implemented merely because they appear in the plan.
+
 ## Today and Documents control refinement — 2026-11-11
 
 The latest annotations remove the standalone learning-material finder and dialog, including the roadmap link into it. Documents now lists user-provided uploads/imports, excluding cached/discovered internet material. Discovery remains in the app/Agent service; saved sections, notes, resource data and supporting deep links are preserved. Old `?view=discover` links show the ordinary Documents page.

@@ -1,10 +1,18 @@
-export type TopicId =
-  | "http"
-  | "csrf"
-  | "typescript"
-  | "retries"
-  | "idempotency"
-  | "sql";
+export type TopicId = string;
+export type TopicDefinition = {
+  version: 1;
+  title: string;
+  description: string;
+  domain: string;
+  aliases: string[];
+  prerequisites: TopicId[];
+  criterion: string;
+};
+export type Topic = TopicDefinition & {
+  id: TopicId;
+  url: string | null;
+  section: string | null;
+};
 export type Project = {
   id: string;
   name: string;
@@ -32,7 +40,11 @@ export type Snapshot = {
   files: string;
   created: string;
 };
-export type PlanTopic = { id: TopicId; relevance: string };
+export type PlanTopic = {
+  id: TopicId;
+  relevance: string;
+  definition?: TopicDefinition;
+};
 export type Plan = {
   id: string;
   module_id: string;

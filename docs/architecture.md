@@ -1,5 +1,7 @@
 # Local application architecture
 
+Commercial target update (2026-11-13): add a separate minimal account/order/license/device/institution-seat control service and static sales/account website, while keeping learner data and ordinary agent execution local. The [commercial-launch plan](commercial-launch-plan.md) defines the proposed records, service boundaries, license enforcement, payment and deployment/recovery contracts. This supersedes older blanket deferral of all commercial accounts/billing; it does not adopt a cloud learning backend or claim implementation. Current work is documentation only.
+
 Implementation note (2026-11-07): [mvp-status.md](mvp-status.md) records the implemented subset, actual checks and limitations. The design below remains the full target; it is not a claim that every feature or release gate is complete.
 
 Status: design proposal for a fresh app, 2026-11-07. See decisions.md for authority and unresolved implementation choices.

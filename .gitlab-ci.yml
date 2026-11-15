@@ -1,0 +1,49 @@
+stages:
+  - verify
+  - desktop
+
+verify:
+  stage: verify
+  image: node:24-bookworm
+  timeout: 20 minutes
+  variables:
+    NEXT_TELEMETRY_DISABLED: "1"
+  script:
+    - node --version
+    - npm install --global pnpm@10.33.0
+    - pnpm install --frozen-lockfile
+    - pnpm exec playwright install --with-deps chromium
+    - pnpm verify
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - test-results/
+
+# Requires a non-root Linux x64 shell runner with a working Chromium sandbox,
+# display/Xvfb, Node 24 and pnpm 10.33.0. Never disable the sandbox to pass CI.
+# This is an engineering package check, not commercial release qualification.
+desktop-smoke:
+  stage: desktop
+  tags:
+    - kynetic-linux-desktop
+  when: manual
+  allow_failure: false
+  timeout: 20 minutes
+  variables:
+    NEXT_TELEMETRY_DISABLED: "1"
+  script:
+    - test "$(id -u)" -ne 0
+    - test "$(uname -m)" = x86_64
+    - node --version
+    - pnpm --version
+    - pnpm install --frozen-lockfile
+    - pnpm build
+    - pnpm package
+    - xvfb-run -a pnpm desktop:smoke
+    - xvfb-run -a pnpm desktop:picker-smoke
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - test-results/

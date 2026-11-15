@@ -58,7 +58,14 @@ app.whenReady().then(() => {
       const result = await window.webContents.executeJavaScript(
         "({node:typeof require, title:document.title})",
       );
-      console.log(JSON.stringify({ desktopSmoke: true, ...result }));
+      console.log(
+        JSON.stringify({
+          desktopSmoke: true,
+          ...result,
+          runtime: process.versions.node,
+          electron: process.versions.electron,
+        }),
+      );
       setTimeout(() => app.quit(), 1500);
     }
   });
