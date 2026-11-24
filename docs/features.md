@@ -20,7 +20,7 @@ The eight primary tabs and their order are confirmed: **Agent, Today, Projects, 
 | 2. Today                     | /today                                             | Actionable tasks, active roadmaps, goal completion, resume, blockers and chosen scheduling approach                                       |
 | 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Documents, Goals and Jobs; no separate project-progress tracker |
 | 4. Goals            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
-| 5. Jobs                      | /jobs and /jobs/{jobId}                            | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and later supplied discovery tool                        |
+| 5. Jobs                      | /jobs and /jobs/{jobId}                            | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and public job search                        |
 | 6. Skills                    | /skills and /skills/{topicId}                      | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history  |
 | 7. Quiz (assessment)         | /quiz and /quiz/{sessionId}                        | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry                    |
 | 8. Interview                 | /interview and /interview/{sessionId}              | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks                         |
@@ -60,6 +60,8 @@ Acceptance: no fabricated URLs; distinguish reviewed/reachable references from u
 
 ## F05 — Dynamic adaptive quizzes
 
+The Quiz page has separate launchers for skills, a current project module, and a reviewed job. Project quizzes use selected module files and adopted topics when available. Job quizzes use included requirements. A top-right History button opens searchable saved quiz sessions for resuming or reviewing.
+
 Generate questions from selected skills, project/module context and/or JD requirements. Support reviewed multiple-choice, explanations, output/debugging scenarios and descriptions of changes. Issue and bind each generated question and rubric to its session/context before accepting an answer; a skill-only assessment does not require a fake module. Adapt follow-ups from eligible prior answers and uncertain subtopics within the chosen basic/advanced scope. State purpose, effort, criteria and permitted help before starting. A basic Python claim tests basic language skills and yields an overall/subtopic score; advanced scope is optional and separate.
 
 Acceptance: validate answers by question type; accept only assigned questions; reject missing grading configuration; deduplicate retries; distinguish process failure from learner performance. Grading is criterion-based and can abstain. Empty or irrelevant text must not pass based on length or keywords. Do not run submitted code on the host.
@@ -74,11 +76,13 @@ Combine eligible information from all added resumes/sources, deduplicate overlap
 
 Acceptance: unknown is not numerical zero; source removal invalidates dependent summaries; repeated imports do not inflate understanding; practice and assessed demonstrations have distinct labels. Do not infer personal proficiency from dependency detection or agent completion.
 
-## F07 — Job-description comparison
+## F07 — Job search and job-description comparison
 
-Store pasted JDs, extract requirements with source spans, distinguish required/preferred items, and let users review mappings and priorities. Explain coverage from eligible topic/module results and other relevant evidence.
+Search public listings from selected employers by keyword, company, location and work arrangement. Preview descriptions, open the source posting or save a listing to review its requirements. **Search Jobs** is the primary action and **Add Job** opens the manual form. Filters replace the preferences and project comparison disclosure on Jobs.
 
-Compare selected projects against JD requirements or explicit goal outcomes, separating observed artifacts from assessed learner understanding. Recommend jobs from skills, goals and explicit constraints across eligible sources; the user will supply the discovery tool later. Keep unavailable discovery honest and preserve pasted-JD use. Current position is not a prerequisite or ability signal.
+Store pasted and imported JDs, extract requirements with source spans, distinguish required/preferred items, and let users review mappings and priorities. Explain coverage from eligible topic/module results and other relevant evidence.
+
+Compare selected projects against JD requirements or explicit goal outcomes, separating observed artifacts from assessed learner understanding. Evidence-grounded recommendations using skills, goals and explicit constraints remain planned. Display partial board failures and preserve manual entry when boards are unavailable. Current position is not a prerequisite or ability signal.
 
 Acceptance: failed attempts are never marked passed; unknowns are separate from demonstrated gaps; no invented default skills when extraction fails. Do not infer employment duration from projects. Prefer an explained requirement matrix to a universal match percentage.
 

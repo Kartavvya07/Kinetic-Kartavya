@@ -280,7 +280,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   await capture(page, "test-results/history-desktop.png");
   await page.getByRole("link", { name: "Jobs", exact: true }).click();
   await page
-    .getByRole("button", { name: "Add job description", exact: true })
+    .getByRole("button", { name: "Add Job", exact: true })
     .first()
     .click();
   await page.getByLabel("Role / company").fill("Backend developer");
@@ -387,6 +387,105 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     page.getByText("Submitted Background jobs check", { exact: true }).first(),
   ).toBeVisible();
 });
+test("Jobs exposes public listing filters with a secondary manual action", async ({
+  page,
+}) => {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  await page.goto(`${connection.origin}/jobs`);
+  const search = page.getByRole("button", { name: "Search Jobs", exact: true });
+  const addJob = page.getByRole("button", { name: "Add Job", exact: true });
+  await expect(search).not.toHaveClass(/secondary/);
+  await expect(addJob).toHaveClass(/secondary/);
+  await expect(page.getByText("Preferences & project comparison")).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByText("Job discovery is not connected yet.", { exact: false }),
+  ).toHaveCount(0);
+  await search.click();
+  await expect(page.getByRole("searchbox", { name: "Keywords" })).toBeFocused();
+
+  let query: Record<string, unknown> | undefined;
+  let searches = 0;
+  await page.route("**/api/action", async (route) => {
+    const action = route.request().postDataJSON();
+    if (action.op !== "job.search") return route.continue();
+    query = action;
+    searches++;
+    if (searches === 1)
+      return route.fulfill({
+        status: 502,
+        json: { error: "Job boards are unavailable. Try again." },
+      });
+    return route.fulfill({
+      json: {
+        total: 1,
+        unavailable: 1,
+        pageSize: 10,
+        listings: [
+          {
+            id: "greenhouse-stripe:123",
+            revision: "0".repeat(64),
+            title: "Backend Engineer",
+            company: "Stripe",
+            location: "India",
+            workplace: "remote",
+            url: "https://careers.example.test/job",
+            description: "Design idempotent message handling.",
+            descriptionTruncated: false,
+          },
+        ],
+      },
+    });
+  });
+  await page.getByRole("searchbox", { name: "Keywords" }).fill("Backend");
+  await page.getByLabel("Company", { exact: true }).fill("Stripe");
+  await page.getByLabel("Location", { exact: true }).fill("India");
+  await chooseOption(page.getByLabel("Work arrangement"), "remote");
+  const submit = page.getByRole("button", { name: "Search", exact: true });
+  const searchRegion = page.getByRole("region", { name: "Find open roles" });
+  await submit.click();
+  await expect(searchRegion.getByRole("alert")).toHaveText(
+    "Job boards are unavailable. Try again.",
+  );
+  await submit.click();
+  await expect(
+    page.getByRole("heading", { name: "Backend Engineer" }),
+  ).toBeVisible();
+  expect(query).toEqual({
+    op: "job.search",
+    keywords: "Backend",
+    company: "Stripe",
+    location: "India",
+    workplace: "remote",
+    page: 1,
+  });
+  await expect(
+    page.getByText("1 job board is temporarily unavailable.", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "View posting" }),
+  ).toHaveAttribute("href", "https://careers.example.test/job");
+  await searchRegion.getByText("Job description", { exact: true }).click();
+  await expect(
+    page.getByText("Design idempotent message handling.", { exact: true }),
+  ).toBeVisible();
+  await capture(page, "test-results/job-search-desktop.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/job-search-mobile.png");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.getByRole("searchbox", { name: "Keywords" })).toHaveValue(
+    "",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Work arrangement" }),
+  ).toHaveText("Any arrangement");
+  await expect(
+    page.getByRole("heading", { name: "Search results" }),
+  ).toHaveCount(0);
+});
+
 test("project create/search/layout/edit/folder browse/clone validation/removal work end to end", async ({
   page,
 }) => {

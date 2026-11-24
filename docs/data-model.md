@@ -99,3 +99,7 @@ Additive idempotent `005_documents.sql` keeps existing profile/source versions. 
 `goal.save` creates the goal and its draft roadmap atomically, returning `{ id, roadmapId }`. Goal edits update the primary pathway title and invalidate all associated roadmap revisions for stale-proposal protection. `roadmap.create` remains compatible with existing callers but returns the existing primary pathway (oldest creation time, ID tie-breaker); its historical title argument does not create or rename another plan. Legacy goals without a pathway receive one on save/create. `006_goal_roadmap.sql` prevents new sibling roadmaps through an insert trigger, while retaining all existing alternate records. No source, version, task or event is rewritten/deleted. Normal backups retain the trigger and migration is idempotent.
 
 Nullable task dates now mean automatically available goal work in Today, rather than excluded work. Future dates still defer tasks. No planned date is fabricated in storage.
+
+## Saved public listings — 2026-11-24
+
+`job_listing_sources` links a saved Jobs record to its public board listing ID and HTTPS posting URL. Both locators are unique. The row records whether the normalized description hit the local text limit and is deleted with the saved job. Pasted JDs have no listing row.

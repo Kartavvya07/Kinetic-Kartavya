@@ -111,3 +111,7 @@ Single-goal pathway refinement (2026-11-11): fresh root-app edits reuse the exis
 
 
 Today/Documents annotation refinement (2026-11-11): reused the fresh app's task modal, completion/status/priority operations, progress component, links and document uploader. Removed the standalone discovery UI while preserving its shared service and saved section renderer. Native buttons/links provide whole-surface task/goal activation without wrapping interactive controls in another button. No dependency, asset, prototype code, database migration or learner data change was introduced.
+
+## Jobs discovery reference — 2026-11-24
+
+`~/projects/jobs` at `9cdf4ac` supplied public ATS endpoint patterns from `ingestion_service/app/autonomous_engine.py` and employer/board identifiers from `shared/data/master_company_catalog.json`. Kynetic implements the adapters, normalization, filters, pagination and save flow in TypeScript. Wealthfront was added after checking its public Lever board and Notion uses its current Ashby board. The Python services, cloud pipeline and paid provider integrations remain reference material. Provider contracts were checked against [Greenhouse](https://docs.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) and [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api).

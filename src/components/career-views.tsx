@@ -17,10 +17,13 @@ import {
   stamp,
   request,
 } from "./ui";
-import { ComparisonPanel } from "./source-resource-views";
+import { JobSearch } from "./job-search";
 import type { Requirement, TopicId } from "../modules/types";
 export function JobsPage({ jobId }: { jobId?: string }) {
   const { s, act } = useWorkspace();
+  const [search, setSearch] = useState(!jobId);
+  const keywords = useRef<HTMLInputElement>(null);
+  const focusSearch = useRef(false);
   const [add, setAdd] = useState(false),
     [tab, setTab] = useState("Requirements"),
     [review, setReview] = useState(false);
@@ -33,72 +36,35 @@ export function JobsPage({ jobId }: { jobId?: string }) {
         title="Jobs"
         description="Turn a role’s requirements into focused preparation."
       >
-        <button onClick={() => setAdd(true)}>
+        <button
+          aria-controls={search ? "job-search" : undefined}
+          onClick={() => {
+            if (keywords.current) keywords.current.focus();
+            else {
+              focusSearch.current = true;
+              setSearch(true);
+            }
+          }}
+        >
+          <Icon name="search" />
+          Search Jobs
+        </button>
+        <button className="secondary" onClick={() => setAdd(true)}>
           <Icon name="plus" />
-          Add job description
+          Add Job
         </button>
       </PageHeader>
-      <p className="form-hint career-discovery-note">
-        <Icon name="info" size={14} />
-        Job discovery is not connected yet. Add a job description to compare
-        requirements with your learning.
-      </p>
-      <details className="career-context">
-        <summary>Preferences & project comparison</summary>
-        <p>
-          Profile context:{" "}
-          {s.claimedSkills.map((x) => x.name).join(", ") ||
-            "No reviewed skill claims"}
-          . Goals: {s.goals.map((g) => g.title).join("; ") || "No goals yet"}.
-          Claims alone do not satisfy a requirement.
-        </p>
-        <details>
-          <summary>Opportunity preferences</summary>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              await act({
-                op: "job.preferences",
-                location: value(f, "location"),
-                remote: value(f, "remote") as "any",
-                constraints: value(f, "constraints"),
-              });
-            }}
-          >
-            <label>
-              Location preference
-              <input
-                name="location"
-                maxLength={200}
-                defaultValue={s.careerPreferences.location}
-              />
-            </label>
-            <label>
-              Work arrangement
-              <Select
-                name="remote"
-                aria-label="Work arrangement"
-                defaultValue={s.careerPreferences.remote}
-              >
-                {["any", "remote", "hybrid", "onsite"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </Select>
-            </label>
-            <label>
-              Explicit opportunity constraints
-              <textarea
-                name="constraints"
-                maxLength={2000}
-                defaultValue={s.careerPreferences.constraints}
-              />
-            </label>
-            <button>Save opportunity preferences</button>
-          </form>
-        </details>
-        <ComparisonPanel jobId={job?.reviewed ? job.id : undefined} />
-      </details>
+      {search && (
+        <JobSearch
+          keywordRef={(input) => {
+            keywords.current = input;
+            if (input && focusSearch.current) {
+              focusSearch.current = false;
+              input.focus();
+            }
+          }}
+        />
+      )}
       {s.jobs.length > 0 && (
         <div className="role-switcher">
           {s.jobs.map((j) => (
@@ -255,7 +221,26 @@ export function JobsPage({ jobId }: { jobId?: string }) {
             </>
           ) : tab === "Job description" ? (
             <section className="panel">
-              <h2>Original job description</h2>
+              <h2>
+                {job.source_url
+                  ? "Saved job description"
+                  : "Original job description"}
+              </h2>
+              {job.source_url && (
+                <a
+                  className="row"
+                  href={job.source_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View original posting <Icon name="external" size={14} />
+                </a>
+              )}
+              {job.source_description_truncated === 1 && (
+                <p className="muted">
+                  Open the posting to read the full description.
+                </p>
+              )}
               <p className="pre-wrap">{job.description}</p>
               <details>
                 <summary>Source spans</summary>
@@ -387,19 +372,12 @@ export function JobsPage({ jobId }: { jobId?: string }) {
           )}
         </>
       ) : (
-        <Empty title="Prepare for a role" icon="briefcase">
-          <p>
-            Paste a job description, review its actual requirements, then
-            compare them with your learning history.
-          </p>
-          <button onClick={() => setAdd(true)}>
-            <Icon name="plus" />
-            Add job description
-          </button>
+        <Empty title="No saved jobs" icon="briefcase">
+          <p>Save a listing or add a job description to start preparing.</p>
         </Empty>
       )}
       {add && (
-        <Modal title="Add job description" wide onClose={() => setAdd(false)}>
+        <Modal title="Add Job" wide onClose={() => setAdd(false)}>
           <ActionForm
             label="Extract lines for review"
             onCancel={() => setAdd(false)}
@@ -441,6 +419,12 @@ export function JobsPage({ jobId }: { jobId?: string }) {
             Keep actual requirements, exclude unrelated lines, and map only
             relevant topics.
           </p>
+          {job.listing_id && job.description.split("\n").length > 40 && (
+            <p className="muted">
+              Review covers the first 40 lines. Open the Job description tab to
+              read the rest.
+            </p>
+          )}
           <ActionForm
             label="Adopt reviewed requirement set"
             onCancel={() => setReview(false)}

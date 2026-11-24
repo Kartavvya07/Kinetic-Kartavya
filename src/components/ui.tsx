@@ -50,11 +50,15 @@ export const stamp = (date: string) =>
   });
 export const moduleUrl = (m: { id: string; project_id: string }) =>
   `/projects/${m.project_id}/modules/${m.id}`;
-export async function request<T = Result>(operation: Operation): Promise<T> {
+export async function request<T = Result>(
+  operation: Operation,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch("/api/action", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(operation),
+    signal,
   });
   const data = await response.json();
   if (!response.ok)

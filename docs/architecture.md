@@ -29,7 +29,7 @@ There are two integration directions: Kynetic invoking an installed agent, and a
 | Resource selector          | Internet discovery, bounded permitted fetches, source chunks/index/retrieval, exact section validation, resource provenance, notes and read progress              |
 | Assessment engine          | Dynamic question generation/validation, issued sessions/questions/rubrics, adaptive sequencing within basic/advanced scope, grading, attempts and retry rules     |
 | Capability history         | Claims, artifact observations, eligible demonstrations, uncertainty, revisions, invalidation                                                                      |
-| Career preparation         | JDs, reviewed requirements, project-to-JD/goal comparison, skill-based opportunity recommendations, dynamic adaptive interviews and follow-ups                    |
+| Career preparation         | Public job search, JDs, reviewed requirements, project-to-JD/goal comparison, skill-based opportunity recommendations, dynamic adaptive interviews and follow-ups                    |
 | Agent gateway              | Discovery, supported native configuration, typed requests/results, conversation lifecycle, validated user-intended application actions and authentication handoff |
 | Local runtime and storage  | Database/files, migrations, settings, access grants, durable jobs, leases, recovery, export/backup/deletion                                                       |
 | Kynetic MCP interface      | Local transport, client/workspace grants, bounded context reads and pending evidence writes using shared services                                                 |

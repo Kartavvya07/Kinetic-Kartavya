@@ -4087,19 +4087,84 @@ main > .error {
   color: #cbc1df;
 }
 
-.career-context {
-  font-size: 12px;
-  color: var(--quiet);
-  padding-bottom: 12px;
+.job-search {
+  padding-bottom: 20px;
   margin-bottom: 24px;
-  border-bottom: 1px solid #2c2933;
+  border-bottom: 1px solid var(--line);
 }
-.career-discovery-note {
-  margin-top: -10px;
+.job-search .section-heading {
+  margin-top: 0;
 }
-.career-discovery-note > svg {
-  vertical-align: middle;
-  margin-right: 6px;
+.job-search-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.job-search-fields label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+}
+.job-search-fields label > input {
+  margin-top: 0;
+}
+.job-search-fields .custom-select-trigger {
+  min-height: 38px;
+}
+.job-search-actions,
+.job-search-pagination {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.job-search-status:not(:empty) {
+  margin: 12px 0;
+}
+.job-search-results {
+  padding: 0;
+  margin: 8px 0 12px;
+  list-style: none;
+}
+.job-search-results > li {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.job-result-heading {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.job-result-heading h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.job-result-heading p {
+  margin: 4px 0 8px;
+}
+.job-result-links > a {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.job-result-links details {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+@media (max-width: 950px) {
+  .job-search-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 360px) {
+  .job-search-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 1100px) {
   .resource-gallery {

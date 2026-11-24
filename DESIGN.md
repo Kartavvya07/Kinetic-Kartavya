@@ -89,3 +89,7 @@ The latest annotations supersede the earlier detailed goal rail and resource-dis
 List task rows have completion ticks only; Kanban uses status selectors, and Eisenhower uses completion ticks plus priority selectors. No redundant status marks, dots buttons or List column heading remain. A native title button has a stretched hit area over the task surface; independently operable completion/context/status/priority controls sit above it. Keyboard focus outlines the task surface. All task padding is 16px. Dialogs preserve saved priority outside Eisenhower, where its field is not displayed.
 
 Documents lists uploaded/imported user documents only. Remove Find learning material, its dialog and manual resource-discovery UI, while retaining uploaded learning-material categories, section notes and saved resource deep links. Public resource discovery stays in shared app/Agent planning services.
+
+## Jobs search — 2026-11-24
+
+Jobs opens with inline keyword, company, location and work-arrangement filters. **Search Jobs** is the primary header action and focuses the search form. On a saved job it reveals the form. **Add Job** is the secondary action and opens the existing paste-and-review dialog. The discovery placeholder and preferences/project comparison disclosure are removed from Jobs. Results show title, company, location and reported arrangement in a flat list with a description disclosure, original posting link and save action.

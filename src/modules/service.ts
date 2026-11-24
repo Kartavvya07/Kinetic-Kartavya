@@ -9,6 +9,7 @@ import { questions, catalogReview } from "../../resources/catalog";
 import { Topics } from "./topics";
 import { Store, id, now, json } from "../server/db";
 import { DomainError, capture, projectRoot, digest } from "../server/files";
+import { JobListings } from "../server/job-listings";
 import type { Operation } from "./contracts";
 import type {
   Project,
@@ -38,7 +39,10 @@ export class LearningService {
   adaptive: Adaptive;
   conversations: Conversations;
   cancelDocumentRun?: (runId: string) => void;
-  constructor(readonly store: Store) {
+  constructor(
+    readonly store: Store,
+    private readonly jobListings = new JobListings(),
+  ) {
     this.topics = new Topics(store);
     this.planner = new Planner(store, this);
     this.sources = new Sources(store, this);
@@ -78,6 +82,48 @@ export class LearningService {
     return this.must(
       this.store.one<Job>("SELECT * FROM jobs WHERE id=?", jobId),
     );
+  }
+  private addJob(title: string, description: string, imported = false) {
+    const s = this.store;
+    if (
+      s.one<{ count: number }>("SELECT count(*) AS count FROM jobs")!.count >=
+      100
+    )
+      throw new DomainError("Saved job limit reached (100).");
+    const requirements: Requirement[] = [];
+    let offset = 0;
+    for (const line of description.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed) {
+        if (requirements.length === 40) {
+          if (imported) break;
+          throw new DomainError(
+            "Use up to 40 non-empty lines; paste the relevant requirements only.",
+          );
+        }
+        const start = offset + line.indexOf(trimmed);
+        requirements.push({
+          id: id(),
+          start,
+          end: start + trimmed.length,
+          text: trimmed,
+          priority: "required",
+          topic: null,
+          included: true,
+        });
+      }
+      offset += line.length + 1;
+    }
+    const jobId = id();
+    s.run(
+      "INSERT INTO jobs (id,title,description,requirements,created) VALUES (?,?,?,?,?)",
+      jobId,
+      title,
+      description,
+      JSON.stringify(requirements),
+      now(),
+    );
+    return { id: jobId };
   }
   revision(current: number, expected: number) {
     if (current !== expected)
@@ -651,41 +697,41 @@ export class LearningService {
           }),
         );
         return { ok: true };
-      case "job.add": {
-        if (s.all("SELECT id FROM jobs").length >= 100)
-          throw new DomainError("Saved job limit reached (100).");
-        const requirements: Requirement[] = [];
-        let offset = 0;
-        for (const line of input.description.split("\n")) {
-          const trimmed = line.trim();
-          if (trimmed) {
-            const start = offset + line.indexOf(trimmed);
-            requirements.push({
-              id: id(),
-              start,
-              end: start + trimmed.length,
-              text: trimmed,
-              priority: "required",
-              topic: null,
-              included: true,
-            });
-          }
-          offset += line.length + 1;
-        }
-        if (requirements.length > 40)
-          throw new DomainError(
-            "Use up to 40 non-empty lines; paste the relevant requirements only.",
-          );
-        const jobId = id();
-        s.run(
-          "INSERT INTO jobs (id,title,description,requirements,created) VALUES (?,?,?,?,?)",
-          jobId,
-          input.title,
-          input.description,
-          JSON.stringify(requirements),
-          now(),
+      case "job.search":
+        return this.jobListings.search(input);
+      case "job.add":
+        return this.addJob(input.title, input.description);
+      case "job.import": {
+        const saved = s.one<{ id: string }>(
+          "SELECT job_id AS id FROM job_listing_sources WHERE listing_id=?",
+          input.listingId,
         );
-        return { id: jobId };
+        if (saved) return { id: saved.id };
+        const listing = await this.jobListings.forImport(
+          input.listingId,
+          input.revision,
+        );
+        return s.transaction(() => {
+          const existing = s.one<{ id: string }>(
+            "SELECT job_id AS id FROM job_listing_sources WHERE listing_id=? OR url=?",
+            listing.id,
+            listing.url,
+          );
+          if (existing) return { id: existing.id };
+          const result = this.addJob(
+            `${listing.title} · ${listing.company}`.slice(0, 150),
+            listing.description,
+            true,
+          );
+          s.run(
+            "INSERT INTO job_listing_sources (job_id,listing_id,url,description_truncated) VALUES (?,?,?,?)",
+            result.id,
+            listing.id,
+            listing.url,
+            Number(listing.descriptionTruncated),
+          );
+          return result;
+        });
       }
       case "job.review": {
         const job = this.job(input.jobId);
@@ -1203,7 +1249,17 @@ export class LearningService {
       history: await this.history(freshness),
       jobs: await Promise.all(
         s
-          .all<Job>("SELECT * FROM jobs ORDER BY created DESC")
+          .all<
+            Job & {
+              listing_id: string | null;
+              source_url: string | null;
+              source_description_truncated: number | null;
+            }
+          >(
+            `SELECT jobs.*, listing_id, url AS source_url, description_truncated AS source_description_truncated
+             FROM jobs LEFT JOIN job_listing_sources ON job_listing_sources.job_id=jobs.id
+             ORDER BY jobs.created DESC`,
+          )
           .map(async (job) => ({ ...job, coverage: await this.coverage(job) })),
       ),
       interviews: s.all<Interview>(

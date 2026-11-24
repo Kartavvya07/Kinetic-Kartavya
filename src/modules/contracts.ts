@@ -186,6 +186,26 @@ export const operations = z.discriminatedUnion("op", [
     .strict(),
   z
     .object({
+      op: z.literal("job.search"),
+      keywords: z.string().trim().max(120),
+      company: z.string().trim().max(100),
+      location: z.string().trim().max(100),
+      workplace: z.enum(["any", "remote", "hybrid", "onsite"]),
+      page: z.number().int().min(1).max(2000),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("job.import"),
+      listingId: z
+        .string()
+        .regex(/^[\w-]+:[\w-]{1,100}$/)
+        .max(140),
+      revision: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .strict(),
+  z
+    .object({
       op: z.literal("job.add"),
       title: text(150),
       description: text(20000),
