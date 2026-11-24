@@ -115,3 +115,7 @@ Today/Documents annotation refinement (2026-11-11): reused the fresh app's task 
 ## Jobs discovery reference — 2026-11-24
 
 `~/projects/jobs` at `9cdf4ac` supplied public ATS endpoint patterns from `ingestion_service/app/autonomous_engine.py` and employer/board identifiers from `shared/data/master_company_catalog.json`. Kynetic implements the adapters, normalization, filters, pagination and save flow in TypeScript. Wealthfront was added after checking its public Lever board and Notion uses its current Ashby board. The Python services, cloud pipeline and paid provider integrations remain reference material. Provider contracts were checked against [Greenhouse](https://docs.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) and [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api).
+
+## Technology branding assets
+
+`resources/devicon-technologies.json` contains IDs, aliases, colors and local asset mappings derived from Devicon v2.18.0. The service serves SVG images from the pinned Iconify Devicon package. The existing Devicon v2.17.0 assets and selected v2.18.0 compatibility assets in `public/technology/` use the bundled MIT license. The JavaFX wordmark comes from the OpenJFX maintainers at Gluon. Brand marks identify their respective technologies. [Devicon v2.18.0](https://github.com/devicons/devicon/tree/v2.18.0) · [Iconify Devicon package](https://www.npmjs.com/package/@iconify-json/devicon/v/1.2.84) · [Gluon](https://gluonhq.com/news/starting-up-a-new-java-client-desktop-app/)

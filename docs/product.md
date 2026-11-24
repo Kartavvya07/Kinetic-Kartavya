@@ -19,7 +19,7 @@ Skills, goals and eligible evidence drive personalization. A current position/ti
 ## Learning workflow
 
 1. Add a local project folder and describe the intended outcome.
-2. Define a module, such as authentication, search, payments, or background jobs; optionally review agent-suggested boundaries and relevant files.
+2. Kynetic analyzes the selected folder locally and presents functional modules such as authentication, search, a frontend, or a service.
 3. Review topics needed for that module, necessary prerequisites, and optional deeper material. Existing demonstrated understanding can reduce redundant learning.
 4. Adopt/revise a personalized roadmap of needed skills/topics and precise documentation sections, articles, papers or video chapters from around the internet. Chunking and RAG are proposed retrieval mechanisms; no ready-made curriculum browser is required.
 5. Take a dynamic quiz or interview generated from selected skills, project/module context or a JD. Adapt questions to answers within the declared basic/advanced scope; explain decisions, debug scenarios or describe changes where appropriate.
@@ -45,7 +45,7 @@ Do not infer years of professional experience, credentials, or hiring suitabilit
 
 The product runs on the user's machine, connects to selected local projects, and keeps application data locally by default. Proposed packaging is an installed desktop app backed by a local service and database. Agent discovery and interaction use supported interfaces of the installed tools.
 
-User-added local project directories are a main source, alongside the optional resume, GitHub, GitLab, LeetCode and LinkedIn inputs confirmed in the [product expansion](product-expansion-proposal.md). Projects do not need Git or a hosted repository. Use approved roots and selected files for source observations, module planning, contextual learning and assessments; detecting code or dependencies does not verify the learner's skill. Adding a root does not authorize reading the entire repository or disk.
+User-added local project directories are a main source, alongside the optional resume, GitHub, GitLab, LeetCode and LinkedIn inputs confirmed in the [product expansion](product-expansion-proposal.md). Projects do not need Git or a hosted repository. Use approved roots and selected files for source observations, module planning, contextual learning and assessments; detecting code or dependencies does not verify the learner's skill. Adding a root through the Projects modal authorizes a bounded source scan inside that folder.
 
 Kynetic invokes agents for bounded learning tasks. Existing agents can also access Kynetic through a local MCP interface. These directions share services and rules but use different integration protocols.
 

@@ -103,3 +103,7 @@ Nullable task dates now mean automatically available goal work in Today, rather 
 ## Saved public listings — 2026-11-24
 
 `job_listing_sources` links a saved Jobs record to its public board listing ID and HTTPS posting URL. Both locators are unique. The row records whether the normalized description hit the local text limit and is deleted with the saved job. Pasted JDs have no listing row.
+
+## Project analysis and quiz scope
+
+Migration `008_project_analysis.sql` adds one analysis record per project with its status, notice and discovered module identities. Analysis writes module snapshots transactionally, reuses identities on rescans, and archives modules whose source disappears during a complete scan. Historical snapshots and attempts remain associated with their original versions. Project-scoped adaptive sessions record the project ID and selected module IDs, snapshot IDs and revisions in their existing context JSON. Earlier session records continue to use their single-module context.

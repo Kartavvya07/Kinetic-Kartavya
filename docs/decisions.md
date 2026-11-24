@@ -271,6 +271,36 @@ Latest instruction: **no code now**; complete the plans and provide a separate p
 
 ## Jobs discovery and search — 2026-11-24
 
-Confirmed: use `~/projects/jobs` as the discovery reference and integrate it into Jobs using Kynetic's stack. Make **Search Jobs** primary and **Add Job** secondary. Remove the discovery placeholder and the preferences/project comparison disclosure in favor of inline search and filters.
+The user confirmed `~/projects/jobs` as the discovery reference and asked for integration using Kynetic's stack. **Search Jobs** is primary and **Add Job** is secondary. Inline search and filters replace the discovery placeholder and the preferences/project comparison disclosure.
 
-Adopted: the local Node service reads a curated catalog of public ATS boards on demand and searches their normalized listings locally. It caches successful feeds in memory for five minutes and continues with available boards when some fail. A deliberate save copies the displayed listing text (up to 20,000 characters) to the existing review workflow and retains its posting URL. The first 40 non-empty lines are proposed for review. Longer saved descriptions remain readable in the Job description tab. Broad aggregation, account-backed providers and evidence-ranked recommendations remain outside this implementation.
+The Jobs search feedback combines role and company in one underlined field and places Location, Skill and Work arrangement in pill controls. Searches run as filters change. Text changes wait 350 ms, while arrangement changes and Clear refresh immediately. The skill filter matches a term or phrase in listing titles and descriptions.
+
+The local Node service reads a curated catalog of public ATS boards on demand and searches their normalized listings locally. It caches successful feeds in memory for five minutes and continues with available boards when some fail. A deliberate save copies the displayed listing text (up to 20,000 characters) to the existing review workflow and retains its posting URL. The first 40 non-empty lines are proposed for review. Longer saved descriptions remain readable in the Job description tab. Broader aggregation, account-backed providers and evidence-ranked recommendations are open choices.
+
+## Automatic project modules and résumé skills — 2026-11-24
+
+Confirmed: adding a project opens its analysis page. The page presents the detected modules as cards and drops manual setup, project files, activity and project actions. In Quiz, a project opens a dialog to choose one module or all modules. Skills explicitly listed in a résumé appear as unverified claims.
+
+Implementation: scan the selected root locally using source layout, feature/service boundaries and common entrypoint signatures. Store representative files as versioned module snapshots. Imported projects already in the database can be analyzed from their project page. Project quizzes pin module versions and cycle through the selected scope. Generated explanations use the existing configured question provider and criterion feedback policy.
+
+## Quiz format and player — 2026-11-25
+
+Confirmed: Quiz uses general conceptual or scenario-based multiple choice, with project implementation used to identify relevant concepts. The player shows the question, choices, Previous and Next, with Submit on the final question. History stays on the launcher. The destination is called Quiz.
+
+Implementation: prepare the full question set before play and persist draft choices on navigation. Use an untimed flow and unknown assistance, with practice-only feedback. Opening an unfinished earlier quiz prepares a linked replacement and retains the original issued questions and attempts.
+
+Confirmed follow-up: the submission page shows correct answers, time taken, accuracy, and an estimated skill level out of 100, with a button back to Quiz. Adopted scoring uses saved correctness, option counts, and a two-unit neutral prior for short quizzes. Timing uses persisted issuance and submission timestamps.
+
+## Technology identity and logos — 2026-11-25
+
+Confirmed by the user: match skill keywords to the technologies they refer to and use the correct logos. Support agent-discovered logos as new skills appear.
+
+Implementation choice: resolve exact labels and catalog aliases locally and split recognized compound labels while preserving the underlying source spans. Use the catalog logo when available. A reviewed Agent action can attach a direct public logo to an existing claim outside the catalog. Claims and assessment eligibility follow the existing evidence rules.
+
+## Skills grid and detail pages — 2026-11-25
+
+Confirmed: remove the Skills subtabs. Each card shows the logo, skill name, and quiz-based score. Selecting a card opens a detail page with a back link at the top left, projects using the skill, and previous quizzes for that skill.
+
+Implementation choice: use the most recently completed single-skill Quiz with an existing level estimate. Link projects through fresh module snapshots with recognized source extensions or adopted topics. Include linked module checks in quiz history.
+
+Confirmed follow-up: skill detail shows scores within Previous quizzes and leaves source claims in Documents. Previous quizzes occupy the main column, with Projects in a right sidebar and a named return link on projects opened there. Project rows and empty messages use flat styling.

@@ -26,6 +26,8 @@ Project/source removal deletes Kynetic's copies, not the user's actual project d
 
 ## Agents and model providers
 
+Live Agent reply previews and provider reasoning summaries are held in memory for the authorized local conversation UI. The stream omits raw reasoning, tool events, and proposed actions. Cancellation and source invalidation close the active stream. Only the validated final response and actions enter conversation history.
+
 Discover executables through approved installation paths and inspect safe version/help output. Let users choose a nonstandard executable deliberately; do not search credential files or ingest unrelated chat histories.
 
 Use direct process arguments/stdin, bounded output, deadlines, concurrency limits and cancellation. Keep native tool permissions and approval decisions visible. Do not enable broad permission-bypass flags or silently switch the chosen agent/provider.
@@ -96,4 +98,12 @@ Private document embeddings run locally using one fixed, revision-pinned quantiz
 
 ## Public job search — 2026-11-24
 
-Explicit searches read only fixed HTTPS Greenhouse, Lever and Ashby API endpoints, with redirects disabled, a seven-second network deadline per feed and an 8 MB response limit per board. Keyword, company, location and arrangement filters run inside the local service. Upstream requests carry no user filters, profile, project or JD data. The short-lived cache holds public listings only. An authenticated same-origin save persists a version-checked listing in local SQLite. Posting links open only on user action. Kynetic validates them as HTTPS without credentials or custom ports and does not fetch the posting URL on save.
+Editing public job search filters can trigger reads from fixed HTTPS Greenhouse, Lever and Ashby API endpoints, with redirects disabled, a seven-second network deadline per feed and an 8 MB response limit per board. Keyword, company, location, skill and arrangement filters run inside the local service. Upstream requests carry no user filters, profile, project or JD data. The short-lived cache holds public listings only. An authenticated same-origin save persists a version-checked listing in local SQLite. Posting links open only on user action. Kynetic validates them as HTTPS without credentials or custom ports and does not fetch the posting URL on save.
+
+## Project analysis and project quiz context
+
+Adding a project through the modal authorizes a local scan of that selected root. It reads a bounded source sample and skips symbolic links, hidden paths, generated folders and common private filenames. Analysis runs without network access or executing project code. Module snapshots are private local data. Starting a project quiz sends a bounded sample of the current question's pinned module to the configured generation provider, with the existing applicable document-context rules. Changes to any selected module invalidate further use of that quiz scope. Removing the project erases dependent project quiz records.
+
+## Technology logos
+
+Catalog lookups and logo rendering run locally. Applying an agent-proposed logo fetches the reviewed HTTPS URL through bounded public retrieval. Kynetic validates each redirect destination, restricts image types and sizes, and serves the result through the authenticated local service with a sandboxed image response. The save rechecks the included source version and revision. Source changes invalidate stored logo attachments, and source deletion removes them.

@@ -201,4 +201,38 @@ Document import follow-up (2026-11-11): the active development checkout lacked t
 
 ### Public job search — 2026-11-24
 
-Jobs now shows inline keyword, company, location and work-arrangement filters. **Search Jobs** is primary and **Add Job** opens the pasted-description form. Job searches read public Greenhouse, Lever and Ashby feeds from the local Node service and report unavailable sources. Saving a listing retains its original posting link, avoids duplicate saves and leaves it pending requirements review. Network coverage is limited to the curated employer catalog.
+Jobs has one role-or-company search field and Location, Skill and Work arrangement pills. Results refresh automatically after edits and when filters are cleared. **Search Jobs** focuses the field and **Add Job** opens the pasted-description form. Job searches read public Greenhouse, Lever and Ashby feeds from the local Node service and report unavailable sources. Saving a listing retains its original posting link, avoids duplicate saves and leaves it pending requirements review. Network coverage is limited to the curated employer catalog.
+
+## Live Agent conversations — 2026-11-24
+
+The Agent composer keeps the message field, Send, and the Context plus icon on one row at desktop and phone widths, with Agent and Model controls below the field. The conversation shows live stages, streamed reply fragments and a collapsible provider reasoning summary when available. The validated final reply and action receipts remain in history.
+
+The production build, typecheck, lint, 63 service tests and 15 Playwright workflows passed. An installed Codex 0.172.0 turn streamed multiple updates in a production browser before completion. Antigravity 1.5.16 streamed partial text in an adapter check and passed the synthetic goal action, invalid-model and cancellation smoke checks. Claude Code 2.1.269 returned a credit error in both its ordinary and streaming CLI modes, so its live path remains unverified.
+
+The isolated Jobs changes passed the production build, typecheck, lint, 60 service tests and 15 browser workflows. Focused Jobs tests passed again after the final filter and mobile layout adjustments. A live browser check saved a Greenhouse listing and verified its original posting link. Live Lever and Ashby searches also returned listings.
+
+### Antigravity Agent connection — 2026-11-25
+
+The Agent model picker reads the installed CLI's tab-separated model catalog. Conversation turns use session-only strict permissions and Kynetic's process deadline. Antigravity failures in Agent include guidance for installation, native sign-in, model availability and timeouts.
+
+On `agy` 1.5.16, native-default goal creation, invalid-model rejection and local cancellation passed against synthetic data. A headless Chromium run selected Gemini 3.8 Flash (Low) from the installed catalog, sent a real reply and verified persistence after reload. A separate synthetic CLI probe confirmed a workspace file read was denied by the session rules.
+
+## Project analysis, module quizzes and résumé claims — 2026-11-24
+
+The Projects modal opens a progress page and starts local discovery for the chosen folder, an empty created folder, or a successful clone. Results are displayed as module cards. An existing project can be analyzed from its page. Discovery handles common application layers, service folders, named feature directories and standalone source files. The scan visits at most 6,000 entries and samples up to eight files and 48 KB per module. Its coverage depends on the project layout and supported source types.
+
+Quiz opens a project module picker with one-module and all-module scope. Each selected module is pinned by snapshot and revision, and all-module quizzes cycle through those modules. Question generation uses the existing configured provider. Generated explanations receive criterion feedback under the existing ungraded policy.
+
+Document upload extracts explicitly listed résumé skills immediately, with exact spans and unverified claims. The startup upgrade version-bumps eligible older unreviewed résumé imports. Indexing is an independent step.
+
+The Algorithm Visualizer scan identified Bitmap Text, Main Menu, Sorts and Visualizer. A synthetic Codex run issued a module-grounded question through the configured provider.
+
+Verification passed for the production build and bundle, TypeScript, ESLint, all 68 service tests, and all 17 production-browser workflows. The live development page also showed the four detected modules and offered them in the project quiz dialog.
+
+## Conceptual Quiz player — 2026-11-25
+
+Quizzes in the app prepare multiple-choice definitions and realistic scenarios. A project quiz uses module samples to choose concepts. The player presents one question with radio choices and Previous and Next, followed by Submit on the final question. Navigation saves drafts and lets learners revise earlier choices. Quiz History stays on the launcher. Older unfinished quizzes open a linked replacement with the current format while retaining historical records.
+
+Skills shows a logo, name, and the latest single-skill quiz estimate on each card. Skill detail pages show scores alongside previous quizzes and list related projects in a sidebar. Following a project link adds a return link to the skill. Project associations use current captured source file extensions and adopted module topics.
+
+Verification passed for the production build, lint, typecheck, 71 service tests, and 17 production-browser workflows. A live Codex run returned eight conceptual choice questions from synthetic rendering source and included double buffering.

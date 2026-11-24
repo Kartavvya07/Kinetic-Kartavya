@@ -21,8 +21,8 @@ The eight primary tabs and their order are confirmed: **Agent, Today, Projects, 
 | 3. Projects/modules          | /projects, /projects/{projectId} and module detail | Existing folder/module/file flows and learning context; links from Documents, Goals and Jobs; no separate project-progress tracker |
 | 4. Goals            | /roadmaps and goal/roadmap details                 | User goals and personalized skill/topic plans, exact internet resources, milestones, revisions, pause/resume and progress                 |
 | 5. Jobs                      | /jobs and /jobs/{jobId}                            | JD review, skill/evidence comparison, project-to-JD/goal comparison, preparation and public job search                        |
-| 6. Skills                    | /skills and /skills/{topicId}                      | Unified sourced skill inventory, unverified claims without scores, basic overall/subtopic results, optional advanced results and history  |
-| 7. Quiz (assessment)         | /quiz and /quiz/{sessionId}                        | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry                    |
+| 6. Skills                    | /skills and /skills/{skill}                        | Searchable skill cards with the latest quiz estimate, linked projects and per-skill quiz history                                         |
+| 7. Quiz                      | /quiz and /quiz/{sessionId}                        | Direct setup, dynamically generated questions, scoped adaptation, typed answers, rubric feedback, scores, resume/retry                    |
 | 8. Interview                 | /interview and /interview/{sessionId}              | Dynamic skill/project/JD questions and adaptive follow-ups, coaching conditions, answers, feedback and next tasks                         |
 | Supporting: Setup            | /setup                                             | Procedural workspace/agent setup and skippable sources/goals; no required position/title                                                  |
 | Supporting: Documents | /resources and resource detail | Document uploads, automatic categories and filters, local semantic indexing, included context, source review and learning sections |
@@ -40,9 +40,9 @@ Acceptance: setup can recover from an unavailable path/agent; missing tools and 
 
 ## F02 — Projects, modules, and source context
 
-Users define module boundaries through purpose, selected files, and relevant project changes. Agents can suggest boundaries, but users review them. Capture a bounded immutable context version with file locators and content hashes; a Git commit is optional for uncommitted/non-Git work.
+Adding a project from the modal opens its analysis page. Kynetic identifies functional modules such as application layers, services and feature areas from a bounded local source scan. The project page shows module cards and analysis status or recovery controls. It omits manual module setup, file and activity tabs, and edit actions. Existing module data and deep links remain valid.
 
-Acceptance: users can add/edit/archive modules, inspect selected context, exclude files, refresh deliberately, and see when files changed. Changes create new snapshots rather than overwriting assessment provenance. No implicit full-disk or full-repository ingestion.
+Acceptance: connecting a folder starts analysis, identified modules persist after reload, inaccessible paths and empty folders show actionable states, and reanalysis preserves prior snapshots and history. Quiz opens a project dialog to start a quiz on one current module or all modules.
 
 Use selected projects as comparison context for reviewed JDs and explicit goal outcomes. Cite observed files/decisions and eligible learner demonstrations separately. Do not add project progress tracking or interpret a working project as verified personal skill.
 
@@ -58,27 +58,35 @@ Find precise learning material around the internet: documentation sections, arti
 
 Acceptance: no fabricated URLs; distinguish reviewed/reachable references from unchecked links; unavailable resources have a replacement/manual path. Read completion never awards capability. Guidance supports hints, explanation, worked examples, and deeper help while respecting assessment conditions.
 
-## F05 — Dynamic adaptive quizzes
+## F05 — Conceptual multiple-choice quizzes
 
-The Quiz page has separate launchers for skills, a current project module, and a reviewed job. Project quizzes use selected module files and adopted topics when available. Job quizzes use included requirements. A top-right History button opens searchable saved quiz sessions for resuming or reviewing.
+Quiz lists claimed skills, projects, and reviewed jobs. Skill and job setup offers level and question count. Projects open the module picker. The launcher keeps searchable History for resuming saved work.
 
-Generate questions from selected skills, project/module context and/or JD requirements. Support reviewed multiple-choice, explanations, output/debugging scenarios and descriptions of changes. Issue and bind each generated question and rubric to its session/context before accepting an answer; a skill-only assessment does not require a fake module. Adapt follow-ups from eligible prior answers and uncertain subtopics within the chosen basic/advanced scope. State purpose, effort, criteria and permitted help before starting. A basic Python claim tests basic language skills and yields an overall/subtopic score; advanced scope is optional and separate.
+The active quiz shows one question, its choices, Previous, and Next. Submit replaces Next on the last question. Answers remain editable before final submission. The service saves the current position and choices when the learner moves between questions.
 
-Acceptance: validate answers by question type; accept only assigned questions; reject missing grading configuration; deduplicate retries; distinguish process failure from learner performance. Grading is criterion-based and can abstain. Empty or irrelevant text must not pass based on length or keywords. Do not run submitted code on the host.
+The service prepares the full set before play, using the chosen skill, included job requirements, or versioned project module samples. Project samples identify transferable concepts and suitable scenarios. The resulting questions are answerable without reading project source or tracing code. The standard eight-item foundations Python quiz uses reviewed conceptual questions. Other scopes use bounded agent generation with four validated choices and private answer keys.
 
-Acceptance also includes no scope expansion into advanced/unrelated topics, reviewed generation/evaluation policy, durable adaptive state, no duplicate question issuance on retry, hidden grading inputs and recoverable generation failure. Dynamic generation is required target behavior; a fixed catalog alone does not satisfy it.
+The submitted page shows correct answers, elapsed time from first issuance to final submission, accuracy, and an estimated skill level out of 100. The estimate uses only this quiz’s graded items. It adjusts for guessing and tempers results from short quizzes.
+
+Acceptance: publish the full set together, validate issued question IDs and choices, recheck pinned sources and reject incomplete submissions, and save the completed result once. Keep prior attempts when opening a replacement for an unfinished earlier quiz. Provisional quiz results with unknown assistance do not establish demonstrated skill. Separate interview practice continues to support adaptive explanations.
 
 ## F06 — Evidence and learning history
 
 Preserve claims, source observations, attempts, results, corrections, assistance context, and bounded understanding summaries. Show why a topic is demonstrated, partial, uncertain, stale, or not yet assessed.
 
+Clearly labeled résumé skill lists import directly as unverified, unscored claims with exact source spans. Ambiguous mentions remain available for review. Upload extraction works independently of document embedding and retrieval.
+
+Technology aliases resolve to a shared name and logo in Skills and Quiz. Grouped labels such as `JavaScript/TypeScript` produce separate skills when every part matches a catalog entry. Skills without a logo remain available for practice. Agent can propose an official image for a claimed skill in a selected source. Applying the proposal stores the image locally for that source version.
+
 Combine eligible information from all added resumes/sources, deduplicate overlapping claims and retain disagreements/provenance rather than selecting only the latest resume. Imported skills are unverified and unscored until assessed. Show basic overall/subtopic scores, criterion feedback, tested scope and optional advanced results. A current job position/title cannot award skill, determine a score or replace evidence.
+
+The Skills grid shows each logo, name, and latest available single-skill Quiz estimate, or an unassessed state. Skill detail shows previous quizzes and module checks in the main column, with scores on individual quiz entries. The Projects sidebar links to projects through current captured source languages and adopted module topics. Projects opened here offer a link back to the originating skill. A quiz estimate reflects performance within that quiz’s scope.
 
 Acceptance: unknown is not numerical zero; source removal invalidates dependent summaries; repeated imports do not inflate understanding; practice and assessed demonstrations have distinct labels. Do not infer personal proficiency from dependency detection or agent completion.
 
 ## F07 — Job search and job-description comparison
 
-Search public listings from selected employers by keyword, company, location and work arrangement. Preview descriptions, open the source posting or save a listing to review its requirements. **Search Jobs** is the primary action and **Add Job** opens the manual form. Filters replace the preferences and project comparison disclosure on Jobs.
+Search public listings from selected employers with a combined role and company field and Location, Skill and Work arrangement filters. Filter changes refresh results automatically. Preview descriptions, open the source posting or save a listing to review its requirements. **Search Jobs** focuses the search field and **Add Job** opens the manual form. Filters replace the preferences and project comparison disclosure on Jobs.
 
 Store pasted and imported JDs, extract requirements with source spans, distinguish required/preferred items, and let users review mappings and priorities. Explain coverage from eligible topic/module results and other relevant evidence.
 
