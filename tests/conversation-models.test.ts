@@ -136,6 +136,124 @@ test("agent/model switching snapshots each turn, preserves history and survives 
   }
 });
 
+test("editing a message uses its original context and agent while preserving its history and receipts", async () => {
+  const f = fixture();
+  const calls: { provider: string; model: string; history: string }[] = [];
+  const c = new Conversations(
+    f.store,
+    f.service,
+    async (provider, _profile, prompt, _cwd, _signal, model = "") => {
+      const [history, request] = prompt
+        .split("\nHISTORY ")
+        .at(-1)!
+        .split("\nUSER REQUEST ");
+      const message = JSON.parse(request) as string;
+      calls.push({ provider, model, history });
+      return {
+        response: `Reply to ${message}`,
+        actions: message.includes("request")
+          ? [
+              {
+                operation: JSON.stringify({
+                  op: "goal.save",
+                  title: message,
+                  outcome: "Explain synthetic examples",
+                  depth: "basic",
+                }),
+                reason: "Synthetic goal proposal",
+              },
+            ]
+          : [],
+      };
+    },
+  );
+  f.service.conversations = c;
+  try {
+    const create = {
+      op: "conversation.create" as const,
+      title: "Synthetic edit thread",
+      provider: "codex" as const,
+      profile: "",
+      model: "synthetic-codex",
+      moduleIds: [],
+      sourceIds: [],
+      jobIds: [],
+    };
+    const { id } = (await c.perform(create)) as { id: string };
+    const other = (await c.perform(create)) as { id: string };
+    const send = {
+      op: "conversation.send" as const,
+      conversationId: id,
+      executeRequested: true,
+    };
+    await c.perform({ ...send, key: randomUUID(), message: "Earlier context" });
+    await settled(c);
+    const original = (await c.perform({
+      ...send,
+      key: randomUUID(),
+      message: "Original request",
+    })) as { id: string };
+    await settled(c);
+    await c.perform({
+      ...send,
+      key: randomUUID(),
+      message: "Later turn",
+      provider: "claude",
+      model: "sonnet",
+    });
+    await settled(c);
+    const edit = {
+      ...send,
+      key: randomUUID(),
+      message: "Revised request",
+      revisesTurnId: original.id,
+    };
+    await assert.rejects(
+      c.perform({ ...edit, conversationId: other.id }),
+      /different conversation/,
+    );
+    const revised = (await c.perform(edit)) as { id: string };
+    assert.deepEqual(await c.perform(edit), revised);
+    await assert.rejects(
+      c.perform({ ...edit, revisesTurnId: undefined }),
+      /Operation key already used/,
+    );
+    await settled(c);
+    assert.equal(calls.length, 4);
+    assert.equal(calls[3].provider, "codex");
+    assert.equal(calls[3].model, "synthetic-codex");
+    assert.match(calls[3].history, /Earlier context/);
+    assert.doesNotMatch(calls[3].history, /Original request|Later turn/);
+    assert.equal(c.conversation(id).provider, "claude");
+    assert.equal(c.turn(original.id).response, "Reply to Original request");
+    assert.equal(c.turn(revised.id).response, "Reply to Revised request");
+    assert.equal(c.turn(revised.id).original_turn_id, original.id);
+    assert.equal(c.view().actionReceipts[0]?.turn_id, original.id);
+    assert.deepEqual(
+      f.service.planner.view().goals.map((goal) => goal.title),
+      ["Original request"],
+    );
+    const reopened = new Store(f.store.directory);
+    try {
+      assert.equal(
+        new Conversations(reopened, f.service).turn(revised.id)
+          .original_turn_id,
+        original.id,
+      );
+    } finally {
+      reopened.close();
+    }
+    await c.perform({ op: "conversation.remove", conversationId: id });
+    assert.equal(
+      f.store.all("SELECT * FROM conversation_turn_edits").length,
+      0,
+    );
+  } finally {
+    await c.stop();
+    f.close();
+  }
+});
+
 test("running turns keep their model; retries preserve the failed turn's agent and model", async () => {
   const f = fixture();
   let finish: ((value: unknown) => void) | undefined;

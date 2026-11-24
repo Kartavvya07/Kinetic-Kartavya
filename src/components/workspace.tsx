@@ -88,7 +88,10 @@ export default function Workspace() {
           window.scrollTo(0, 0);
         });
       setNotice(
-        operation.op === "practice.start" && operation.surface === "quiz"
+        operation.op === "conversation.create" ||
+        operation.op === "conversation.send" ||
+        operation.op === "conversation.retry" ||
+        (operation.op === "practice.start" && operation.surface === "quiz")
           ? ""
           : result.path
             ? `Backup saved: ${result.path}`

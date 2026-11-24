@@ -3,6 +3,7 @@ import { Select } from "./select";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Markdown from "react-markdown";
 import { useWorkspace, parse, request, Icon, Modal, stamp } from "./ui";
 import {
   ContextPicker,
@@ -50,6 +51,12 @@ const activityLabels = {
   thinking: "Thinking…",
   replying: "Writing reply…",
   checking: "Checking reply…",
+};
+
+const turnIssues: Partial<Record<string, string>> = {
+  failed: "Reply failed",
+  cancelled: "Cancelled",
+  stale: "Context changed",
 };
 
 const antigravityErrors: Partial<Record<string, string>> = {
@@ -102,9 +109,25 @@ function AgentReply({ turn }: { turn: Turn }) {
           </details>
         )}
       {reply && (
-        <p className="agent-response-text" aria-live="off">
-          {reply}
-        </p>
+        <div className="agent-response-text" aria-live="off">
+          <Markdown
+            skipHtml
+            disallowedElements={["img"]}
+            urlTransform={(url) => (/^https:\/\//i.test(url) ? url : undefined)}
+            components={{
+              a: ({ href, children }) =>
+                href ? (
+                  <a href={href} target="_blank" rel="noreferrer">
+                    {children}
+                  </a>
+                ) : (
+                  <span>{children}</span>
+                ),
+            }}
+          >
+            {reply}
+          </Markdown>
+        </div>
       )}
     </>
   );
@@ -114,6 +137,11 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
   const { s, act, busy } = useWorkspace();
   const c = s.conversations.find((x) => x.id === conversationId);
   const [message, setMessage] = useState("");
+  const [edit, setEdit] = useState<{
+    turnId: string;
+    message: string;
+    key: string;
+  }>();
   const [contextOpen, setContextOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -301,6 +329,38 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
       setSending(false);
     }
   }
+  function cancelEdit() {
+    const turnId = edit?.turnId;
+    setEdit(undefined);
+    requestAnimationFrame(() =>
+      document.getElementById(`edit-${turnId}`)?.focus(),
+    );
+  }
+  async function resendEdit() {
+    const text = edit?.message.trim();
+    if (!c || !edit || !text || busy || running || sendLock.current) return;
+    sendLock.current = true;
+    try {
+      const result = await act({
+        op: "conversation.send",
+        conversationId: c.id,
+        revisesTurnId: edit.turnId,
+        key: edit.key,
+        message: text,
+        executeRequested: false,
+      });
+      if (!result?.id) return;
+      setEdit(undefined);
+      requestAnimationFrame(() => {
+        document
+          .getElementById(`turn-${result.id}`)
+          ?.focus({ preventScroll: true });
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+    } finally {
+      sendLock.current = false;
+    }
+  }
   const conversations = s.conversations.filter((item) =>
     item.title.toLowerCase().includes(search.toLowerCase()),
   );
@@ -339,7 +399,7 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
         <textarea
           aria-label="Message"
           aria-keyshortcuts="Enter Shift+Enter"
-          placeholder={c ? "Message…" : "Ask Kynetic…"}
+          placeholder="Ask Kynetic"
           value={message}
           required
           maxLength={12000}
@@ -613,11 +673,85 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
               </div>
             )}
             {turns.map((turn) => (
-              <article className="agent-turn" key={turn.id}>
-                <div className="agent-user-message">
-                  <span className="agent-speaker">You</span>
-                  <p>{turn.message}</p>
-                </div>
+              <article
+                className="agent-turn"
+                id={`turn-${turn.id}`}
+                tabIndex={-1}
+                key={turn.id}
+              >
+                {edit?.turnId === turn.id ? (
+                  <form
+                    className="agent-message-edit"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void resendEdit();
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && !busy) cancelEdit();
+                    }}
+                  >
+                    <textarea
+                      autoFocus
+                      aria-label="Edit message"
+                      rows={3}
+                      maxLength={12000}
+                      value={edit.message}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setEdit({
+                          ...edit,
+                          message: event.target.value,
+                          key: crypto.randomUUID(),
+                        })
+                      }
+                    />
+                    <div className="agent-edit-actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={cancelEdit}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        disabled={
+                          busy ||
+                          running ||
+                          !edit.message.trim() ||
+                          edit.message.trim() === turn.message
+                        }
+                      >
+                        Save and resend
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="agent-user-row">
+                    <button
+                      type="button"
+                      id={`edit-${turn.id}`}
+                      className="icon-button agent-quiet-control"
+                      aria-label="Edit message"
+                      title="Edit message"
+                      disabled={busy || sending || running || !!edit}
+                      onClick={() => {
+                        setEdit({
+                          turnId: turn.id,
+                          message: turn.message,
+                          key: crypto.randomUUID(),
+                        });
+                      }}
+                    >
+                      <Icon name="edit" size={15} />
+                    </button>
+                    <div className="agent-user-message">
+                      <span className="sr-only">You</span>
+                      <p>{turn.message}</p>
+                      {turn.original_turn_id && <small>Edited</small>}
+                    </div>
+                  </div>
+                )}
                 <div className="agent-response">
                   <div className="agent-response-heading">
                     <Icon name="agent" size={17} />
@@ -632,9 +766,9 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
                     >
                       {turn.model || "Agent default"}
                     </span>
-                    {!["queued", "running"].includes(turn.status) && (
+                    {turnIssues[turn.status] && (
                       <span className="agent-turn-status" role="status">
-                        {turn.status}
+                        {turnIssues[turn.status]}
                       </span>
                     )}
                   </div>

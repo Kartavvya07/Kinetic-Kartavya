@@ -123,6 +123,7 @@ export const expansionOperations = [
       conversationId: uuid,
       key: uuid,
       message: text(12000),
+      revisesTurnId: uuid.optional(),
       executeRequested: z.boolean(),
       provider: conversationProvider.optional(),
       profile: nativeProfile.optional(),

@@ -13,7 +13,7 @@ import { installedModels, type ModelCatalog } from "./models";
 const conversationSelect =
   "SELECT c.*,COALESCE(s.model,'') AS model FROM conversations c LEFT JOIN conversation_settings s ON s.conversation_id=c.id";
 const turnSelect =
-  "SELECT t.*,COALESCE(a.provider,c.provider) AS provider,COALESCE(a.profile,c.profile) AS profile,COALESCE(a.model,'') AS model FROM conversation_turns t JOIN conversations c ON c.id=t.conversation_id LEFT JOIN conversation_turn_agents a ON a.turn_id=t.id";
+  "SELECT t.*,COALESCE(a.provider,c.provider) AS provider,COALESCE(a.profile,c.profile) AS profile,COALESCE(a.model,'') AS model,e.original_turn_id FROM conversation_turns t JOIN conversations c ON c.id=t.conversation_id LEFT JOIN conversation_turn_agents a ON a.turn_id=t.id LEFT JOIN conversation_turn_edits e ON e.turn_id=t.id";
 export type Conversation = {
   id: string;
   title: string;
@@ -45,6 +45,7 @@ export type Turn = {
   provider: ConversationProvider;
   profile: string;
   model: string;
+  original_turn_id: string | null;
 };
 export const conversationOutput = z
   .object({
@@ -269,26 +270,35 @@ export class Conversations {
       case "conversation.send": {
         const c = this.conversation(input.conversationId);
         await this.context(c);
+        const revised = input.revisesTurnId
+          ? this.turn(input.revisesTurnId)
+          : undefined;
+        if (revised && revised.conversation_id !== c.id)
+          throw new DomainError("Message belongs to a different conversation.");
+        const originalId = revised?.original_turn_id ?? revised?.id ?? null;
+        const executeRequested = !originalId && input.executeRequested;
+        const defaults = revised ?? c;
         const prior = s.one<Turn>(
           `${turnSelect} WHERE t.conversation_id=? AND t.operation_key=?`,
           c.id,
           input.key,
         );
-        const provider = input.provider ?? prior?.provider ?? c.provider;
+        const provider = input.provider ?? prior?.provider ?? defaults.provider;
         const profile =
           input.profile ??
           prior?.profile ??
-          (provider === c.provider ? c.profile : "");
+          (provider === defaults.provider ? defaults.profile : "");
         const model =
           input.model ??
           prior?.model ??
-          (provider === c.provider ? c.model : "");
+          (provider === defaults.provider ? defaults.model : "");
         if (prior) {
           if (
             prior.message !== input.message ||
             prior.provider !== provider ||
             prior.profile !== profile ||
-            prior.model !== model
+            prior.model !== model ||
+            prior.original_turn_id !== originalId
           )
             throw new DomainError("Operation key already used.", 409);
           return { id: prior.id };
@@ -322,7 +332,7 @@ export class Conversations {
             input.message,
             "queued",
             null,
-            JSON.stringify({ executeRequested: input.executeRequested }),
+            JSON.stringify({ executeRequested }),
             null,
             now(),
             now(),
@@ -334,19 +344,27 @@ export class Conversations {
             profile,
             model,
           );
-          s.run(
-            "UPDATE conversations SET provider=?,profile=? WHERE id=?",
-            provider,
-            profile,
-            c.id,
-          );
-          s.run(
-            "INSERT INTO conversation_settings VALUES (?,?) ON CONFLICT(conversation_id) DO UPDATE SET model=excluded.model",
-            c.id,
-            model,
-          );
+          if (originalId)
+            s.run(
+              "INSERT INTO conversation_turn_edits VALUES (?,?)",
+              key,
+              originalId,
+            );
+          else {
+            s.run(
+              "UPDATE conversations SET provider=?,profile=? WHERE id=?",
+              provider,
+              profile,
+              c.id,
+            );
+            s.run(
+              "INSERT INTO conversation_settings VALUES (?,?) ON CONFLICT(conversation_id) DO UPDATE SET model=excluded.model",
+              c.id,
+              model,
+            );
+          }
         });
-        void this.run(key, input.executeRequested);
+        void this.run(key, executeRequested);
         return { id: key };
       }
       case "conversation.cancel": {
@@ -370,6 +388,7 @@ export class Conversations {
           conversationId: t.conversation_id,
           key: id(),
           message: t.message,
+          revisesTurnId: t.original_turn_id ?? undefined,
           executeRequested: false,
           provider: t.provider,
           profile: t.profile,
@@ -514,8 +533,9 @@ export class Conversations {
       const version = JSON.stringify(selected);
       const history = s
         .all<Turn>(
-          `${turnSelect} WHERE t.conversation_id=? AND t.status='succeeded' ORDER BY t.created DESC,t.rowid DESC LIMIT 8`,
+          `${turnSelect} WHERE t.conversation_id=? AND t.status='succeeded' AND t.rowid < (SELECT rowid FROM conversation_turns WHERE id=?) ORDER BY t.created DESC,t.rowid DESC LIMIT 8`,
           c.id,
+          t.original_turn_id ?? t.id,
         )
         .reverse()
         .map((x) => ({

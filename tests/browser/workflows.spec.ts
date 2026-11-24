@@ -2347,7 +2347,7 @@ test("conversation composer switches agents and models without relabelling earli
     {
       id: crypto.randomUUID(),
       conversation_id: id,
-      message: "Original question",
+      message: "hi",
       status: "succeeded",
       response: "Original Codex explanation",
       actions: "[]",
@@ -2390,6 +2390,20 @@ test("conversation composer switches agents and models without relabelling earli
       });
     } else if (data.op === "conversation.send") {
       sends.push(data);
+      if (data.revisesTurnId) {
+        const original = turns.find((turn) => turn.id === data.revisesTurnId)!;
+        const turn = {
+          ...original,
+          id: crypto.randomUUID(),
+          original_turn_id: original.id,
+          message: data.message,
+          response:
+            '### Retry strategy\n\n- Use **backoff**.\n- Track `attempts`.\n\n```ts\nconst attempts = 3;\n```\n\n[Details](https://example.com/docs) [Unsafe](javascript:alert%281%29)\n\n![Remote](https://example.com/preview.png)\n\n<iframe src="https://example.com"></iframe>',
+        };
+        turns.push(turn);
+        await route.fulfill({ json: { id: turn.id } });
+        return;
+      }
       current = {
         provider: data.provider,
         profile: data.profile,
@@ -2419,6 +2433,14 @@ test("conversation composer switches agents and models without relabelling earli
   await expect(
     page.getByText("Original Codex explanation", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByPlaceholder("Ask Kynetic", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("succeeded", { exact: true })).toHaveCount(0);
+  const firstTurn = page.locator(".agent-turn").first();
+  const bubble = await firstTurn.locator(".agent-user-message").boundingBox();
+  expect(bubble!.width).toBeLessThan(65);
+  expect(bubble!.height).toBeLessThan(50);
   await choose("Installed agent", "Claude Code");
   await choose("Model", "Sonnet");
   await expect(
@@ -2502,6 +2524,52 @@ test("conversation composer switches agents and models without relabelling earli
   ).toBeVisible();
   await capture(page, "test-results/agent-models-mobile.png");
   await page.keyboard.press("Escape");
+  const editButton = firstTurn.getByRole("button", { name: "Edit message" });
+  await editButton.click();
+  const editor = firstTurn.getByRole("textbox", { name: "Edit message" });
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("hi");
+  await expect(
+    firstTurn.getByRole("button", { name: "Save and resend" }),
+  ).toBeDisabled();
+  await editor.fill("Unsaved draft");
+  await editor.press("Escape");
+  await expect(editButton).toBeFocused();
+  await editButton.click();
+  await expect(editor).toHaveValue("hi");
+  await editor.fill("How do I handle retries with backoff?");
+  await capture(page, "test-results/agent-edit-mobile.png");
+  await firstTurn.getByRole("button", { name: "Save and resend" }).click();
+  const revision = page.locator(".agent-turn").last();
+  await expect(
+    revision.getByRole("heading", { name: "Retry strategy" }),
+  ).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toHaveCount(0);
+  await expect(firstTurn.locator(".agent-user-message p")).toHaveText("hi");
+  await expect(revision.locator(".agent-user-message")).toContainText("Edited");
+  await expect(revision.locator(".agent-turn-model")).toHaveText(
+    "synthetic-code",
+  );
+  await expect(revision.locator("li")).toHaveCount(2);
+  await expect(revision.locator("pre code")).toContainText(
+    "const attempts = 3;",
+  );
+  await expect(revision.getByRole("link", { name: "Details" })).toHaveAttribute(
+    "href",
+    "https://example.com/docs",
+  );
+  await expect(revision.getByRole("link", { name: "Unsafe" })).toHaveCount(0);
+  await expect(revision.locator("img, iframe")).toHaveCount(0);
+  expect(sends[2]).toMatchObject({
+    conversationId: id,
+    revisesTurnId: turns[0].id,
+    message: "How do I handle retries with backoff?",
+    executeRequested: false,
+  });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/agent-edited-reply-mobile.png");
+  await page.setViewportSize({ width: 1340, height: 890 });
+  await capture(page, "test-results/agent-edited-reply-desktop.png");
 });
 
 test("Documents upload, automatic categories, filters, correction and clean empty states work", async ({
