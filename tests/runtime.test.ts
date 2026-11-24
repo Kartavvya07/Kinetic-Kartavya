@@ -6,6 +6,8 @@ import { createRuntime } from "../src/server/runtime";
 import { boundedProcess } from "../src/agents/process";
 import { taskArgs, extractPayload } from "../src/agents/gateway";
 import { configuredArgs } from "../src/agents/configured";
+import { Conversations } from "../src/agents/conversations";
+import { responsePreview } from "../src/agents/conversation-stream";
 
 test("local service rejects unauthenticated requests, cross-origin access, bad hosts and mutation CSRF", async () => {
   const f = fixture();
@@ -76,6 +78,100 @@ test("local service rejects unauthenticated requests, cross-origin access, bad h
     f.close();
   }
 });
+
+test("conversation progress streams before completion and ends on cancellation", async () => {
+  const f = fixture();
+  const runtime = await createRuntime({ store: f.store });
+  const learning = runtime.service;
+  let publish!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    learning.conversations = new Conversations(
+      f.store,
+      learning,
+      async (_provider, _profile, _prompt, _cwd, signal, _model, observe) => {
+        publish = () =>
+          observe?.({ text: "Partial reply", summary: "A summary" });
+        resolve();
+        await new Promise<void>((done) =>
+          signal.addEventListener("abort", () => done(), { once: true }),
+        );
+        return { response: "Must not be published", actions: [] };
+      },
+    );
+  });
+  try {
+    const conversation = (await learning.perform({
+      op: "conversation.create",
+      title: "Synthetic streamed conversation",
+      provider: "codex",
+      profile: "",
+      moduleIds: [],
+      sourceIds: [],
+      jobIds: [],
+    })) as { id: string };
+    const turn = (await learning.perform({
+      op: "conversation.send",
+      conversationId: conversation.id,
+      key: crypto.randomUUID(),
+      message: "Stream a reply.",
+      executeRequested: false,
+    })) as { id: string };
+    await ready;
+    const url = `${runtime.origin}/api/conversation-progress?turn=${turn.id}`;
+    assert.equal((await fetch(url)).status, 401);
+    const connect = await fetch(
+      `${runtime.origin}/connect?key=${runtime.bootstrap}`,
+      { redirect: "manual" },
+    );
+    const cookie = connect.headers.get("set-cookie")!.split(";")[0];
+    const connection = await fetch(url, {
+      headers: { cookie },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.match(
+      connection.headers.get("content-type")!,
+      /^text\/event-stream/,
+    );
+    const reader = connection
+      .body!.pipeThrough(new TextDecoderStream())
+      .getReader();
+    assert.match((await reader.read()).value!, /"stage":"thinking"/);
+    publish();
+    assert.match(
+      (await reader.read()).value!,
+      /"text":"Partial reply","summary":"A summary"/,
+    );
+    assert.equal(learning.conversations.turn(turn.id).response, null);
+    await learning.perform({ op: "conversation.cancel", turnId: turn.id });
+    assert.match((await reader.read()).value!, /event: settled/);
+    assert.equal((await reader.read()).done, true);
+    assert.equal(learning.conversations.turn(turn.id).status, "cancelled");
+    assert.equal(learning.conversations.turn(turn.id).response, null);
+    assert.doesNotMatch(
+      await (await fetch(url, { headers: { cookie } })).text(),
+      /Partial reply/,
+    );
+  } finally {
+    await runtime.close();
+    f.close();
+  }
+});
+
+test("partial reply JSON decodes only complete text characters and excludes action data", () => {
+  assert.equal(responsePreview(String.raw`{"response":"a\n\uD83D`), "a\n");
+  assert.equal(
+    responsePreview(String.raw`{"response":"a\n\uD83D\uDE00`),
+    "a\n😀",
+  );
+  assert.equal(
+    responsePreview(
+      String.raw`{"response":"Escaped \"quote\"", "actions": ["private"]}`,
+    ),
+    'Escaped "quote"',
+  );
+  assert.equal(responsePreview('{"actions":["private"]'), "");
+});
+
 test("process uses direct stdin and argv; output, timeout and cancellation bounded", async () => {
   const f = fixture();
   try {

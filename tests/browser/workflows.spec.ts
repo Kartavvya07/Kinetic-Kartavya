@@ -1437,12 +1437,11 @@ test("agent composer keeps selected context and recovers a failed first send wit
     .fill("Synthetic composer recovery");
   await chooseOption(page.getByLabel("Installed agent"), "antigravity");
   await page.getByRole("button", { name: "Context", exact: true }).click();
-  await page
-    .getByLabel("Native profile / agent name (optional)")
-    .fill("synthetic-profile");
-  await page
-    .getByLabel("Carry out requested goal, task, and scheduling actions")
-    .uncheck();
+  const contextMenu = page.locator("#agent-context");
+  await expect(
+    contextMenu.getByRole("button", { name: "Projects" }),
+  ).toBeVisible();
+  await expect(contextMenu.locator("input")).toHaveCount(0);
   await page.getByRole("button", { name: "Context", exact: true }).click();
   await capture(page, "test-results/agent-composer-desktop.png");
   for (const width of [768, 390]) {
@@ -1500,7 +1499,7 @@ test("agent composer keeps selected context and recovers a failed first send wit
   expect(creates).toBe(1);
   expect(sends).toHaveLength(2);
   expect(sends[0]).toEqual(sends[1]);
-  expect(sends[1].executeRequested).toBe(false);
+  expect(sends[1].executeRequested).toBe(true);
   const conversation = (
     await (await page.request.get(`${connection.origin}/api/state`)).json()
   ).conversations.find(
@@ -1508,7 +1507,7 @@ test("agent composer keeps selected context and recovers a failed first send wit
   );
   expect(conversation.provider).toBe("antigravity");
   expect(conversation.title).toBe("Synthetic composer recovery");
-  expect(conversation.profile).toBe("synthetic-profile");
+  expect(conversation.profile).toBe("");
   expect(JSON.parse(conversation.context)).toEqual({
     moduleIds: [],
     sourceIds: [],
@@ -1552,16 +1551,26 @@ test("agent composer keeps selected context and recovers a failed first send wit
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Context", exact: true }).click();
-  await expect(
-    page.getByLabel("Native profile / agent name (optional)"),
-  ).toHaveValue("synthetic-profile");
+  await expect(contextMenu.getByText("Conversation context")).toBeVisible();
+  await expect(contextMenu.locator("input")).toHaveCount(0);
   await page.getByRole("button", { name: "Context", exact: true }).click();
 
   // Exercise the redesigned thread without invoking a model or applying a real action.
   const turnId = crypto.randomUUID();
   let turnStatus = "running";
   let applied = false;
+  let showPreview = false;
   const threadOperations: string[] = [];
+  await page.route("**/api/conversation-progress?*", async (route) => {
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({
+        stage: showPreview ? "replying" : "thinking",
+        text: showPreview ? "A partial learning reply" : "",
+        summary: showPreview ? "Considering the learning goal." : "",
+      })}\n\n`,
+    });
+  });
   await page.route("**/api/state", async (route) => {
     const response = await route.fetch();
     const current = await response.json();
@@ -1615,12 +1624,26 @@ test("agent composer keeps selected context and recovers a failed first send wit
     await route.fulfill({ json: { ok: true } });
   });
   await page.reload();
+  await expect(page.getByText("Thinking…", { exact: true })).toBeVisible();
+  await expect(page.locator(".agent-response-text")).toHaveCount(0);
+  showPreview = true;
+  await page.reload();
+  await expect(page.getByText("Writing reply…", { exact: true })).toBeVisible();
+  await expect(page.locator(".agent-response-text")).toHaveText(
+    "A partial learning reply",
+  );
+  await page.getByText("Reasoning summary", { exact: true }).click();
+  await expect(page.getByText("Considering the learning goal.")).toBeVisible();
+  await expect(
+    page.getByText("Inspect proposed action", { exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Send to Antigravity", exact: true }),
   ).toBeDisabled();
   await page
     .getByRole("button", { name: "Cancel agent turn", exact: true })
     .click();
+  await expect(page.locator(".agent-response-text")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Retry with current context", exact: true })
     .click();
@@ -1648,8 +1671,11 @@ test("agent composer keeps selected context and recovers a failed first send wit
     "conversation.apply",
   ]);
   await capture(page, "test-results/agent-conversation-desktop.png");
+  const row = page.locator(".agent-composer-row");
+  expect((await row.boundingBox())!.height).toBeLessThan(50);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
+  expect((await row.boundingBox())!.height).toBeLessThan(50);
   await capture(page, "test-results/agent-conversation-mobile.png");
 });
 

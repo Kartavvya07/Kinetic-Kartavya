@@ -13,6 +13,8 @@ import {
 } from "./agent-context-picker";
 import type { ConversationProvider } from "../agents/configured";
 import type { ModelCatalog } from "../agents/models";
+import type { ConversationActivity } from "../agents/conversation-stream";
+import type { Turn } from "../agents/conversations";
 
 const providers = {
   codex: "Codex",
@@ -43,6 +45,61 @@ const starters = [
   },
 ] as const;
 
+const activityLabels = {
+  preparing: "Preparing context…",
+  thinking: "Thinking…",
+  replying: "Writing reply…",
+  checking: "Checking reply…",
+};
+
+function AgentReply({ turn }: { turn: Turn }) {
+  const { reload } = useWorkspace();
+  const running = turn.status === "queued" || turn.status === "running";
+  const [activity, setActivity] = useState<ConversationActivity>();
+  useEffect(() => {
+    if (!running) return;
+    const stream = new EventSource(
+      `/api/conversation-progress?turn=${turn.id}`,
+    );
+    stream.onmessage = (event) =>
+      setActivity(parse<ConversationActivity>(event.data));
+    const settle = () => {
+      stream.close();
+      void reload().catch(() => setActivity(undefined));
+    };
+    stream.addEventListener("settled", settle);
+    return () => stream.close();
+  }, [turn.id, running, reload]);
+
+  const reply = running ? activity?.text : turn.response;
+  return (
+    <>
+      {running && (
+        <p className="agent-working" role="status">
+          {
+            activityLabels[
+              activity?.stage ??
+                (turn.status === "queued" ? "preparing" : "thinking")
+            ]
+          }
+        </p>
+      )}
+      {(running || turn.status === "succeeded") &&
+        !!activity?.summary.trim() && (
+          <details className="agent-reasoning">
+            <summary>Reasoning summary</summary>
+            <p>{activity.summary}</p>
+          </details>
+        )}
+      {reply && (
+        <p className="agent-response-text" aria-live="off">
+          {reply}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function AgentPage({ conversationId }: { conversationId?: string }) {
   const { s, act, busy } = useWorkspace();
   const c = s.conversations.find((x) => x.id === conversationId);
@@ -70,7 +127,6 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
       >
     >
   >({});
-  const [execute, setExecute] = useState(true);
   const [sending, setSending] = useState(false);
   const sendLock = useRef(false);
   const dropup = useRef<HTMLDivElement>(null);
@@ -105,13 +161,34 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
       clearTimeout(timer);
     };
   }, [provider, profile, modelRetry]);
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const modelInput = useRef<HTMLInputElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
   const pending = useRef<{ id?: string; key: string }>({
     key: crypto.randomUUID(),
   });
   const turns = s.conversationTurns.filter((t) => t.conversation_id === c?.id);
   const running = turns.some((t) => ["queued", "running"].includes(t.status));
+  useEffect(() => {
+    if (!running || !messages.current) return;
+    const nearBottom = () =>
+      document.documentElement.scrollHeight -
+        window.innerHeight -
+        window.scrollY <
+      120;
+    let follow = nearBottom();
+    const onScroll = () => {
+      follow = nearBottom();
+    };
+    const observer = new ResizeObserver(() => {
+      if (follow) window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    observer.observe(messages.current);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [running]);
   const context = c
     ? { ...emptySelection, ...parse<AgentSelection>(c.context) }
     : selection;
@@ -131,6 +208,9 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
       (id) => s.roadmaps.find((roadmap) => roadmap.id === id)?.title,
     ),
   ].filter(Boolean);
+  const contextLabel = contextNames.length
+    ? `Context · ${contextNames.length}`
+    : "Context";
   const locked = busy || sending || !!pending.current.id || !!c;
   const openPicker = (kind: ContextKind) => {
     setDraft(context);
@@ -195,7 +275,7 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
           conversationId: id,
           key: pending.current.key,
           message: text.trim(),
-          executeRequested: execute,
+          executeRequested: true,
           provider,
           profile,
           model,
@@ -233,98 +313,98 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
         await send(message);
       }}
     >
-      <textarea
-        ref={textarea}
-        aria-label="Message"
-        placeholder={c ? "Ask a follow-up…" : "Ask Kynetic anything…"}
-        value={message}
-        required
-        maxLength={12000}
-        rows={3}
-        disabled={busy}
-        onChange={(event) => setMessage(event.target.value)}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing
-          ) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }}
-      />
-      <div className="agent-composer-tools">
+      <div className="agent-composer-row">
         <button
           ref={contextButton}
           type="button"
           className="agent-quiet-control"
+          aria-label={contextLabel}
+          title={contextLabel}
           aria-expanded={contextOpen}
           aria-controls="agent-context"
           onClick={() => setContextOpen(!contextOpen)}
         >
-          <Icon name={contextOpen ? "close" : "plus"} size={16} />
-          Context
-          {contextNames.length > 0 ? ` · ${contextNames.length}` : ""}
+          <Icon name="plus" size={16} />
         </button>
-        <div className="agent-send-tools">
-          <Select
-            aria-label="Installed agent"
-            name="provider"
-            value={provider}
-            disabled={busy || sending || running}
-            onChange={(event) => {
-              choices.current[provider] = {
-                model,
-                profile,
-                custom: customModel,
-              };
-              const next = event.target.value as ConversationProvider;
-              const saved = choices.current[next];
-              setProvider(next);
-              setModel(saved?.model || "");
-              setProfile(saved?.profile || "");
-              setCustomModel(saved?.custom || false);
-              setCatalog(null);
-            }}
-          >
-            {Object.entries(providers).map(([key, name]) => (
-              <option key={key} value={key}>
-                {name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Model"
-            value={customModel ? "__custom" : model}
-            disabled={busy || sending || running}
-            onChange={(event) => {
-              const selected = event.target.value;
-              setCustomModel(selected === "__custom");
-              setModel(selected === "__custom" ? "" : selected);
-            }}
-          >
-            <option value="">Agent default</option>
-            {(catalog?.models || []).map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-            {model &&
-              !customModel &&
-              !catalog?.models.some((option) => option.id === model) && (
-                <option value={model}>{model}</option>
-              )}
-            <option value="__custom">Custom model…</option>
-          </Select>
-          <button
-            className="agent-send"
-            aria-label={c ? `Send to ${providers[provider]}` : "Send message"}
-            disabled={busy || sending || running || !message.trim()}
-          >
-            <Icon name="send" size={17} />
-          </button>
-        </div>
+        <textarea
+          aria-label="Message"
+          aria-keyshortcuts="Enter Shift+Enter"
+          placeholder={c ? "Message…" : "Ask Kynetic…"}
+          value={message}
+          required
+          maxLength={12000}
+          rows={1}
+          disabled={busy}
+          onChange={(event) => setMessage(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <button
+          className="agent-send"
+          aria-label={c ? `Send to ${providers[provider]}` : "Send message"}
+          disabled={busy || sending || running || !message.trim()}
+        >
+          <Icon name="send" size={17} />
+        </button>
+      </div>
+      <div className="agent-send-tools">
+        <Select
+          aria-label="Installed agent"
+          name="provider"
+          value={provider}
+          disabled={busy || sending || running}
+          onChange={(event) => {
+            choices.current[provider] = {
+              model,
+              profile,
+              custom: customModel,
+            };
+            const next = event.target.value as ConversationProvider;
+            const saved = choices.current[next];
+            setProvider(next);
+            setModel(saved?.model || "");
+            setProfile(saved?.profile || "");
+            setCustomModel(saved?.custom || false);
+            setCatalog(null);
+          }}
+        >
+          {Object.entries(providers).map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Model"
+          value={customModel ? "__custom" : model}
+          disabled={busy || sending || running}
+          onChange={(event) => {
+            const selected = event.target.value;
+            setCustomModel(selected === "__custom");
+            setModel(selected === "__custom" ? "" : selected);
+          }}
+        >
+          <option value="">Agent default</option>
+          {(catalog?.models || []).map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+          {model &&
+            !customModel &&
+            !catalog?.models.some((option) => option.id === model) && (
+              <option value={model}>{model}</option>
+            )}
+          <option value="__custom">Custom model…</option>
+        </Select>
       </div>
       {customModel && (
         <label className="agent-custom-model">
@@ -365,11 +445,6 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
             Retry
           </button>
         </p>
-      ) : catalog.source === "aliases" ? (
-        <p className="agent-model-note">
-          Model aliases use your Claude configuration; access is checked when
-          you send.
-        </p>
       ) : null}
       <div
         ref={dropup}
@@ -406,33 +481,6 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
             <Icon name="arrow" size={14} />
           </button>
         ))}
-        <div className="context-menu-settings">
-          <label>
-            Native profile / agent name (optional)
-            <input
-              value={profile}
-              disabled={busy || sending || running}
-              maxLength={80}
-              pattern="[a-zA-Z0-9_-]*"
-              placeholder="Default configuration"
-              onChange={(event) => setProfile(event.target.value)}
-            />
-          </label>
-          <label className="agent-action-permission">
-            <input
-              type="checkbox"
-              checked={execute}
-              onChange={(event) => setExecute(event.target.checked)}
-            />
-            Carry out requested goal, task, and scheduling actions
-          </label>
-          <p>
-            Goal, roadmap, and task state is included for app control. Relevant
-            included documents are retrieved automatically; selected project
-            files and extra context are also shared. Generated plans stay
-            reviewable.
-          </p>
-        </div>
       </div>
     </form>
   );
@@ -547,7 +595,7 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
       ) : (
         <div className="agent-thread">
           <h1>{c.title}</h1>
-          <div className="agent-messages">
+          <div className="agent-messages" ref={messages}>
             {!turns.length && (
               <div className="agent-thread-empty">
                 <Icon name="chat" size={25} />
@@ -574,17 +622,14 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
                     >
                       {turn.model || "Agent default"}
                     </span>
-                    <span className="agent-turn-status" role="status">
-                      {turn.status}
-                    </span>
+                    {!["queued", "running"].includes(turn.status) && (
+                      <span className="agent-turn-status" role="status">
+                        {turn.status}
+                      </span>
+                    )}
                   </div>
                   {turn.error && <p className="error-text">{turn.error}</p>}
-                  {turn.response && (
-                    <p className="agent-response-text">{turn.response}</p>
-                  )}
-                  {["queued", "running"].includes(turn.status) && (
-                    <p className="agent-working">Working on your request…</p>
-                  )}
+                  <AgentReply turn={turn} />
                   {turn.status === "succeeded" &&
                     parse<{ operation: string; reason: string }[]>(
                       turn.actions || "[]",
@@ -649,14 +694,7 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
               </article>
             ))}
           </div>
-          <div className="agent-thread-composer">
-            {composer}
-            <p className="agent-composer-note">
-              {running
-                ? "An agent turn is in progress. You can cancel it above."
-                : "Enter to send · Shift + Enter for a new line"}
-            </p>
-          </div>
+          <div className="agent-thread-composer">{composer}</div>
           <details className="agent-conversation-options">
             <summary>Conversation options</summary>
             <button

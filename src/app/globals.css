@@ -4383,60 +4383,62 @@ main > .error {
   margin: 0;
 }
 .agent-composer {
-  padding: 16px 14px 10px;
+  margin: 0;
+}
+.agent-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
   border: 1px solid #36363c;
   border-radius: 14px;
   background: #1a1a1d;
-  margin: 0;
   transition: border-color 150ms ease;
 }
-.agent-composer:focus-within {
+.agent-composer-row:focus-within {
   border-color: #62616f;
 }
-.agent-composer > textarea {
+.agent-composer-row > textarea {
   display: block;
-  width: 100%;
-  min-height: 74px;
-  max-height: 300px;
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 34px;
+  min-height: 0;
   resize: none;
   margin: 0;
-  padding: 0 4px 12px;
+  padding: 7px 4px;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--ink);
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 20px;
+  scrollbar-width: none;
 }
-.agent-composer > textarea:focus {
+.agent-composer-row > textarea:focus {
   outline: none;
   border: 0;
   box-shadow: none;
 }
-.agent-composer > textarea::placeholder {
-  color: #85858e;
+.agent-composer-row > textarea::placeholder {
+  color: var(--quiet);
 }
-.agent-composer-tools,
+.agent-composer-row > .agent-quiet-control {
+  flex-shrink: 0;
+  width: 32px;
+  padding: 0;
+}
 .agent-send-tools {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  gap: 8px;
-}
-.agent-send-tools select {
-  width: auto;
-  max-width: 160px;
-  min-height: 32px;
-  padding: 5px 22px 5px 8px;
-  margin: 0;
-  border: 0;
-  background-color: transparent;
-  font-size: 12px;
-  color: var(--muted);
-  cursor: pointer;
+  gap: 4px;
+  padding-top: 4px;
 }
 .agent-surface .agent-send {
+  flex: none;
   height: 30px;
   min-height: 30px;
   width: 30px;
@@ -4457,16 +4459,6 @@ main > .error {
 .agent-provider-label {
   font-size: 12px;
   color: var(--quiet);
-}
-.agent-composer-note {
-  max-width: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--quiet);
-  margin: 12px 0 0;
 }
 .agent-starters {
   display: grid;
@@ -4598,9 +4590,6 @@ main > .error {
 .agent-context input:not([type="checkbox"]) {
   font-size: 12px;
 }
-.agent-action-permission {
-  color: var(--muted);
-}
 .agent-thread {
   width: min(100%, 760px);
   margin: 52px auto 0;
@@ -4664,6 +4653,16 @@ main > .error {
 .agent-working {
   color: var(--quiet);
   font-size: 13px;
+}
+.agent-reasoning {
+  color: var(--quiet);
+  font-size: 13px;
+  margin: 10px 0;
+}
+.agent-reasoning p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
 }
 .agent-action {
   overflow-wrap: anywhere;
@@ -4896,14 +4895,20 @@ input[type="checkbox"]:disabled {
 }
 .agent-send-tools .custom-select {
   width: auto;
-  max-width: 160px;
+  max-width: min(50%, 180px);
 }
 .agent-send-tools .custom-select-trigger {
-  min-height: 32px;
-  padding: 5px 8px;
+  min-height: 26px;
+  padding: 3px 6px;
+  gap: 5px;
   border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
+}
+.agent-send-tools .custom-select-trigger:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) {
+  background: #303035;
+  color: var(--ink);
 }
 .agent-context-menu {
   position: fixed;
@@ -4944,37 +4949,6 @@ input[type="checkbox"]:disabled {
 .context-menu-item:hover {
   color: var(--ink);
   background: #35353b;
-}
-.context-menu-settings {
-  border-top: 1px solid var(--line);
-  margin-top: 6px;
-  padding: 13px 9px 3px;
-}
-.context-menu-settings label {
-  font-size: 11px;
-  color: var(--muted);
-  font-weight: 400;
-}
-.context-menu-settings label > input:not([type="checkbox"]) {
-  margin-top: 7px;
-  min-height: 32px;
-  font-size: 12px;
-}
-.context-menu-settings .agent-action-permission {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  line-height: 1.5;
-  margin: 14px 0 10px;
-}
-.context-menu-settings input[type="checkbox"] {
-  margin: 2px 0 0;
-}
-.context-menu-settings p {
-  font-size: 10px;
-  line-height: 1.6;
-  color: var(--quiet);
-  margin: 0;
 }
 .agent-context-dialog {
   padding-top: 3px;
@@ -5182,22 +5156,6 @@ input[type="checkbox"]:disabled {
   }
 }
 
-.agent-composer-tools {
-  flex-wrap: wrap;
-}
-.agent-send-tools {
-  margin-left: auto;
-  min-width: 0;
-  max-width: 100%;
-}
-.agent-send-tools .custom-select {
-  min-width: 0;
-}
-.agent-send-tools .custom-select-trigger > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .agent-model-note {
   margin: 8px 4px 0;
   color: var(--quiet);
@@ -5225,11 +5183,6 @@ input[type="checkbox"]:disabled {
   white-space: nowrap;
   color: var(--quiet);
   font-size: 11px;
-}
-@media (max-width: 520px) {
-  .agent-send-tools .custom-select {
-    max-width: 120px;
-  }
 }
 .custom-select-trigger[aria-invalid="true"] {
   border-color: #cb8989;

@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
+import type { Writable } from "node:stream";
 export class ProcessFailure extends Error {
   constructor(
     readonly kind:
@@ -22,8 +24,11 @@ export async function boundedProcess(
     timeout?: number;
     limit?: number;
     env?: NodeJS.ProcessEnv;
+    onLine?: (line: string, stdin: Writable) => void;
+    keepStdinOpen?: boolean;
   },
 ): Promise<string> {
+  if (options.signal?.aborted) throw new ProcessFailure("cancelled");
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       cwd: options.cwd,
@@ -33,9 +38,11 @@ export async function boundedProcess(
       env: options.env || process.env,
     });
     let stdout = "",
+      pendingLine = "",
       size = 0,
       failure: ProcessFailure | undefined,
       killTimer: ReturnType<typeof setTimeout> | undefined;
+    const decoder = new StringDecoder("utf8");
     const kill = (force = false) => {
       try {
         if (process.platform !== "win32" && child.pid)
@@ -58,6 +65,17 @@ export async function boundedProcess(
       options.timeout ?? 60000,
     );
     if (options.signal?.aborted) abort();
+    function collectText(text: string, flush = false) {
+      stdout += text;
+      if (!options.onLine || failure) return;
+      const lines = (pendingLine + text).split("\n");
+      pendingLine = flush ? "" : lines.pop()!;
+      try {
+        for (const line of lines) options.onLine(line, child.stdin);
+      } catch {
+        stop(new ProcessFailure("process_failed"));
+      }
+    }
     for (const [stream, collect] of [
       [child.stdout, true],
       [child.stderr, false],
@@ -68,7 +86,7 @@ export async function boundedProcess(
           stop(new ProcessFailure("output_limit"));
           return;
         }
-        if (collect) stdout += chunk.toString("utf8");
+        if (collect) collectText(decoder.write(chunk));
       });
     child.on("error", () => {
       clearTimeout(timer);
@@ -77,6 +95,7 @@ export async function boundedProcess(
       reject(new ProcessFailure("not_installed"));
     });
     child.on("close", (code) => {
+      collectText(decoder.end(), true);
       clearTimeout(timer);
       if (killTimer) clearTimeout(killTimer);
       options.signal?.removeEventListener("abort", abort);
@@ -85,6 +104,7 @@ export async function boundedProcess(
       else resolve(stdout);
     });
     child.stdin.on("error", () => {});
-    child.stdin.end(options.input || "");
+    if (options.keepStdinOpen) child.stdin.write(options.input || "");
+    else child.stdin.end(options.input || "");
   });
 }

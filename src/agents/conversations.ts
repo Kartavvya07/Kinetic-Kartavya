@@ -6,6 +6,7 @@ import { DomainError } from "../server/files";
 import { operations, type Operation } from "../modules/contracts";
 import type { LearningService } from "../modules/service";
 import { configuredTask, type ConversationProvider } from "./configured";
+import type { ConversationActivity } from "./conversation-stream";
 import { ProcessFailure } from "./process";
 import { installedModels, type ModelCatalog } from "./models";
 const conversationSelect =
@@ -92,8 +93,14 @@ const automatic = new Set([
   "job.add",
   "practice.start",
 ]);
+type ActivityListener = (activity: ConversationActivity | null) => void;
+
 export class Conversations {
   controllers = new Map<string, AbortController>();
+  private activities = new Map<
+    string,
+    { current: ConversationActivity; listeners: Set<ActivityListener> }
+  >();
   modelControllers = new Set<AbortController>();
   modelCache = new Map<string, { expires: number; catalog: ModelCatalog }>();
   stopping = false;
@@ -116,6 +123,16 @@ export class Conversations {
     return this.learning.must(
       this.store.one<Turn>(`${turnSelect} WHERE t.id=?`, key),
     );
+  }
+  subscribe(turnId: string, listener: ActivityListener) {
+    const activity = this.activities.get(turnId);
+    if (!activity || activity.listeners.size >= 8) {
+      listener(null);
+      return () => {};
+    }
+    activity.listeners.add(listener);
+    listener(activity.current);
+    return () => activity.listeners.delete(listener);
   }
   async context(c: Conversation) {
     const refs = json<ConversationContext>(c.context);
@@ -436,6 +453,31 @@ export class Conversations {
   async run(turnId: string, executeRequested: boolean) {
     const controller = new AbortController();
     this.controllers.set(turnId, controller);
+    const activity = {
+      current: {
+        stage: "preparing",
+        text: "",
+        summary: "",
+      } as ConversationActivity,
+      listeners: new Set<ActivityListener>(),
+    };
+    this.activities.set(turnId, activity);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      clearTimeout(timer);
+      this.activities.delete(turnId);
+      for (const listener of activity.listeners) listener(null);
+      activity.listeners.clear();
+    };
+    const update = (change: Partial<ConversationActivity>) => {
+      if (controller.signal.aborted) return;
+      activity.current = { ...activity.current, ...change };
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        for (const listener of activity.listeners) listener(activity.current);
+      }, 50);
+    };
+    controller.signal.addEventListener("abort", finish, { once: true });
     const s = this.store;
     try {
       const t = this.turn(turnId),
@@ -490,6 +532,7 @@ export class Conversations {
         );
       const cwd = join(s.directory, "conversation-work");
       await mkdir(cwd, { recursive: true, mode: 0o700 });
+      update({ stage: "thinking" });
       const result = conversationOutput.parse(
         await this.invoke(
           t.provider,
@@ -498,19 +541,27 @@ export class Conversations {
           cwd,
           controller.signal,
           t.model,
+          ({ text, summary }) => {
+            if (text !== undefined)
+              update({ text, stage: text ? "replying" : "thinking" });
+            if (summary !== undefined) update({ summary });
+          },
         ),
       );
+      update({ stage: "checking" });
       for (const a of result.actions) {
         const op = operations.parse(JSON.parse(a.operation));
         if (!allowed.has(op.op))
           throw new DomainError("Agent proposed an unsupported operation.");
       }
-      const current = this.turn(turnId);
+      if (controller.signal.aborted)
+        throw new DomainError("Conversation cancelled.");
+      const currentVersion = JSON.stringify(await this.context(c));
       this.learning.documents.fresh(retrievedDocuments);
       if (
         controller.signal.aborted ||
-        current.status !== "running" ||
-        JSON.stringify(await this.context(c)) !== version
+        this.turn(turnId).status !== "running" ||
+        currentVersion !== version
       )
         throw new DomainError("Selected source changed; output discarded.");
       s.run(
@@ -552,6 +603,8 @@ export class Conversations {
         turnId,
       );
     } finally {
+      controller.signal.removeEventListener("abort", finish);
+      finish();
       this.controllers.delete(turnId);
     }
   }

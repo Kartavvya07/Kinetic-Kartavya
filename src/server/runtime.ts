@@ -167,6 +167,27 @@ export async function createRuntime(options: {
         });
         return;
       }
+      if (
+        url.pathname === "/api/conversation-progress" &&
+        req.method === "GET"
+      ) {
+        const turn = z.string().uuid().parse(url.searchParams.get("turn"));
+        res.writeHead(200, {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        const unsubscribe = service.conversations.subscribe(
+          turn,
+          (activity) => {
+            if (res.destroyed || res.writableEnded) return;
+            if (!activity) res.end("event: settled\ndata: {}\n\n");
+            else if (res.writableLength > 64000) res.destroy();
+            else res.write(`data: ${JSON.stringify(activity)}\n\n`);
+          },
+        );
+        res.once("close", unsubscribe);
+        return;
+      }
       if (url.pathname === "/api/documents/upload" && req.method === "POST") {
         if (req.headers.origin !== requestOrigin)
           throw new DomainError("Same-origin uploads are required.", 403);
