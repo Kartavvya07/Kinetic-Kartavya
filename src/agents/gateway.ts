@@ -144,7 +144,7 @@ export class Gateway {
                 ? "available_unverified"
                 : "unsupported_version",
               detail: recognized
-                ? "Antigravity CLI found. Available in Agent conversations using native sign-in, plan mode and sandbox. Module tasks are not supported; authentication is checked on use."
+                ? "Antigravity CLI found. Available in Agent conversations with restricted tool permissions. Native sign-in is checked on use."
                 : "Antigravity CLI found, but this version has no verified conversation adapter.",
               invocation: false,
             };

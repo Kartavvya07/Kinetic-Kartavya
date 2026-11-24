@@ -19,12 +19,24 @@ export function configuredArgs(
       "stream-json",
       "--output-format",
       "stream-json",
-      "--mode",
-      "plan",
       "--sandbox",
       "--disable-slash-commands",
-      "--print-timeout",
-      "110s",
+      "--settings",
+      JSON.stringify({
+        agentMode: "",
+        toolPermission: "strict",
+        allowNonWorkspaceAccess: false,
+        permissions: {
+          deny: [
+            "read_file(*)",
+            "write_file(*)",
+            "read_url(*)",
+            "execute_url(*)",
+            "command(*)",
+            "mcp(*)",
+          ],
+        },
+      }),
       ...(profile ? ["--agent", profile] : []),
       ...(model ? ["--model", model] : []),
     ];

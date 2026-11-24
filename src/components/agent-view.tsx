@@ -52,6 +52,16 @@ const activityLabels = {
   checking: "Checking reply…",
 };
 
+const antigravityErrors: Partial<Record<string, string>> = {
+  not_installed: "Kynetic couldn't find the Antigravity CLI (agy) on PATH.",
+  process_failed:
+    "Antigravity couldn't run this turn. Check that you're signed in to agy and that the selected model is available.",
+  timeout:
+    "Antigravity took too long to reply. Try again or select another Antigravity model.",
+  invalid_output_or_provider_unavailable:
+    "Antigravity didn't return a complete reply. Try again or select another Antigravity model.",
+};
+
 function AgentReply({ turn }: { turn: Turn }) {
   const { reload } = useWorkspace();
   const running = turn.status === "queued" || turn.status === "running";
@@ -628,7 +638,13 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
                       </span>
                     )}
                   </div>
-                  {turn.error && <p className="error-text">{turn.error}</p>}
+                  {turn.error && (
+                    <p className="error-text">
+                      {turn.provider === "antigravity"
+                        ? (antigravityErrors[turn.error] ?? turn.error)
+                        : turn.error}
+                    </p>
+                  )}
                   <AgentReply turn={turn} />
                   {turn.status === "succeeded" &&
                     parse<{ operation: string; reason: string }[]>(

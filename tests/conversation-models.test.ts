@@ -339,7 +339,7 @@ test("native model discovery handshakes, bounds responses, cancels and handles m
     });
     writeFileSync(
       join(bin, "agy"),
-      `#!${process.execPath}\nconsole.log('synthetic-gemini  Synthetic Gemini (High)');`,
+      `#!${process.execPath}\nconsole.log('synthetic-gemini\\tSynthetic Gemini (High)');\nconsole.log('synthetic-other  Synthetic Other');`,
       { mode: 0o700 },
     );
     assert.deepEqual(
@@ -351,7 +351,10 @@ test("native model discovery handshakes, bounds responses, cancels and handles m
       ),
       {
         source: "installed",
-        models: [{ id: "synthetic-gemini", label: "Synthetic Gemini (High)" }],
+        models: [
+          { id: "synthetic-gemini", label: "Synthetic Gemini (High)" },
+          { id: "synthetic-other", label: "Synthetic Other" },
+        ],
       },
     );
     fakeCodex(

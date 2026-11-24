@@ -265,7 +265,19 @@ test("Antigravity accepts only one successful final turn and retains restricted 
     assert.throws(() => extractPayload("antigravity", output));
   const args = configuredArgs("antigravity", "personal");
   assert.ok(args.includes("--sandbox"));
-  assert.equal(args[args.indexOf("--mode") + 1], "plan");
+  assert.ok(args.includes("--disable-slash-commands"));
+  assert.ok(!args.includes("--print-timeout"));
+  const settings = JSON.parse(args[args.indexOf("--settings") + 1]);
+  assert.equal(settings.toolPermission, "strict");
+  assert.equal(settings.allowNonWorkspaceAccess, false);
+  assert.deepEqual(settings.permissions.deny, [
+    "read_file(*)",
+    "write_file(*)",
+    "read_url(*)",
+    "execute_url(*)",
+    "command(*)",
+    "mcp(*)",
+  ]);
   assert.equal(args[args.indexOf("--agent") + 1], "personal");
   assert.equal(args[args.indexOf("--input-format") + 1], "stream-json");
   assert.ok(!args.some((arg) => /skip-permissions|auto-approve/.test(arg)));

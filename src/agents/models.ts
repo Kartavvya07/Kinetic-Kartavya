@@ -177,7 +177,7 @@ export async function installedModels(
     .split("\n")
     .flatMap((line) => {
       const match =
-        /^\s*([a-zA-Z0-9][a-zA-Z0-9._:/@-]{1,199})\s{2,}(.{1,200}?)\s*$/.exec(
+        /^\s*([a-zA-Z0-9][a-zA-Z0-9._:/@-]{1,199})(?:\t+| {2,})(.{1,200}?)\s*$/.exec(
           line,
         );
       return match ? [{ id: match[1], label: match[2] }] : [];
