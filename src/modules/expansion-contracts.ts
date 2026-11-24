@@ -313,6 +313,15 @@ export const expansionOperations = [
     })
     .strict(),
   z.object({ op: z.literal("source.remove"), sourceId: uuid }).strict(),
+  z
+    .object({
+      op: z.literal("source.logo"),
+      sourceId: uuid,
+      versionId: uuid,
+      skill: skillName,
+      url: z.url({ protocol: /^https$/ }).max(2000),
+    })
+    .strict(),
 ] as const;
 export type RoadmapTask = z.infer<typeof roadmapTask>;
 export type SourceClaim = z.infer<typeof sourceClaim>;

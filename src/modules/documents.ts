@@ -42,7 +42,11 @@ export function detectCategory(
   name: string,
   content: string,
 ): DocumentCategory {
-  if (/\b(resume|résumé|cv)\b/i.test(name.replace(/[_-]/g, " ")))
+  if (
+    /(?<![\p{L}\p{N}])(?:resume|résumé|cv)(?![\p{L}\p{N}])/iu.test(
+      name.normalize("NFC"),
+    )
+  )
     return "resume";
   if (/job[ _-]?description|\bjd\b/i.test(name.replace(/[_-]/g, " ")))
     return "job_description";
@@ -52,8 +56,10 @@ export function detectCategory(
   )
     return "job_description";
   if (
-    /\b(experience|employment)\b/i.test(content) &&
-    /\b(education|professional summary|skills)\b/i.test(content)
+    (/\b(experience|employment)\b/i.test(content) &&
+      /\b(education|professional summary|skills)\b/i.test(content)) ||
+    (/^\s*(?:technical\s+)?skills(?:\s*:|\s*$)/im.test(content) &&
+      /^\s*(?:education|projects|certifications)(?:\s*:|\s*$)/im.test(content))
   )
     return "resume";
   if (
@@ -130,7 +136,6 @@ export class Documents {
     if (this.active) void this.dispatch();
   }
   start() {
-    this.active = true;
     this.store.run(
       "UPDATE documents SET status='queued',error=NULL WHERE status='indexing'",
     );
@@ -138,6 +143,27 @@ export class Documents {
       "SELECT * FROM profile_sources WHERE id NOT IN (SELECT source_id FROM documents)",
     ))
       this.queue(source.id);
+    for (const source of this.store.all<{
+      id: string;
+    }>(`SELECT p.id FROM profile_sources p
+      JOIN documents d ON d.source_id=p.id WHERE d.category='resume' AND p.revision=0`)) {
+      try {
+        const changed = this.store.transaction(() => {
+          if (!this.learning.sources.updateAutomaticClaims(source.id, true))
+            return false;
+          this.store.run(
+            "UPDATE profile_sources SET revision=revision+1 WHERE id=?",
+            source.id,
+          );
+          this.learning.sources.invalidate(source.id, false);
+          return true;
+        });
+        if (changed) this.queue(source.id);
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+      }
+    }
+    this.active = true;
     void this.dispatch();
   }
   async dispatch() {
@@ -325,7 +351,17 @@ export class Documents {
         throw new DomainError("This document is already indexing.");
       this.queue(source.id);
     } else {
-      this.store.transaction(() => {
+      const record = this.store.one<{ category: string }>(
+        "SELECT category FROM documents WHERE source_id=?",
+        source.id,
+      );
+      const changed = this.store.transaction(() => {
+        const updated =
+          record?.category !== input.category &&
+          this.learning.sources.updateAutomaticClaims(
+            source.id,
+            input.category === "resume",
+          );
         this.store.run(
           "UPDATE documents SET category=? WHERE source_id=?",
           input.category,
@@ -337,7 +373,9 @@ export class Documents {
           source.id,
         );
         this.learning.sources.invalidate(source.id, false);
+        return updated;
       });
+      if (changed) this.queue(source.id);
     }
     return { ok: true };
   }

@@ -77,6 +77,12 @@ export class Store {
         "utf8",
       ),
     );
+    this.db.exec(
+      readFileSync(
+        join(process.cwd(), "migrations/009_skill_logos.sql"),
+        "utf8",
+      ),
+    );
     this.db
       .prepare("INSERT OR IGNORE INTO meta VALUES (?, ?)")
       .run("schema", "1");

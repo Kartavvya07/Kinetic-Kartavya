@@ -12,6 +12,7 @@ import {
 import { join } from "node:path";
 import { backup } from "node:sqlite";
 import { z } from "zod";
+import { icons as technologyIcons } from "@iconify-json/devicon";
 import { Store, json } from "./db";
 import { LearningService } from "../modules/service";
 import { Gateway } from "../agents/gateway";
@@ -166,6 +167,57 @@ export async function createRuntime(options: {
           agents: gateway.statuses,
           nativeDirectoryPicker: !!options.chooseDirectory,
         });
+        return;
+      }
+      const logo = /^\/api\/technology-logo\/([a-z0-9-]+)\.svg$/.exec(
+        url.pathname,
+      );
+      if (logo && req.method === "GET") {
+        const key = logo[1];
+        const parent = technologyIcons.aliases?.[key]?.parent ?? key;
+        const icon = Object.hasOwn(technologyIcons.icons, parent)
+          ? technologyIcons.icons[parent]
+          : undefined;
+        if (!icon) {
+          send(res, 404, { error: "Technology logo unavailable." });
+          return;
+        }
+        const width = icon.width ?? technologyIcons.width ?? 16;
+        const height = icon.height ?? technologyIcons.height ?? 16;
+        res.writeHead(200, {
+          "content-type": "image/svg+xml; charset=utf-8",
+          "cache-control": "private, max-age=86400",
+          "content-security-policy":
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        });
+        res.end(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${icon.body}</svg>`,
+        );
+        return;
+      }
+      if (url.pathname === "/api/source-logo" && req.method === "GET") {
+        const logoId = z.string().uuid().parse(url.searchParams.get("id"));
+        const image = store.one<{ image: Uint8Array; mime: string }>(
+          `
+          SELECT l.image,l.mime FROM skill_logos l
+          JOIN source_versions v ON v.id=l.source_version_id
+          JOIN profile_sources s ON s.id=v.source_id
+          WHERE l.id=? AND s.included=1 AND NOT EXISTS (
+            SELECT 1 FROM source_versions latest WHERE latest.source_id=s.id AND latest.version>v.version
+          )`,
+          logoId,
+        );
+        if (!image) {
+          send(res, 404, { error: "Technology logo unavailable." });
+          return;
+        }
+        res.writeHead(200, {
+          "content-type": image.mime,
+          "cache-control": "no-store",
+          "content-security-policy":
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        });
+        res.end(image.image);
         return;
       }
       if (

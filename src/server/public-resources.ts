@@ -55,6 +55,34 @@ export async function publicPage(
   raw: string,
   redirects = 0,
 ): Promise<{ url: string; html: string }> {
+  const { url, bytes } = await publicResponse(
+    raw,
+    {
+      types: ["text/html", "text/plain", "application/xhtml+xml"],
+      accept: "text/html,text/plain",
+      maxBytes: 1_500_000,
+      purpose: "explicit learning resource retrieval",
+      unsupported:
+        "Resource unavailable or unsupported format. Use accessible HTML/text or paste a permitted excerpt.",
+      oversized: "Resource exceeds 1.5 MB. Choose a smaller section.",
+    },
+    redirects,
+  );
+  return { url, html: bytes.toString("utf8") };
+}
+
+async function publicResponse(
+  raw: string,
+  options: {
+    types: string[];
+    accept: string;
+    maxBytes: number;
+    purpose: string;
+    unsupported: string;
+    oversized: string;
+  },
+  redirects = 0,
+): Promise<{ url: string; bytes: Buffer; type: string }> {
   const url = new URL(raw);
   url.hash = "";
   if (
@@ -84,8 +112,8 @@ export async function publicPage(
         lookup: (_host, _options, cb) =>
           cb(null, chosen.address, chosen.family),
         headers: {
-          "user-agent": "Kynetic/0.1 (explicit learning resource retrieval)",
-          accept: "text/html,text/plain",
+          "user-agent": `Kynetic/0.1 (${options.purpose})`,
+          accept: options.accept,
         },
         timeout: 12000,
       },
@@ -99,24 +127,25 @@ export async function publicPage(
             reject(new DomainError("Resource redirect limit reached."));
             return;
           }
-          void publicPage(
-            new URL(res.headers.location, url).href,
-            redirects + 1,
-          ).then(resolve, reject);
+          const location = res.headers.location;
+          void Promise.resolve()
+            .then(() =>
+              publicResponse(
+                new URL(location, url).href,
+                options,
+                redirects + 1,
+              ),
+            )
+            .then(resolve, reject);
           return;
         }
-        if (
-          res.statusCode !== 200 ||
-          !/^(text\/html|text\/plain|application\/xhtml\+xml)/i.test(
-            res.headers["content-type"] || "",
-          )
-        ) {
+        const type = (res.headers["content-type"] || "")
+          .split(";")[0]
+          .trim()
+          .toLowerCase();
+        if (res.statusCode !== 200 || !options.types.includes(type)) {
           res.resume();
-          reject(
-            new DomainError(
-              "Resource unavailable or unsupported format. Use accessible HTML/text or paste a permitted excerpt.",
-            ),
-          );
+          reject(new DomainError(options.unsupported));
           return;
         }
         if (
@@ -135,13 +164,9 @@ export async function publicPage(
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > 1_500_000) {
+          if (size > options.maxBytes) {
             res.destroy();
-            reject(
-              new DomainError(
-                "Resource exceeds 1.5 MB. Choose a smaller section.",
-              ),
-            );
+            reject(new DomainError(options.oversized));
           } else chunks.push(chunk);
         });
         res.on("error", () =>
@@ -150,7 +175,8 @@ export async function publicPage(
         res.on("end", () =>
           resolve({
             url: url.href,
-            html: Buffer.concat(chunks).toString("utf8"),
+            bytes: Buffer.concat(chunks),
+            type,
           }),
         );
       },
@@ -170,6 +196,41 @@ export async function publicPage(
     );
     req.on("close", () => clearTimeout(deadline));
   });
+}
+
+export async function publicLogo(raw: string) {
+  const logo = await publicResponse(raw, {
+    types: ["image/svg+xml", "image/png"],
+    accept: "image/svg+xml,image/png",
+    maxBytes: 128_000,
+    purpose: "reviewed technology logo",
+    unsupported: "Choose a direct public SVG or PNG logo URL.",
+    oversized: "Choose a logo smaller than 128 KB.",
+  });
+  if (logo.type === "image/png") {
+    const png = logo.bytes;
+    if (
+      png.length >= 33 &&
+      png.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" &&
+      png.toString("ascii", 12, 16) === "IHDR" &&
+      [png.readUInt32BE(16), png.readUInt32BE(20)].every(
+        (size) => size >= 1 && size <= 1024,
+      )
+    )
+      return logo;
+  } else {
+    const xml = logo.bytes.toString("utf8");
+    const doc = load(xml, { xmlMode: true }, false);
+    if (
+      doc.root().children().length === 1 &&
+      doc.root().children().is("svg") &&
+      !/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet|<(?:\w+:)?(?:script|foreignObject)\b/i.test(
+        xml,
+      )
+    )
+      return logo;
+  }
+  throw new DomainError("Use a static SVG or a PNG up to 1024 × 1024 pixels.");
 }
 export type Chunk = {
   id: string;

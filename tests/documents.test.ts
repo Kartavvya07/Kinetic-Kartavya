@@ -578,3 +578,121 @@ test("automatic document passages bind practice sessions and interrupted indexin
     } catch {}
   }
 });
+
+test("résumé uploads extract exact-span unverified skills without depending on indexing", async () => {
+  const f = indexFixture();
+  try {
+    const first = await f.service.documents.upload(
+      "Synthetic_Résumé.md",
+      "text/markdown",
+      Buffer.from(
+        "# Technical Skills\nLanguages: Python, TS; Databases: PostgreSQL\n**Frameworks:** React.js, FastAPI, C++ (advanced)\nNo Docker\n\n# Experience\nEvaluated Rust in a job description.",
+      ),
+    );
+    await f.service.documents.upload(
+      "Synthetic CV.pdf",
+      "application/pdf",
+      pdf("Skills: TypeScript, Kubernetes"),
+    );
+    const skills = f.service.sources.skills();
+    assert.deepEqual(skills.map((skill) => skill.name).sort(), [
+      "c++",
+      "fastapi",
+      "kubernetes",
+      "postgresql",
+      "python",
+      "react",
+      "typescript",
+    ]);
+    assert.equal(
+      skills.find((skill) => skill.name === "typescript")?.duplicates,
+      1,
+    );
+    for (const skill of skills) {
+      assert.equal(skill.score, null);
+      assert.equal(skill.status, "unverified claim");
+      for (const claim of skill.claims) {
+        const v = f.service.sources.latest(claim.sourceId);
+        const excerpt = v.content.slice(claim.span.start, claim.span.end);
+        assert.match(
+          excerpt,
+          /^(C\+\+|FastAPI|Kubernetes|PostgreSQL|Python|React\.js|TS|TypeScript)$/,
+        );
+      }
+    }
+    const source = f.service.sources.source(first.id);
+    await f.service.perform({
+      op: "document.update",
+      sourceId: first.id,
+      revision: source.revision,
+      category: "other",
+      included: true,
+    });
+    assert.deepEqual(
+      f.service.sources
+        .skills()
+        .map((skill) => skill.name)
+        .sort(),
+      ["kubernetes", "typescript"],
+    );
+    await f.service.perform({
+      op: "document.update",
+      sourceId: first.id,
+      revision: source.revision + 1,
+      category: "resume",
+      included: true,
+    });
+    assert.equal(f.service.sources.skills().length, skills.length);
+  } finally {
+    await f.service.documents.stop();
+    f.close();
+  }
+});
+
+test("startup extracts skills from older unreviewed résumés and retains reviewed exclusions", async () => {
+  const f = indexFixture();
+  try {
+    const content = "Skills: Python, Kotlin";
+    const auto = (await f.service.sources.perform({
+      op: "source.import",
+      kind: "resume",
+      name: "Synthetic old résumé",
+      identity: "",
+      content,
+    })) as { id: string };
+    const initial = f.service.sources.latest(auto.id);
+    f.store.run(
+      "UPDATE source_versions SET claims=? WHERE id=?",
+      JSON.stringify(f.service.sources.extract(content, false)),
+      initial.id,
+    );
+    const reviewed = (await f.service.sources.perform({
+      op: "source.import",
+      kind: "resume",
+      name: "Synthetic reviewed résumé",
+      identity: "",
+      content: "Skills: Terraform",
+    })) as { id: string };
+    await f.service.sources.perform({
+      op: "source.review",
+      sourceId: reviewed.id,
+      revision: 0,
+      included: true,
+      claims: [],
+    });
+    f.service.documents.start();
+    await f.service.documents.idle();
+    assert.deepEqual(
+      f.service.sources
+        .skills()
+        .map(({ name }) => name)
+        .sort(),
+      ["kotlin", "python"],
+    );
+    assert.notEqual(f.service.sources.latest(auto.id).id, initial.id);
+    assert.equal(f.service.sources.latest(reviewed.id).claims, "[]");
+  } finally {
+    await f.service.documents.stop();
+    f.close();
+  }
+});

@@ -12,6 +12,7 @@ import { DomainError, capture, projectRoot, digest } from "../server/files";
 import { ProjectAnalysis } from "../server/project-analysis";
 import { JobListings } from "../server/job-listings";
 import type { Operation } from "./contracts";
+import { canonicalSkill, sourceFileSkill } from "./technology-skills";
 import type {
   Project,
   Module,
@@ -308,8 +309,7 @@ export class LearningService {
       ].includes(input.op)
     )
       return this.planner.perform(input);
-    if (["source.import", "source.review", "source.remove"].includes(input.op))
-      return this.sources.perform(input);
+    if (input.op.startsWith("source.")) return this.sources.perform(input);
     if (
       [
         "resource.fetch",
@@ -782,7 +782,7 @@ export class LearningService {
           if (edit.topic) this.topics.get(edit.topic);
           Object.assign(req, {
             topic: edit.topic,
-            skill: edit.skill?.toLowerCase() || edit.topic || null,
+            skill: edit.skill ? canonicalSkill(edit.skill) : edit.topic || null,
             priority: edit.priority,
             included: edit.included,
           });
@@ -1110,7 +1110,11 @@ export class LearningService {
           .adaptiveSessions.filter(
             (se) =>
               se.status === "completed" &&
-              se.skills.includes(req.skill || req.topic || "") &&
+              se.skills.some(
+                (skill) =>
+                  canonicalSkill(skill) ===
+                  canonicalSkill(req.skill || req.topic || ""),
+              ) &&
               se.summary?.eligible,
           )
           .map((se) => ({
