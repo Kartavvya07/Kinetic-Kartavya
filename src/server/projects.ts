@@ -164,7 +164,13 @@ export class ProjectManager {
       now(),
     );
   }
-  async create(name: string, parent: string, folder: string, purpose: string) {
+  async create(
+    name: string,
+    parent: string,
+    folder: string,
+    purpose: string,
+    analyze = false,
+  ) {
     folderName(folder);
     const canonical = await projectRoot(expandHome(parent));
     const target = join(canonical, folder);
@@ -181,6 +187,7 @@ export class ProjectManager {
         name,
         root: target,
         purpose,
+        analyze,
       });
     } catch (error) {
       try {
@@ -354,6 +361,7 @@ export class ProjectManager {
           now(),
           task.id,
         );
+        this.service.projectAnalysis.queue(result.id);
       });
     } catch (error) {
       if (monitor) {

@@ -124,6 +124,7 @@ test("actual Git clone and safe checkout do not run global filters or template h
   try {
     const source = join(f.dir, "source");
     mkdirSync(source);
+    writeFileSync(join(source, "worker.ts"), "export const worker = () => 1;");
     writeFileSync(join(source, "hello.txt"), "Synthetic repository\n");
     writeFileSync(join(source, ".gitattributes"), "*.txt filter=trap\n");
     const run = (args: string[], cwd = source) =>
@@ -199,6 +200,20 @@ test("actual Git clone and safe checkout do not run global filters or template h
       task.taskId,
     )!;
     assert.equal(saved.status, "succeeded", saved.error || "Clone failed");
+    await f.service.projectAnalysis.idle();
+    assert.equal(
+      f.service.projectAnalysis
+        .view()
+        .find((row) => row.project_id === saved.project_id)?.status,
+      "ready",
+    );
+    assert.equal(
+      f.store.one<{ name: string }>(
+        "SELECT name FROM modules WHERE project_id=?",
+        saved.project_id,
+      )?.name,
+      "Worker",
+    );
     assert.equal(
       readFileSync(join(f.dir, "cloned", "hello.txt"), "utf8"),
       "Synthetic repository\n",

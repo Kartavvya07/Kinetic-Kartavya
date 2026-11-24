@@ -52,10 +52,15 @@ export const operations = z.discriminatedUnion("op", [
   z
     .object({
       op: z.literal("project.add"),
+      analyze: z.boolean().optional(),
       name: text(100),
       root: text(1000),
       purpose: z.string().trim().max(2000),
     })
+    .strict(),
+  z.object({ op: z.literal("project.analyze"), projectId: uuid }).strict(),
+  z
+    .object({ op: z.literal("project.analysis.cancel"), projectId: uuid })
     .strict(),
   z.object({ op: z.literal("directory.browse"), path: text(1000) }).strict(),
   z.object({ op: z.literal("directory.pick") }).strict(),
@@ -69,6 +74,7 @@ export const operations = z.discriminatedUnion("op", [
   z
     .object({
       op: z.literal("project.create"),
+      analyze: z.boolean().optional(),
       name: text(100),
       parent: text(1000),
       folder: text(100),

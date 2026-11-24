@@ -73,6 +73,16 @@ export async function restoreDatabase(directory: string, source: string) {
       if (
         restored
           .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='project_analysis'",
+          )
+          .get()
+      )
+        restored.exec(
+          "UPDATE project_analysis SET status='cancelled' WHERE status IN ('queued','running')",
+        );
+      if (
+        restored
+          .prepare(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='conversation_turns'",
           )
           .get()

@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { realpath, open, stat } from "node:fs/promises";
 import { relative, resolve, isAbsolute } from "node:path";
 import { homedir } from "node:os";
@@ -79,7 +80,12 @@ export async function capture(
       throw new DomainError(
         "Symlink escapes or excluded files are not allowed.",
       );
-    const handle = await open(resolved, "r");
+    const handle = await open(
+      resolved,
+      constants.O_RDONLY |
+        (constants.O_NONBLOCK ?? 0) |
+        (constants.O_NOFOLLOW ?? 0),
+    );
     try {
       // Revalidate after opening to reject a symlink swap during selection.
       if ((await realpath(resolve(root, path))) !== resolved)

@@ -94,6 +94,7 @@ export async function createRuntime(options: {
   service.adaptive.recover();
   service.resources.recover();
   service.documents.start();
+  service.projectAnalysis.recover();
   const projects = new ProjectManager(store, service);
   const server = http.createServer(async (req, res) => {
     res.setHeader("referrer-policy", "no-referrer");
@@ -276,6 +277,7 @@ export async function createRuntime(options: {
             action.parent,
             action.folder,
             action.purpose,
+            action.analyze,
           );
         else if (action.op === "project.clone")
           result = await projects.clone(
@@ -377,6 +379,7 @@ export async function createRuntime(options: {
       await service.adaptive.stop();
       await service.conversations.stop();
       await projects.stop();
+      await service.projectAnalysis.stop();
       await gateway.stop();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

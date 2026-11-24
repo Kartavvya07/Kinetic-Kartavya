@@ -9,6 +9,7 @@ import { questions, catalogReview } from "../../resources/catalog";
 import { Topics } from "./topics";
 import { Store, id, now, json } from "../server/db";
 import { DomainError, capture, projectRoot, digest } from "../server/files";
+import { ProjectAnalysis } from "../server/project-analysis";
 import { JobListings } from "../server/job-listings";
 import type { Operation } from "./contracts";
 import type {
@@ -37,6 +38,7 @@ export class LearningService {
   documents: Documents;
   resources: Resources;
   adaptive: Adaptive;
+  projectAnalysis: ProjectAnalysis;
   conversations: Conversations;
   cancelDocumentRun?: (runId: string) => void;
   constructor(
@@ -48,6 +50,7 @@ export class LearningService {
     this.sources = new Sources(store, this);
     this.documents = new Documents(store, this);
     this.resources = new Resources(store, this);
+    this.projectAnalysis = new ProjectAnalysis(store, this);
     this.adaptive = new Adaptive(store, this);
     this.conversations = new Conversations(store, this);
   }
@@ -220,6 +223,76 @@ export class LearningService {
     );
     return { id: projectId };
   }
+  saveModule(
+    projectId: string,
+    name: string,
+    purpose: string,
+    files: FileSnapshot[],
+  ) {
+    const s = this.store;
+    if (
+      s.all("SELECT id FROM modules WHERE project_id=?", projectId).length >=
+      100
+    )
+      throw new DomainError("Module limit reached (100 per project).");
+    const moduleId = id(),
+      snapshotId = id();
+    const contents = JSON.stringify(files);
+    this.contextBudget(Buffer.byteLength(contents));
+    s.run(
+      "INSERT INTO modules (id,project_id,name,purpose,paths,snapshot_id,created) VALUES (?,?,?,?,?,?,?)",
+      moduleId,
+      projectId,
+      name,
+      purpose,
+      JSON.stringify(files.map((file) => file.path)),
+      snapshotId,
+      now(),
+    );
+    s.run(
+      "INSERT INTO snapshots VALUES (?,?,?,?,?)",
+      snapshotId,
+      moduleId,
+      1,
+      contents,
+      now(),
+    );
+    return { id: moduleId };
+  }
+
+  refreshModule(module: Module, files: FileSnapshot[]) {
+    const s = this.store;
+    const snapshotId = id();
+    const version = s.one<{ n: number }>(
+      "SELECT MAX(version)+1 n FROM snapshots WHERE module_id=?",
+      module.id,
+    )!.n;
+    if (version > 50)
+      throw new DomainError("Snapshot limit reached (50 per module).");
+    const contents = JSON.stringify(files);
+    this.contextBudget(Buffer.byteLength(contents));
+    s.run(
+      "INSERT INTO snapshots VALUES (?,?,?,?,?)",
+      snapshotId,
+      module.id,
+      version,
+      contents,
+      now(),
+    );
+    s.run(
+      "UPDATE modules SET paths=?,snapshot_id=?,revision=revision+1 WHERE id=?",
+      JSON.stringify(files.map((file) => file.path)),
+      snapshotId,
+      module.id,
+    );
+    s.run(
+      "UPDATE runs SET status='stale',result=NULL,updated=? WHERE module_id=? AND status IN ('queued','running')",
+      now(),
+      module.id,
+    );
+    return { id: module.id };
+  }
+
   async perform(input: Operation): Promise<unknown> {
     if (input.op.startsWith("document.")) return this.documents.perform(input);
     if (
@@ -283,12 +356,18 @@ export class LearningService {
         );
         return { ok: true };
       case "project.add": {
-        return this.registerProject(
-          input.name,
-          await projectRoot(input.root),
-          input.purpose,
-        );
+        const root = await projectRoot(input.root);
+        return s.transaction(() => {
+          const project = this.registerProject(input.name, root, input.purpose);
+          return input.analyze
+            ? this.projectAnalysis.queue(project.id)
+            : project;
+        });
       }
+      case "project.analyze":
+        return this.projectAnalysis.queue(input.projectId);
+      case "project.analysis.cancel":
+        return this.projectAnalysis.cancel(input.projectId);
       case "project.update": {
         this.project(input.projectId);
         s.run(
@@ -348,6 +427,7 @@ export class LearningService {
       }
       case "project.remove": {
         this.project(input.projectId);
+        this.projectAnalysis.cancel(input.projectId);
         const removedModules = s
           .all<{
             id: string;
@@ -399,76 +479,25 @@ export class LearningService {
         return { ok: true };
       }
       case "module.add": {
-        const p = this.project(input.projectId);
-        if (
-          s.all("SELECT id FROM modules WHERE project_id=?", p.id).length >= 100
-        )
-          throw new DomainError("Module limit reached (100 per project).");
-        const files = await capture(p.root, input.paths),
-          moduleId = id(),
-          snapshotId = id();
-        this.contextBudget(Buffer.byteLength(JSON.stringify(files)));
-        s.transaction(() => {
-          s.run(
-            "INSERT INTO modules (id,project_id,name,purpose,paths,snapshot_id,created) VALUES (?,?,?,?,?,?,?)",
-            moduleId,
-            p.id,
-            input.name,
-            input.purpose,
-            JSON.stringify(input.paths),
-            snapshotId,
-            now(),
-          );
-          s.run(
-            "INSERT INTO snapshots VALUES (?,?,?,?,?)",
-            snapshotId,
-            moduleId,
-            1,
-            JSON.stringify(files),
-            now(),
-          );
-        });
-        return { id: moduleId };
+        const project = this.project(input.projectId);
+        const files = await capture(project.root, input.paths);
+        this.project(project.id);
+        return s.transaction(() =>
+          this.saveModule(project.id, input.name, input.purpose, files),
+        );
       }
       case "module.refresh": {
-        const m = this.module(input.moduleId);
-        this.active(m);
-        this.revision(m.revision, input.revision);
+        const module = this.module(input.moduleId);
+        this.active(module);
+        this.revision(module.revision, input.revision);
         const files = await capture(
-          this.project(m.project_id).root,
+          this.project(module.project_id).root,
           input.paths,
         );
-        const snapId = id();
-        const version = s.one<{ n: number }>(
-          "SELECT MAX(version)+1 n FROM snapshots WHERE module_id=?",
-          m.id,
-        )!.n;
-        if (version > 50)
-          throw new DomainError("Snapshot limit reached (50 per module).");
-        this.contextBudget(Buffer.byteLength(JSON.stringify(files)));
-        s.transaction(() => {
-          this.revision(this.module(m.id).revision, input.revision);
-          s.run(
-            "INSERT INTO snapshots VALUES (?,?,?,?,?)",
-            snapId,
-            m.id,
-            version,
-            JSON.stringify(files),
-            now(),
-          );
-          s.run(
-            "UPDATE modules SET paths=?,snapshot_id=?,revision=revision+1 WHERE id=?",
-            JSON.stringify(input.paths),
-            snapId,
-            m.id,
-          );
-          s.run(
-            "UPDATE runs SET status='stale',result=NULL,updated=? WHERE module_id=? AND status IN ('queued','running')",
-            now(),
-            m.id,
-          );
+        return s.transaction(() => {
+          this.revision(this.module(module.id).revision, input.revision);
+          return this.refreshModule(module, files);
         });
-        return { id: m.id };
       }
       case "module.archive": {
         const m = this.module(input.moduleId);
@@ -1194,6 +1223,7 @@ export class LearningService {
         )?.value || '{"location":"","remote":"any","constraints":""}',
       ),
       workspace: s.workspace,
+      projectAnalysis: this.projectAnalysis.view(),
       projectTasks: s.all<import("../server/projects").ProjectTask>(
         "SELECT * FROM project_tasks ORDER BY created DESC LIMIT 50",
       ),
