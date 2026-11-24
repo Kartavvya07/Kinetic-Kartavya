@@ -390,6 +390,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
 test("Jobs exposes public listing filters with a secondary manual action", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1340, height: 890 });
   await page.goto(`${connection.origin}/connect?key=${connection.key}`);
   await page.goto(`${connection.origin}/jobs`);
   const search = page.getByRole("button", { name: "Search Jobs", exact: true });
@@ -403,63 +404,128 @@ test("Jobs exposes public listing filters with a secondary manual action", async
     page.getByText("Job discovery is not connected yet.", { exact: false }),
   ).toHaveCount(0);
   await search.click();
-  await expect(page.getByRole("searchbox", { name: "Keywords" })).toBeFocused();
+  const searchInput = page.getByRole("searchbox", { name: "Role or company" });
+  const searchRegion = page.getByRole("region", { name: "Find open roles" });
+  await expect(searchInput).toBeFocused();
+  await expect(
+    searchRegion.getByRole("button", { name: "Search", exact: true }),
+  ).toHaveCount(0);
 
-  let query: Record<string, unknown> | undefined;
-  let searches = 0;
+  const queries: Record<string, unknown>[] = [];
+  const staleResponse = Promise.withResolvers<void>();
   await page.route("**/api/action", async (route) => {
     const action = route.request().postDataJSON();
     if (action.op !== "job.search") return route.continue();
-    query = action;
-    searches++;
-    if (searches === 1)
+    queries.push(action);
+    if (queries.length === 1)
       return route.fulfill({
         status: 502,
         json: { error: "Job boards are unavailable. Try again." },
       });
-    return route.fulfill({
-      json: {
-        total: 1,
-        unavailable: 1,
-        pageSize: 10,
-        listings: [
-          {
-            id: "greenhouse-stripe:123",
-            revision: "0".repeat(64),
-            title: "Backend Engineer",
-            company: "Stripe",
-            location: "India",
-            workplace: "remote",
-            url: "https://careers.example.test/job",
-            description: "Design idempotent message handling.",
-            descriptionTruncated: false,
-          },
-        ],
-      },
-    });
+    if (action.keywords === "Outdated") await staleResponse.promise;
+    const title =
+      action.keywords === "Outdated"
+        ? "Outdated role"
+        : action.keywords
+          ? "Backend Engineer"
+          : "Designer";
+    await route
+      .fulfill({
+        json: {
+          total: 11,
+          unavailable: 1,
+          pageSize: 10,
+          listings: [
+            {
+              id: "greenhouse-stripe:123",
+              revision: "0".repeat(64),
+              title,
+              company: "Stripe",
+              location: "India",
+              workplace: "remote",
+              url: "https://careers.example.test/job",
+              description: "Design idempotent message handling.",
+              descriptionTruncated: false,
+            },
+          ],
+        },
+      })
+      .catch((error) => {
+        if (action.keywords !== "Outdated") throw error;
+      });
   });
-  await page.getByRole("searchbox", { name: "Keywords" }).fill("Backend");
-  await page.getByLabel("Company", { exact: true }).fill("Stripe");
-  await page.getByLabel("Location", { exact: true }).fill("India");
-  await chooseOption(page.getByLabel("Work arrangement"), "remote");
-  const submit = page.getByRole("button", { name: "Search", exact: true });
-  const searchRegion = page.getByRole("region", { name: "Find open roles" });
-  await submit.click();
+  await searchInput.pressSequentially("Backend Stripe");
   await expect(searchRegion.getByRole("alert")).toHaveText(
     "Job boards are unavailable. Try again.",
   );
-  await submit.click();
+  expect(queries.map(({ keywords }) => keywords)).toEqual(["Backend Stripe"]);
+  await searchRegion.getByRole("button", { name: "Try again" }).click();
   await expect(
     page.getByRole("heading", { name: "Backend Engineer" }),
   ).toBeVisible();
-  expect(query).toEqual({
-    op: "job.search",
-    keywords: "Backend",
-    company: "Stripe",
-    location: "India",
-    workplace: "remote",
-    page: 1,
+  await searchRegion.getByRole("button", { name: "Next" }).click();
+  await expect(searchRegion.getByText("Page 2 of 2")).toBeVisible();
+
+  const location = searchRegion.getByRole("button", {
+    name: "Location",
+    exact: true,
   });
+  await location.press("Enter");
+  const locationInput = searchRegion.getByRole("searchbox", {
+    name: "Location",
+  });
+  await expect(locationInput).toBeFocused();
+  await locationInput.fill("India");
+  await expect
+    .poll(() => queries.at(-1))
+    .toMatchObject({ location: "India", page: 1 });
+  await locationInput.press("Escape");
+  await expect(locationInput).toBeHidden();
+  await expect(
+    searchRegion.getByRole("button", { name: "Location: India", exact: true }),
+  ).toBeFocused();
+  const skill = searchRegion.getByRole("button", {
+    name: "Skill",
+    exact: true,
+  });
+  await skill.click();
+  const skillInput = searchRegion.getByRole("searchbox", { name: "Skill" });
+  await expect(skillInput).toBeFocused();
+  await skillInput.fill("TypeScript");
+  await expect
+    .poll(() => queries.at(-1))
+    .toMatchObject({ skill: "TypeScript" });
+  await skillInput.press("Enter");
+  await expect(skillInput).toBeHidden();
+  await chooseOption(page.getByLabel("Work arrangement"), "remote");
+  await expect
+    .poll(() => queries.at(-1))
+    .toEqual({
+      op: "job.search",
+      keywords: "Backend Stripe",
+      company: "",
+      location: "India",
+      skill: "TypeScript",
+      workplace: "remote",
+      page: 1,
+    });
+  await searchInput.fill("Outdated");
+  await expect.poll(() => queries.at(-1)?.keywords).toBe("Outdated");
+  const staleRequestFailed = page.waitForEvent(
+    "requestfailed",
+    (request) =>
+      request.url().endsWith("/api/action") &&
+      request.postDataJSON()?.keywords === "Outdated",
+  );
+  await searchInput.fill("Backend Stripe");
+  await staleRequestFailed;
+  await expect(
+    page.getByRole("heading", { name: "Backend Engineer" }),
+  ).toBeVisible();
+  staleResponse.resolve();
+  await expect(
+    page.getByRole("heading", { name: "Outdated role" }),
+  ).toHaveCount(0);
   await expect(
     page.getByText("1 job board is temporarily unavailable.", { exact: false }),
   ).toBeVisible();
@@ -471,19 +537,28 @@ test("Jobs exposes public listing filters with a secondary manual action", async
     page.getByText("Design idempotent message handling.", { exact: true }),
   ).toBeVisible();
   await capture(page, "test-results/job-search-desktop.png");
+  await page.setViewportSize({ width: 768, height: 890 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/job-search-tablet.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/job-search-mobile.png");
   await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(page.getByRole("searchbox", { name: "Keywords" })).toHaveValue(
-    "",
-  );
+  await expect(searchInput).toHaveValue("");
   await expect(
     page.getByRole("combobox", { name: "Work arrangement" }),
-  ).toHaveText("Any arrangement");
-  await expect(
-    page.getByRole("heading", { name: "Search results" }),
-  ).toHaveCount(0);
+  ).toHaveText("Work arrangement");
+  await expect(page.getByRole("heading", { name: "Designer" })).toBeVisible();
+  expect(queries.at(-1)).toMatchObject({
+    keywords: "",
+    location: "",
+    skill: "",
+    workplace: "any",
+    page: 1,
+  });
+  await skill.click();
+  await expect(skillInput).toHaveValue("");
+  await capture(page, "test-results/job-search-filter-mobile.png");
 });
 
 test("project create/search/layout/edit/folder browse/clone validation/removal work end to end", async ({

@@ -318,6 +318,15 @@ export class JobListings {
     const company = input.company.toLowerCase(),
       location = input.location.toLowerCase(),
       keywords = input.keywords.toLowerCase().split(/\s+/).filter(Boolean);
+    const skill = input.skill?.trim();
+    const skillMatch =
+      skill &&
+      new RegExp(
+        "(?<![\\p{L}\\p{N}_+#])" +
+          skill.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") +
+          "(?![\\p{L}\\p{N}_+#])",
+        "iu",
+      );
     const selected = catalog.filter((board) =>
       board.company.toLowerCase().includes(company),
     );
@@ -338,7 +347,10 @@ export class JobListings {
         (job) =>
           job.location.toLowerCase().includes(location) &&
           (input.workplace === "any" || input.workplace === job.workplace) &&
-          keywords.every((keyword) => job.searchable.includes(keyword)),
+          keywords.every((keyword) => job.searchable.includes(keyword)) &&
+          (!skillMatch ||
+            skillMatch.test(job.title) ||
+            skillMatch.test(job.description)),
       )
       .map((job) => ({
         job,

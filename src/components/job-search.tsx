@@ -1,13 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import type { Operation } from "../modules/contracts";
 import type { JobSearchResult } from "../server/job-listings";
 import { Select } from "./select";
-import { Icon, request, useWorkspace, value } from "./ui";
+import { Icon, request, useWorkspace } from "./ui";
 
 type Search = Extract<Operation, { op: "job.search" }>;
+type Filters = Required<
+  Pick<Search, "keywords" | "location" | "skill" | "workplace">
+>;
+const emptyFilters: Filters = {
+  keywords: "",
+  location: "",
+  skill: "",
+  workplace: "any",
+};
+const textFilters = [
+  { name: "location", label: "Location", placeholder: "City or country" },
+  { name: "skill", label: "Skill", placeholder: "e.g. TypeScript" },
+] as const;
 const workplaceLabels = {
   remote: "Remote",
   hybrid: "Hybrid",
@@ -20,35 +33,43 @@ export function JobSearch({
   keywordRef: Ref<HTMLInputElement>;
 }) {
   const { s, act, busy } = useWorkspace();
+  const [filters, setFilters] = useState(emptyFilters);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{ query: Search; message: string }>();
   const [result, setResult] = useState<{
     query: Search;
     data: JobSearchResult;
   }>();
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
   const active = useRef<AbortController | null>(null);
   const results = useRef<HTMLHeadingElement>(null);
-  useEffect(() => () => active.current?.abort(), []);
+  const filterId = useId();
+  useEffect(
+    () => () => {
+      clearTimeout(pending.current);
+      active.current?.abort();
+    },
+    [],
+  );
 
   async function search(query: Search) {
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
     setLoading(true);
-    setError("");
-    if (query.page === 1) setResult(undefined);
+    setFailure(undefined);
     try {
       const data = await request<JobSearchResult>(query, controller.signal);
       if (controller.signal.aborted) return;
       setResult({ query, data });
-      if (query.page > 1) results.current?.focus();
+      results.current?.focus();
     } catch (reason) {
       if (!controller.signal.aborted) {
-        setError(
-          reason instanceof Error
-            ? reason.message
-            : "Job search failed. Try again.",
-        );
+        setFailure({
+          query,
+          message:
+            reason instanceof Error ? reason.message : "Job search failed.",
+        });
       }
     } finally {
       if (active.current === controller) {
@@ -58,10 +79,37 @@ export function JobSearch({
     }
   }
   function cancel() {
+    clearTimeout(pending.current);
     active.current?.abort();
     active.current = null;
     setLoading(false);
   }
+  function updateFilters(next: Filters, debounce = false) {
+    setFilters(next);
+    cancel();
+    setResult(undefined);
+    setFailure(undefined);
+    const query: Search = {
+      op: "job.search",
+      keywords: next.keywords.trim(),
+      company: "",
+      location: next.location.trim(),
+      skill: next.skill.trim(),
+      workplace: next.workplace,
+      page: 1,
+    };
+    if (debounce) {
+      setLoading(true);
+      pending.current = setTimeout(() => void search(query), 350);
+    } else {
+      void search(query);
+    }
+  }
+  const hasFilters =
+    filters.keywords ||
+    filters.location ||
+    filters.skill ||
+    filters.workplace !== "any";
   const page = result?.query.page ?? 1;
   const pages = result
     ? Math.ceil(result.data.total / result.data.pageSize)
@@ -79,89 +127,132 @@ export function JobSearch({
       <p className="section-description">
         Search public listings from selected employers.
       </p>
-      <form
-        className="job-search-fields"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          void search({
-            op: "job.search",
-            keywords: value(form, "keywords"),
-            company: value(form, "company"),
-            location: value(form, "location"),
-            workplace: value(form, "workplace") as Search["workplace"],
-            page: 1,
-          });
-        }}
-        onReset={() => {
-          cancel();
-          setResult(undefined);
-          setError("");
-        }}
-      >
-        <label>
-          Keywords
+      <div role="search" aria-label="Job listings">
+        <div className="job-search-query">
+          <Icon name="search" size={19} />
           <input
             ref={keywordRef}
             name="keywords"
             type="search"
             maxLength={120}
-            placeholder="Role or skill"
+            aria-label="Role or company"
+            placeholder="Search by role or company"
+            value={filters.keywords}
+            onChange={(event) =>
+              updateFilters({ ...filters, keywords: event.target.value }, true)
+            }
           />
-        </label>
-        <label>
-          Company
-          <input name="company" maxLength={100} placeholder="Any company" />
-        </label>
-        <label>
-          Location
-          <input
-            name="location"
-            maxLength={100}
-            placeholder="City or country"
-          />
-        </label>
-        <label>
-          Work arrangement
-          <Select
-            name="workplace"
-            aria-label="Work arrangement"
-            defaultValue="any"
-          >
-            <option value="any">Any arrangement</option>
-            {Object.entries(workplaceLabels).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <div className="job-search-actions">
-          <button type="submit" className="secondary" disabled={loading}>
-            Search
-          </button>
-          {loading ? (
-            <button type="button" className="ghost" onClick={cancel}>
-              Cancel search
-            </button>
-          ) : (
-            <button type="reset" className="ghost">
-              Clear
-            </button>
-          )}
         </div>
-      </form>
-      <p className="muted job-search-status" role="status">
-        {loading
-          ? "Searching job boards…"
-          : result
-            ? `${result.data.total} ${result.data.total === 1 ? "listing" : "listings"} found.${result.data.unavailable ? ` ${result.data.unavailable} job ${result.data.unavailable === 1 ? "board is" : "boards are"} temporarily unavailable.` : ""}`
-            : ""}
-      </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
+        <div className="job-search-toolbar">
+          <div className="job-search-filters">
+            {textFilters.map(({ name, label, placeholder }) => {
+              const id = `${filterId}-${name}`;
+              const selected = filters[name].trim();
+              return (
+                <div className="job-text-filter" key={name}>
+                  <button
+                    type="button"
+                    className="job-filter-pill"
+                    data-filtered={!!selected}
+                    popoverTarget={id}
+                  >
+                    <span>{selected ? `${label}: ${selected}` : label}</span>
+                    <Icon name="chevron" size={13} />
+                  </button>
+                  <div
+                    id={id}
+                    popover="auto"
+                    className="job-filter-popover"
+                    onToggle={(event) => {
+                      if (event.newState === "open")
+                        event.currentTarget.querySelector("input")?.focus();
+                    }}
+                  >
+                    <input
+                      name={name}
+                      type="search"
+                      aria-label={label}
+                      placeholder={placeholder}
+                      maxLength={100}
+                      value={filters[name]}
+                      onChange={(event) =>
+                        updateFilters(
+                          { ...filters, [name]: event.target.value },
+                          true,
+                        )
+                      }
+                      onKeyDown={(event) => {
+                        if (
+                          (event.key === "Enter" || event.key === "Escape") &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault();
+                          event.currentTarget.parentElement?.hidePopover();
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            <Select
+              name="workplace"
+              className={
+                filters.workplace === "any" ? "" : "job-filter-selected"
+              }
+              aria-label="Work arrangement"
+              value={filters.workplace}
+              onChange={(event) => {
+                const workplace = event.target.value as Search["workplace"];
+                if (workplace !== filters.workplace)
+                  updateFilters({ ...filters, workplace });
+              }}
+            >
+              <option value="any">Work arrangement</option>
+              {Object.entries(workplaceLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <button
+            type="button"
+            className="ghost job-search-clear"
+            disabled={!hasFilters}
+            onClick={() => updateFilters(emptyFilters)}
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+      <div className="job-search-feedback">
+        <p className="muted job-search-status" role="status">
+          {loading
+            ? "Searching job boards…"
+            : result
+              ? `${result.data.total} ${result.data.total === 1 ? "listing" : "listings"} found.${result.data.unavailable ? ` ${result.data.unavailable} job ${result.data.unavailable === 1 ? "board is" : "boards are"} temporarily unavailable.` : ""}`
+              : ""}
         </p>
+        {loading && (
+          <button type="button" className="ghost" onClick={cancel}>
+            Cancel search
+          </button>
+        )}
+      </div>
+      {failure && (
+        <div className="job-search-feedback">
+          <p className="error" role="alert">
+            {failure.message}
+          </p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void search(failure.query)}
+          >
+            Try again
+          </button>
+        </div>
       )}
       {result && (
         <div aria-busy={loading}>
@@ -172,7 +263,7 @@ export function JobSearch({
             <p className="muted">
               {result.data.total
                 ? "This page has no listings. Go back to the previous page."
-                : "No listings match these filters. Try fewer keywords or a broader location."}
+                : "No listings match these filters. Try a broader search or remove a filter."}
             </p>
           ) : (
             <ul className="job-search-results">

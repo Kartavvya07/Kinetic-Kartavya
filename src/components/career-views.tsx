@@ -2,6 +2,7 @@
 import { Select } from "./select";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Icon,
   PageHeader,
@@ -21,10 +22,11 @@ import { JobSearch } from "./job-search";
 import type { Requirement, TopicId } from "../modules/types";
 export function JobsPage({ jobId }: { jobId?: string }) {
   const { s, act } = useWorkspace();
+  const params = useSearchParams();
   const [search, setSearch] = useState(!jobId);
   const keywords = useRef<HTMLInputElement>(null);
   const focusSearch = useRef(false);
-  const [add, setAdd] = useState(false),
+  const [add, setAdd] = useState(() => params.get("add") === "1"),
     [tab, setTab] = useState("Requirements"),
     [review, setReview] = useState(false);
   const job =

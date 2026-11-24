@@ -190,6 +190,7 @@ export const operations = z.discriminatedUnion("op", [
       keywords: z.string().trim().max(120),
       company: z.string().trim().max(100),
       location: z.string().trim().max(100),
+      skill: z.string().trim().max(100).optional(),
       workplace: z.enum(["any", "remote", "hybrid", "onsite"]),
       page: z.number().int().min(1).max(2000),
     })

@@ -52,7 +52,7 @@ test("job search normalizes public boards, reports failures and filters with sta
             ...record,
             id: 127,
             title: "Frontend Developer",
-            content: "Review backend engineer and client work.",
+            content: "Review backend engineer and client work in JavaScript.",
             absolute_url: `${stripeUrl}4`,
           },
           ...Array.from({ length: 11 }, (_, i) => ({
@@ -99,7 +99,7 @@ test("job search normalizes public boards, reports failures and filters with sta
           lists: [
             {
               text: "Qualifications",
-              content: "<li>Experience with Kubernetes</li>",
+              content: "<li>Experience with Kubernetes, Java and C++</li>",
             },
           ],
         },
@@ -148,6 +148,31 @@ test("job search normalizes public boards, reports failures and filters with sta
   assert.equal(
     (await listings.search({ ...query, company: "notion" })).total,
     1,
+  );
+  const byRoleAndCompany = await listings.search({
+    ...query,
+    keywords: "Backend Stripe",
+    location: "India",
+  });
+  assert.deepEqual(
+    byRoleAndCompany.listings.map((row) => row.company),
+    ["Stripe", "Stripe"],
+  );
+  for (const skill of ["java", "C++"]) {
+    const filteredBySkill = await listings.search({ ...query, skill });
+    assert.deepEqual(
+      filteredBySkill.listings.map((row) => row.title),
+      ["Deployment Engineer"],
+    );
+  }
+  assert.equal(
+    (await listings.search({ ...query, skill: "java", workplace: "remote" }))
+      .total,
+    0,
+  );
+  assert.equal(
+    operations.safeParse({ ...query, skill: "x".repeat(101) }).success,
+    false,
   );
   assert.equal(
     (
