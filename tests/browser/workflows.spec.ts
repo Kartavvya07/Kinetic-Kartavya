@@ -8,7 +8,7 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 let directory: string,
   root: string,
@@ -53,6 +53,16 @@ async function expectNoHorizontalOverflow(page: Page) {
     )
     .toBe(true);
 }
+async function noProjectControls(page: Page) {
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add module" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Project actions" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Project context" }),
+  ).toHaveCount(0);
+}
 async function capture(page: Page, path: string) {
   await page.evaluate(async () => {
     window.scrollTo(0, 0);
@@ -70,11 +80,34 @@ test.beforeAll(async () => {
   root = join(directory, "project");
   mkdirSync(root);
   writeFileSync(join(root, "worker.ts"), "export const retries = 3;\n");
+  const binaries = join(directory, "bin");
+  mkdirSync(binaries);
+  writeFileSync(
+    join(binaries, "codex"),
+    `#!${process.execPath}
+if (process.argv.includes("--version")) {
+  console.log("codex-cli 0.167.0");
+} else {
+  const request = require("fs").readFileSync(0, "utf8");
+  if (!request.includes("SYNTHETIC_PROJECT_QUIZ")) process.exit(1);
+  const slots = JSON.parse(request.split("\\nSLOTS ")[1].split("\\n")[0]);
+  const result = { items: slots.map((module, index) => ({
+    prompt: "Which design would fit scenario " + (index + 1) + " for " + module + "?",
+    options: ["Separate responsibilities", "Duplicate the source of truth", "Share every intermediate state", "Remove all boundaries"],
+    correct: 0,
+    explanation: "A dedicated boundary keeps responsibilities independent.",
+  })) };
+  console.log(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: JSON.stringify(result) } }));
+}
+`,
+    { mode: 0o755 },
+  );
   server = spawn(process.execPath, ["dist/server.cjs"], {
     cwd: process.cwd(),
     env: {
       ...process.env,
       KYNETIC_DATA_DIR: join(directory, "data"),
+      PATH: [join(directory, "bin"), process.env.PATH].join(delimiter),
       NODE_ENV: "production",
     },
     stdio: "ignore",
@@ -200,18 +233,24 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   await expect(
     page.getByRole("heading", { name: "Taskboard", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Add module", exact: true })
-    .first()
-    .click();
-  await page.getByLabel("Module name", { exact: true }).fill("Background jobs");
-  await page
-    .getByLabel("Module purpose", { exact: true })
-    .fill("Send reminders reliably when work runs more than once.");
-  await page.getByLabel("Selected relative file paths").fill("worker.ts");
-  await page
-    .getByRole("button", { name: "Capture selected files", exact: true })
-    .click();
+  await expect(page.locator(".project-module-card")).toHaveText("Worker");
+  // Legacy module learning remains reachable from its saved route.
+  const projectId = new URL(page.url()).pathname.split("/").at(-1);
+  const response = await page.request.post(`${connection.origin}/api/action`, {
+    headers: { origin: connection.origin },
+    data: {
+      op: "module.add",
+      projectId,
+      name: "Background jobs",
+      purpose: "Send reminders reliably when work runs more than once.",
+      paths: ["worker.ts"],
+    },
+  });
+  expect(response.ok()).toBe(true);
+  const legacyModule = await response.json();
+  await page.goto(
+    `${connection.origin}/projects/${projectId}/modules/${legacyModule.id}`,
+  );
   await expect(
     page.getByRole("heading", { name: "Background jobs", exact: true }),
   ).toBeVisible();
@@ -273,11 +312,23 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name: "Skills", exact: true })
     .click();
-  await page.getByRole("tab", { name: "Module history", exact: true }).click();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await page.getByRole("link", { name: "TypeScript Not assessed" }).click();
+  const skillProject = page
+    .getByRole("complementary", { name: "Projects" })
+    .getByRole("link", {
+      name: "Taskboard",
+      exact: true,
+    });
+  await expect(skillProject).toHaveCSS("border-bottom-width", "0px");
+  await skillProject.click();
   await expect(
-    page.getByRole("cell", { name: "Not yet assessed", exact: true }).first(),
+    page.getByRole("heading", { name: "Taskboard", exact: true }),
   ).toBeVisible();
-  await capture(page, "test-results/history-desktop.png");
+  await page.reload();
+  await page.getByRole("link", { name: "Back to TypeScript" }).click();
+  await expect(page).toHaveURL(`${connection.origin}/skills/typescript`);
+  await page.getByRole("link", { name: "Back to Skills" }).click();
   await page.getByRole("link", { name: "Jobs", exact: true }).click();
   await page
     .getByRole("button", { name: "Add Job", exact: true })
@@ -362,6 +413,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     env: {
       ...process.env,
       KYNETIC_DATA_DIR: join(directory, "data"),
+      PATH: [join(directory, "bin"), process.env.PATH].join(delimiter),
       NODE_ENV: "production",
     },
     stdio: "ignore",
@@ -381,10 +433,13 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name: "Skills", exact: true })
     .click();
-  await page.getByRole("tab", { name: "Module history", exact: true }).click();
-  await page.getByRole("tab", { name: "Timeline" }).click();
+  await page
+    .getByRole("link", { name: "retries Not assessed", exact: true })
+    .click();
   await expect(
-    page.getByText("Submitted Background jobs check", { exact: true }).first(),
+    page.getByRole("region", { name: "Previous quizzes" }).getByRole("link", {
+      name: /Background jobs check/,
+    }),
   ).toBeVisible();
 });
 test("Jobs exposes public listing filters with a secondary manual action", async ({
@@ -561,7 +616,7 @@ test("Jobs exposes public listing filters with a secondary manual action", async
   await capture(page, "test-results/job-search-filter-mobile.png");
 });
 
-test("project create/search/layout/edit/folder browse/clone validation/removal work end to end", async ({
+test("project creation handles an empty folder and clone validation still works", async ({
   page,
 }) => {
   await page.goto(`${connection.origin}/connect?key=${connection.key}`);
@@ -590,29 +645,17 @@ test("project create/search/layout/edit/folder browse/clone validation/removal w
     page.getByRole("heading", { name: "personal-website", exact: true }),
   ).toBeVisible();
   expect(existsSync(join(directory, "personal-website"))).toBeTruthy();
-  await page.getByRole("button", { name: "Project actions" }).click();
-  await page.getByRole("button", { name: "Edit project", exact: true }).click();
-  await page
-    .getByLabel("Project name", { exact: true })
-    .fill("Personal website");
-  await page.getByRole("button", { name: "Save project" }).click();
   await expect(
-    page.getByRole("heading", { name: "Personal website", exact: true }),
+    page.getByText("No modules found in the source files."),
   ).toBeVisible();
+  await noProjectControls(page);
   await page
-    .getByRole("link", { name: "Projects", exact: true })
-    .first()
+    .locator(".breadcrumbs")
+    .getByRole("link", { name: "Projects" })
     .click();
-  await page.getByRole("textbox", { name: "Find a project" }).fill("website");
-  await expect(page.locator(".project-row")).toHaveCount(1);
-  await page.getByRole("button", { name: "Grid view" }).click();
-  await expect(page.locator(".project-list")).toHaveClass(/grid/);
-  await page.getByRole("textbox", { name: "Find a project" }).fill("not-found");
   await expect(
-    page.getByRole("heading", { name: "No matching projects" }),
+    page.getByRole("link", { name: "personal-website", exact: true }),
   ).toBeVisible();
-  await page.getByRole("textbox", { name: "Find a project" }).fill("");
-  await page.getByRole("button", { name: "List view" }).click();
   await capture(page, "test-results/projects-desktop.png");
   await page.setViewportSize({ width: 768, height: 1024 });
   await expectNoHorizontalOverflow(page);
@@ -638,15 +681,9 @@ test("project create/search/layout/edit/folder browse/clone validation/removal w
     page.getByRole("dialog").getByText(/Destination already exists/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: /^Personal website/ }).click();
-  await page.getByRole("button", { name: "Project actions" }).click();
-  await page.getByRole("button", { name: "Remove from Kynetic" }).click();
-  await page.getByRole("textbox").fill("Personal website");
-  await page.getByRole("button", { name: "Remove project records" }).click();
   await expect(
-    page.getByRole("heading", { name: "Projects", exact: true }),
+    page.getByRole("link", { name: "personal-website", exact: true }),
   ).toBeVisible();
-  expect(existsSync(join(directory, "personal-website"))).toBeTruthy();
 });
 test("remaining screen layouts, keyboard tabs, and dialog focus stay usable", async ({
   page,
@@ -669,13 +706,10 @@ test("remaining screen layouts, keyboard tabs, and dialog focus stay usable", as
   ).toBeFocused();
   await page.getByRole("link", { name: /^Taskboard/ }).click();
   await capture(page, "test-results/project-detail-desktop.png");
-  const firstTab = page.getByRole("tab", { name: "Modules", exact: true });
-  await firstTab.focus();
-  await page.keyboard.press("ArrowRight");
   await expect(
-    page.getByRole("tab", { name: "Project files", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Home");
+    page.getByRole("heading", { name: "Modules", exact: true }),
+  ).toBeVisible();
+  await noProjectControls(page);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await capture(page, "test-results/settings-desktop.png");
   await page.getByRole("tab", { name: "Data & backups", exact: true }).click();
@@ -922,40 +956,141 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
       .click();
   }
   await page.goto(`${connection.origin}/skills`);
-  await expect(page.getByText(/2 source claims/)).toBeVisible();
-  await expect(
-    page
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", { name: "python", exact: true }),
-      })
-      .getByText("Score: not assessed", { exact: true }),
-  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Python Not assessed", exact: true })
+    .click();
+  await expect(page.getByText(/^Source claims/)).toHaveCount(0);
+  const emptyQuizzes = page.getByText("No quizzes taken for this skill yet.");
+  await expect(emptyQuizzes).toBeVisible();
+  await expect(emptyQuizzes).toHaveCSS("border-top-width", "0px");
   await nav.getByRole("link", { name: "Quiz", exact: true }).click();
-  await page.getByLabel("Skills (comma separated)").fill("Python");
-  await page.getByRole("button", { name: "Start quiz", exact: true }).click();
+  const pythonCard = page.getByRole("link", { name: "Set up Python quiz" });
+  await expect(pythonCard.locator("img")).toHaveJSProperty(
+    "src",
+    `${connection.origin}/technology/python.svg`,
+  );
+  await expect(
+    page.getByRole("link", { name: "Set up JavaScript quiz" }),
+  ).toHaveCount(0);
+  await pythonCard.click();
+  await expect(
+    page.getByRole("heading", { name: "Set up quiz" }),
+  ).toBeFocused();
+  await page.getByRole("link", { name: "Cancel", exact: true }).click();
+  await pythonCard.click();
+  await page.getByRole("button", { name: "Create quiz" }).click();
+  const player = page.locator(".quiz-player");
+  await expect(player.getByRole("heading")).toContainText("Python type");
+  await expect(player.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(player.getByRole("button", { name: "Next" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+  await expect(
+    page.getByText("Adaptive decisions", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Assistance used", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByText("Issued questions and feedback", { exact: true }),
+  ).toHaveCount(0);
+  await player.getByRole("radio", { name: "Boolean" }).check();
+  await player.getByRole("button", { name: "Next" }).click();
+  await expect(player.getByRole("heading")).toContainText(
+    "condition remains true",
+  );
+  await page.reload();
+  await expect(player.getByRole("heading")).toContainText(
+    "condition remains true",
+  );
+  await player.getByRole("button", { name: "Previous" }).click();
+  await expect(player.getByRole("radio", { name: "Boolean" })).toBeChecked();
+  await player.getByRole("radio", { name: "Integer" }).check();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/quiz-player-mobile.png");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const remainingChoices = [
+    "A while loop",
+    "A dictionary",
+    "To pass a result back to the caller",
+    "Convert the text to an integer",
+    "Continue",
+    "A list",
+    "When the caller omits an argument for that parameter",
+  ];
   for (let i = 0; i < 8; i++) {
-    await page.getByRole("radio").first().check();
-    await chooseOption(
-      page.getByLabel("Assistance used", { exact: true }),
-      "none",
-    );
-    await page
-      .getByRole("button", { name: "Submit answer", exact: true })
+    if (i > 0)
+      await player
+        .getByRole("radio", { name: remainingChoices[i - 1], exact: true })
+        .check();
+    const heading = await player.getByRole("heading").textContent();
+    await player
+      .getByRole("button", { name: i === 7 ? "Submit" : "Next", exact: true })
       .click();
     if (i < 7)
-      await page
-        .getByRole("button", { name: "Generate next question", exact: true })
-        .click();
+      await expect(player.getByRole("heading")).not.toHaveText(heading!);
   }
   await expect(
-    page.getByRole("heading", { name: /Overall basic-language score:/ }),
-  ).toBeVisible();
+    page.getByRole("heading", { name: "Quiz results", exact: true }),
+  ).toBeFocused();
+  const metrics = page.locator(".quiz-results dl");
+  await expect(metrics.locator("dt")).toHaveText([
+    "Correct answers",
+    "Time taken",
+    "Accuracy",
+    "Estimated skill level",
+  ]);
+  await expect(metrics.locator("dd")).toHaveText([
+    "5 / 8",
+    /^(?:\d+m )?\d+s$/,
+    "62.5%",
+    "50 / 100",
+  ]);
+  await capture(page, "test-results/quiz-results-desktop.png");
   const quizUrl = page.url();
-  await page.reload();
+  await page.goto(`${connection.origin}/skills`);
+  const scoredPython = page.getByRole("link", {
+    name: "Python Estimated skill level 50 / 100",
+    exact: true,
+  });
+  await expect(scoredPython).toBeVisible();
+  await capture(page, "test-results/skills-desktop.png");
+  await scoredPython.focus();
+  await scoredPython.press("Enter");
+  await expect(page).toHaveURL(`${connection.origin}/skills/python`);
+  const previousQuiz = page
+    .getByRole("region", { name: "Previous quizzes" })
+    .getByRole("link", { name: /Basic quiz.*50 \/ 100 estimated/ });
+  await expect(previousQuiz).toHaveAttribute("href", new URL(quizUrl).pathname);
+  await expect(page.locator("main header")).not.toContainText("50 / 100");
   await expect(
-    page.getByRole("heading", { name: /Overall basic-language score:/ }),
+    page.getByRole("link", { name: "Back to Skills" }),
   ).toBeVisible();
+  await capture(page, "test-results/skill-detail-desktop.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/skill-detail-mobile.png");
+  await previousQuiz.click();
+  await expect(page).toHaveURL(quizUrl);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("link", { name: "Back to Quiz", exact: true }).click();
+  await expect(page).toHaveURL(`${connection.origin}/quiz`);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  const quizHistory = page.getByRole("dialog", { name: "Quiz history" });
+  await quizHistory.getByLabel("Search quizzes").fill("no matching quiz");
+  await expect(
+    quizHistory.getByText("No quizzes match your search."),
+  ).toBeVisible();
+  await quizHistory.getByLabel("Search quizzes").fill("Python");
+  await quizHistory.getByRole("link", { name: /python.*completed/ }).click();
+  await expect(page).toHaveURL(quizUrl);
+  await page.reload();
+  await expect(metrics.locator("dd")).toHaveText([
+    "5 / 8",
+    /^(?:\d+m )?\d+s$/,
+    "62.5%",
+    "50 / 100",
+  ]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/adaptive-python-mobile.png");
@@ -1061,10 +1196,8 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   ).toBeVisible();
   await page.goto(quizUrl);
   await expect(
-    page.getByRole("heading", {
-      name: quizUsedBeta
-        ? "Session unavailable"
-        : /Overall basic-language score:/,
+    page.getByText(quizUsedBeta ? "Quiz unavailable" : "Quiz results", {
+      exact: true,
     }),
   ).toBeVisible();
   await capture(page, "test-results/adaptive-python-desktop.png");
@@ -2715,7 +2848,7 @@ test("unfamiliar module topics require review and stay ungraded without invented
   ).toBeVisible();
   await page.goto(`${connection.origin}/skills`);
   await page
-    .getByRole("textbox", { name: "Search skills" })
+    .getByRole("searchbox", { name: "Search skills" })
     .fill("Cache invalidation");
   const skill = page.locator(".skill-card").filter({
     has: page.getByRole("heading", {
@@ -2723,10 +2856,202 @@ test("unfamiliar module topics require review and stay ungraded without invented
       exact: true,
     }),
   });
-  await expect(skill).toContainText("Score: not assessed");
-  await expect(
-    skill.getByRole("link", { name: "Open module check" }),
-  ).toHaveAttribute("href", `/projects/${project.id}/modules/${module.id}`);
+  await expect(skill).toContainText("Not assessed");
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/custom-topic-skills-mobile.png");
+  await skill.click();
+  await expect(
+    page.getByRole("link", { name: "Open module check" }),
+  ).toHaveAttribute("href", `/projects/${project.id}/modules/${module.id}`);
+  await expect(
+    page.getByRole("region", { name: "Previous quizzes" }).getByRole("link"),
+  ).toHaveAttribute("href", `/assessments/${session.id}`);
+});
+
+async function openPreparedWorkspace(page: Page) {
+  await page.goto(`${connection.origin}/connect?key=${connection.key}`);
+  const state = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (state.preferences) return;
+  const result = await page.request.post(`${connection.origin}/api/action`, {
+    headers: { origin: connection.origin },
+    data: { op: "setup", name: "Synthetic workflow", defaultAgent: "none" },
+  });
+  expect(result.ok()).toBe(true);
+}
+
+test("project import loads into module cards and Quiz starts one or all modules", async ({
+  page,
+}) => {
+  await openPreparedWorkspace(page);
+  await page.goto(`${connection.origin}/projects`);
+  const source = join(directory, "synthetic-architecture");
+  mkdirSync(join(source, "frontend"), { recursive: true });
+  mkdirSync(join(source, "services", "notifications"), { recursive: true });
+  writeFileSync(
+    join(source, "frontend", "App.tsx"),
+    "export const frontend = 'SYNTHETIC_PROJECT_QUIZ';",
+  );
+  writeFileSync(
+    join(source, "services", "notifications", "index.ts"),
+    "export const notifications = 'SYNTHETIC_PROJECT_QUIZ';",
+  );
+  await page.getByRole("button", { name: "Add project", exact: true }).click();
+  await page.getByRole("button", { name: /Open local folder/ }).click();
+  await page
+    .getByLabel("Project name", { exact: true })
+    .fill("Synthetic architecture");
+  await page.getByLabel("Local folder", { exact: true }).fill(source);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/state", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    await page
+      .getByRole("button", { name: "Open project", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/projects\/[a-f0-9-]+$/);
+    await expect(
+      page.getByText("Analyzing project…", { exact: true }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
+  const cards = page.locator(".project-module-card");
+  await expect(cards).toHaveText(["Frontend", "Notifications"]);
+  await noProjectControls(page);
+  await capture(page, "test-results/project-modules-desktop.png");
+  await page.reload();
+  await expect(cards).toHaveText(["Frontend", "Notifications"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/project-modules-mobile.png");
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const projectQuiz = page.getByRole("button", {
+    name: "Synthetic architecture",
+    exact: true,
+  });
+  const modal = page.getByRole("dialog", { name: "Start a project quiz" });
+  await page.goto(`${connection.origin}/quiz`);
+  await projectQuiz.click();
+  await expect(modal.getByRole("combobox")).toHaveText("All modules");
+  await capture(page, "test-results/project-quiz-desktop.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "test-results/project-quiz-mobile.png");
+  await chooseOption(modal.getByRole("combobox"), { label: "Notifications" });
+  await modal.getByRole("button", { name: "Start quiz" }).click();
+  await expect(page).toHaveURL(/\/quiz\/[a-f0-9-]+$/);
+  await expect(page.locator(".quiz-player").getByRole("heading")).toHaveText(
+    "Which design would fit scenario 1 for Notifications?",
+  );
+  await expect(page.locator(".quiz-player").getByRole("radio")).toHaveCount(4);
+  await capture(page, "test-results/project-quiz-player-mobile.png");
+
+  await page.goto(`${connection.origin}/quiz`);
+  await projectQuiz.click();
+  await modal.getByRole("button", { name: "Start quiz" }).click();
+  await expect(page.locator(".quiz-player").getByRole("heading")).toHaveText(
+    "Which design would fit scenario 1 for Frontend?",
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await capture(page, "test-results/project-quiz-player-desktop.png");
+  const currentQuizId = new URL(page.url()).pathname.split("/").at(-1);
+  const state = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  const session = state.adaptiveSessions.find(
+    (item: { id: string }) => item.id === currentQuizId,
+  );
+  expect(session.context.modules).toHaveLength(2);
+});
+
+test("uploaded résumé aliases and technology logos appear in Skills and Quiz", async ({
+  page,
+}) => {
+  await openPreparedWorkspace(page);
+  await page.goto(`${connection.origin}/resources`);
+  await page
+    .getByRole("button", { name: "Add a document", exact: true })
+    .first()
+    .click();
+  await page.getByLabel("Choose document").setInputFiles({
+    name: "Synthetic Résumé.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Technical skills: JavaScript/TS, C, C++, Python, NodeJS, PostgreSQL, MongoDB, React Native, Express.js, SDL2, JavaFX, Linux, Vim, Postman, Terraform, CI/CD\nExperience\nEvaluated another team's Rust proposal.",
+    ),
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Add document", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Open Synthetic Résumé.txt", exact: true }),
+  ).toBeVisible();
+  await page.goto(`${connection.origin}/skills`);
+  await expect(
+    page.getByRole("link", { name: "Terraform Not assessed", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "ci/cd Not assessed", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "ci/cd", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "ci/cd", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to Skills" }).click();
+  await page.getByLabel("Search skills").fill("TS");
+  await expect(
+    page.getByRole("heading", { name: "TypeScript", exact: true }),
+  ).toBeVisible();
+  await page.goto(`${connection.origin}/quiz`);
+  await expect(
+    page.getByRole("heading", { name: "Quiz", exact: true }),
+  ).toBeVisible();
+  const checkLogo = async (label: string, path: string) => {
+    const logo = page
+      .getByRole("link", { name: `Set up ${label} quiz`, exact: true })
+      .locator("img");
+    await expect(logo).toHaveJSProperty("src", `${connection.origin}${path}`);
+    await expect
+      .poll(() =>
+        logo.evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+  };
+  await checkLogo("JavaScript", "/technology/javascript.svg");
+  await checkLogo("TypeScript", "/technology/typescript.svg");
+  await checkLogo("C", "/api/technology-logo/c.svg");
+  await checkLogo("C++", "/technology/cplusplus.svg");
+  await page.getByRole("button", { name: "More skills" }).click();
+  for (const [label, logo] of [
+    ["Node.js", "/technology/nodejs.svg"],
+    ["PostgreSQL", "/technology/postgresql.svg"],
+    ["MongoDB", "/api/technology-logo/mongodb.svg"],
+    ["React Native", "/api/technology-logo/reactnative.svg"],
+    ["Express", "/api/technology-logo/express.svg"],
+    ["SDL2", "/api/technology-logo/sdl.svg"],
+    ["JavaFX", "/technology/javafx.png"],
+    ["Linux", "/api/technology-logo/linux.svg"],
+    ["Vim", "/api/technology-logo/vim.svg"],
+    ["Postman", "/api/technology-logo/postman.svg"],
+    ["Terraform", "/api/technology-logo/terraform.svg"],
+  ])
+    await checkLogo(label, logo);
+  const generic = page.getByRole("link", {
+    name: "Set up ci/cd quiz",
+    exact: true,
+  });
+  await expect(generic).toBeVisible();
+  await expect(generic.locator("img")).toHaveCount(0);
 });

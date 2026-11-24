@@ -110,3 +110,130 @@ test("project analysis finds application layers, services and feature boundaries
     f.close();
   }
 });
+
+test("one-module and all-module quizzes use pinned source snapshots and reject stale or foreign scope", async () => {
+  const f = fixture();
+  const analysis = f.service.projectAnalysis;
+  const prompts: string[] = [];
+  f.service.adaptive = new Adaptive(
+    f.store,
+    f.service,
+    async (_, __, prompt) => {
+      prompts.push(prompt);
+      const scope = prompt.match(/ SCOPE (.+) CONTEXT /)![1];
+      return {
+        ...JSON.parse(scope),
+        depth: "basic",
+        prompt: "How would you explain one behavior in this module?",
+        criterion: "Identify the behavior and reason for it.",
+        expectedPoints: ["Use an example from the module source."],
+        reason: "Check understanding of the selected module.",
+      };
+    },
+  );
+  const settle = async () => {
+    while (f.service.adaptive.controllers.size)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  try {
+    write(f.root, "frontend/App.tsx", "export const renderedList = <ul />;");
+    const { id: projectId } = (await f.service.perform({
+      op: "project.add",
+      name: "Taskboard",
+      root: f.root,
+      purpose: "",
+      analyze: true,
+    })) as { id: string };
+    await analysis.idle();
+    const modules = f.store.all<Module>(
+      "SELECT * FROM modules WHERE project_id=? ORDER BY name",
+      projectId,
+    );
+    assert.deepEqual(
+      modules.map((module) => module.name),
+      ["Frontend", "Worker"],
+    );
+    const start: Extract<Operation, { op: "practice.start" }> = {
+      op: "practice.start",
+      surface: "quiz",
+      skills: ["Taskboard"],
+      depth: "basic",
+      mode: "assessed",
+      sourceIds: [],
+      jobId: null,
+      projectId,
+      moduleId: null,
+      questionCount: 2,
+    };
+    const { id: allId } = (await f.service.perform({ ...start })) as {
+      id: string;
+    };
+    await settle();
+    const session = (id: string) =>
+      f.service.adaptive
+        .view()
+        .adaptiveSessions.find((item) => item.id === id)!;
+    assert.equal(session(allId).context.modules?.length, 2);
+    const first = session(allId).questions[0];
+    assert.equal(first.public.subtopic, "Frontend");
+    assert.match(prompts[0], /renderedList/);
+    assert.doesNotMatch(prompts[0], /retries = 3/);
+    await f.service.perform({
+      op: "practice.answer",
+      sessionId: allId,
+      key: randomUUID(),
+      questionId: first.id,
+      version: 1,
+      value: "This component renders the list.",
+      assistance: "none",
+    });
+    await f.service.perform({ op: "practice.next", sessionId: allId });
+    await settle();
+    assert.equal(session(allId).questions[1].public.subtopic, "Worker");
+    assert.match(prompts[1], /retries = 3/);
+    assert.doesNotMatch(prompts[1], /renderedList/);
+    const { id: oneId } = (await f.service.perform({
+      ...start,
+      moduleId: modules[1].id,
+      questionCount: 1,
+    })) as { id: string };
+    await settle();
+    assert.equal(session(oneId).questions[0].public.subtopic, "Worker");
+    assert.equal(session(oneId).context.modules?.length, 1);
+    await assert.rejects(
+      f.service.perform({
+        ...start,
+        projectId: randomUUID(),
+        moduleId: modules[0].id,
+      }),
+      /selected project/,
+    );
+    write(f.root, "frontend/App.tsx", "export const updated = <main />;");
+    await assert.rejects(
+      f.service.adaptive.fresh(f.service.adaptive.session(allId)),
+      /Source context changed/,
+    );
+    await f.service.adaptive.fresh(f.service.adaptive.session(oneId));
+    await assert.rejects(
+      f.service.perform({ ...start }),
+      /Source context changed/,
+    );
+    const { profileSkills } = await f.service.view();
+    assert.equal(
+      profileSkills.some((skill) => skill.name === "taskboard"),
+      false,
+    );
+    assert.deepEqual(
+      profileSkills.find((skill) => skill.name === "typescript")
+        ?.artifactContexts,
+      [{ moduleId: modules[1].id, projectId }],
+    );
+    await f.service.perform({ op: "project.remove", projectId });
+    assert.equal(session(allId), undefined);
+    assert.equal(session(oneId), undefined);
+  } finally {
+    await analysis.stop();
+    await f.service.adaptive.stop();
+    f.close();
+  }
+});

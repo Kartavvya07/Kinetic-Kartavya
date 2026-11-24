@@ -8,211 +8,11 @@ import {
   value,
   PageHeader,
   Icon,
-  Empty,
-  Tabs,
   stamp,
 } from "./ui";
-import { HistoryPage } from "./learning-views";
+import { QuizSetup } from "./quiz-setup";
+import { QuizSession } from "./quiz-session";
 import type { Feedback } from "../modules/adaptive";
-export function SkillsPage() {
-  const { s } = useWorkspace();
-  const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("Your skills");
-  const topicNames = new Map(
-    s.topics
-      .filter((topic) => !topic.url)
-      .map((topic) => [topic.id, topic.title]),
-  );
-  const skills = s.profileSkills.filter((skill) =>
-    (topicNames.get(skill.name) || skill.name)
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-  const results = s.adaptiveSessions.filter((se) => se.summary);
-  return (
-    <>
-      <PageHeader
-        title="Skills"
-        description="What you’ve claimed, practised, and demonstrated—with the evidence to tell them apart."
-      >
-        <Link href="/resources" className="button secondary">
-          <Icon name="plus" size={15} />
-          Add skill sources
-        </Link>
-        <Link href="/quiz" className="button">
-          <Icon name="quiz" size={15} />
-          Assess a skill
-        </Link>
-      </PageHeader>
-      <Tabs
-        items={["Your skills", "Assessment results", "Module history"]}
-        active={tab}
-        onChange={setTab}
-      />
-      {tab === "Your skills" && (
-        <>
-          <div className="collection-toolbar">
-            <div className="tracking-search">
-              <Icon name="search" size={15} />
-              <input
-                aria-label="Search skills"
-                placeholder="Search skills…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <span className="muted">{skills.length} skills</span>
-          </div>
-          {skills.length ? (
-            <div className="skills-grid">
-              {skills.map((skill) => {
-                const customTopic = s.topics.find(
-                  (topic) => topic.id === skill.name && !topic.url,
-                );
-                const context = skill.artifactContexts[0];
-                const assessed = results.filter((se) =>
-                  se.skills.includes(skill.name),
-                );
-                return (
-                  <section className="skill-card" key={skill.name}>
-                    <div className="block-heading">
-                      <Icon name="skills" size={21} />
-                      <span className="state-label">
-                        {skill.conflict ? "Conflicting claims" : skill.status}
-                      </span>
-                    </div>
-                    <h2>{topicNames.get(skill.name) || skill.name}</h2>
-                    <p>
-                      {skill.claims.length} source claims
-                      {skill.duplicates
-                        ? ` · ${skill.duplicates} overlapping`
-                        : ""}
-                    </p>
-                    <div className="skill-evidence">
-                      {assessed.length ? (
-                        assessed.map((se) => (
-                          <p key={se.id}>
-                            <Link href={`/${se.surface}/${se.id}`}>
-                              {se.summary!.label}: {se.summary!.overall}/100
-                            </Link>
-                            <small>
-                              {se.summary!.eligible
-                                ? "Assessed · declared no assistance"
-                                : "Practice / assisted result"}{" "}
-                              · {se.status}
-                            </small>
-                          </p>
-                        ))
-                      ) : (
-                        <p>Score: not assessed</p>
-                      )}
-                    </div>
-                    <details>
-                      <summary>Sources & context</summary>
-                      {skill.artifactContexts.map((c) => (
-                        <p key={c.moduleId}>
-                          <Link
-                            href={`/projects/${c.projectId}/modules/${c.moduleId}`}
-                          >
-                            {c.module}
-                          </Link>
-                          : {c.relevance}. Learning context, not assessed
-                          ability; snapshot {c.snapshotId?.slice(0, 8)}.
-                        </p>
-                      ))}
-                      {skill.claims.map((c, i) => (
-                        <p key={i}>
-                          <Link href={`/resources/documents/${c.sourceId}`}>
-                            {c.sourceName}
-                          </Link>{" "}
-                          · {c.stance} · characters {c.span.start}–{c.span.end}
-                          {c.note ? ` · ${c.note}` : ""}
-                        </p>
-                      ))}
-                    </details>
-                    <Link
-                      className="skill-card-action"
-                      href={
-                        customTopic && context
-                          ? `/projects/${context.projectId}/modules/${context.moduleId}`
-                          : `/quiz?skill=${encodeURIComponent(skill.name)}`
-                      }
-                    >
-                      {customTopic && context
-                        ? "Open module check"
-                        : "Start assessment"}
-                      <Icon name="arrow" size={15} />
-                    </Link>
-                  </section>
-                );
-              })}
-            </div>
-          ) : (
-            <Empty
-              title={
-                search
-                  ? "No skills match your search"
-                  : "Your skills, backed by your learning"
-              }
-              icon="skills"
-            >
-              <p>
-                {search
-                  ? "Try another skill name."
-                  : "Add a source to review your skill claims, or start a quiz with any skill. Imported claims stay unscored until assessed."}
-              </p>
-              <Link href="/quiz" className="button secondary">
-                Start a skill-only quiz
-                <Icon name="arrow" size={15} />
-              </Link>
-            </Empty>
-          )}
-          <p className="progress-basis">
-            Reading, completing a task, and building working software record
-            effort and context. Assessments record performance within their
-            tested scope.
-          </p>
-        </>
-      )}
-      {tab === "Assessment results" &&
-        (results.length ? (
-          <div className="session-list">
-            {results.map((se) => (
-              <Link
-                className="session-card"
-                href={`/${se.surface}/${se.id}`}
-                key={se.id}
-              >
-                <Icon name="quiz" size={20} />
-                <span>
-                  <strong>
-                    {se.summary!.label} · {se.summary!.overall}/100
-                  </strong>
-                  <small>
-                    {se.skills.join(", ")} ·{" "}
-                    {se.summary!.eligible ? "Assessed" : "Practice / assisted"}{" "}
-                    · {stamp(se.created)}
-                  </small>
-                </span>
-                <Icon name="arrow" size={16} />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <Empty title="Understanding takes a little practice" icon="checklist">
-            <p>
-              Completed assessments will appear here with their tested scope,
-              feedback, and declared assistance.
-            </p>
-            <Link href="/quiz" className="button secondary">
-              Start a quiz
-            </Link>
-          </Empty>
-        ))}
-      {tab === "Module history" && <HistoryPage />}
-    </>
-  );
-}
 export function PracticePage({
   surface,
   sessionId,
@@ -221,18 +21,25 @@ export function PracticePage({
   sessionId?: string;
 }) {
   const { s, act, busy } = useWorkspace();
-  const session = s.adaptiveSessions.find((x) => x.id === sessionId);
+  const session = s.adaptiveSessions.find(
+    (item) => item.id === sessionId && item.surface === surface,
+  );
   const [key, setKey] = useState(() => crypto.randomUUID());
+  if (surface === "quiz") {
+    if (!sessionId || sessionId === "setup")
+      return <QuizSetup configuring={sessionId === "setup"} />;
+    return session ? (
+      <QuizSession session={session} />
+    ) : (
+      <h1>Quiz unavailable</h1>
+    );
+  }
   if (!sessionId)
     return (
       <>
         <PageHeader
-          title={surface === "quiz" ? "Quiz" : "Interview"}
-          description={
-            surface === "quiz"
-              ? "Check what you understand. Find the next thing worth learning."
-              : "Practise explaining your decisions, one question at a time."
-          }
+          title="Interview"
+          description="Practise explaining your decisions, one question at a time."
         >
           <Link className="button secondary" href="/skills">
             View skills
@@ -264,15 +71,8 @@ export function PracticePage({
             }}
           >
             <div className="form-intro">
-              <Icon
-                name={surface === "quiz" ? "quiz" : "interview"}
-                size={24}
-              />
-              <h2>
-                {surface === "quiz"
-                  ? "Set up your quiz"
-                  : "Set up your interview"}
-              </h2>
+              <Icon name="interview" size={24} />
+              <h2>Set up your interview</h2>
               <p>
                 Start with a skill. Add your project or a job description for
                 more relevant questions.
@@ -316,9 +116,7 @@ export function PracticePage({
                   Assessed — declare all help used
                 </option>
                 <option value="practice">Practice</option>
-                {surface === "interview" && (
-                  <option value="coached">Coached practice</option>
-                )}
+                <option value="coached">Coached practice</option>
               </Select>
             </label>
             <details className="context-disclosure">
@@ -415,10 +213,7 @@ export function PracticePage({
                   key={se.id}
                   href={`/${surface}/${se.id}`}
                 >
-                  <Icon
-                    name={surface === "quiz" ? "quiz" : "interview"}
-                    size={18}
-                  />
+                  <Icon name="interview" size={18} />
                   <span>
                     <strong>{se.skills.join(", ")}</strong>
                     <small>
@@ -428,23 +223,17 @@ export function PracticePage({
                   <Icon name="arrow" size={14} />
                 </Link>
               ))}
-            {surface === "interview" && (
-              <p>
-                <Link href="/interviews">
-                  Earlier saved JD interview practice
-                </Link>
-              </p>
-            )}
+            <p>
+              <Link href="/interviews">
+                Earlier saved JD interview practice
+              </Link>
+            </p>
             <section className="practice-explainer">
-              <h2>
-                {surface === "quiz"
-                  ? "Built around your understanding"
-                  : "Bring your own experience"}
-              </h2>
+              <h2>Bring your own experience</h2>
               <p>
-                {surface === "quiz"
-                  ? "Questions adapt within the scope you choose. Your answers, feedback, and assistance conditions stay in your history."
-                  : "Connect a module or reviewed job description to practise with context from your own work. Coached practice stays separate from assessed performance."}
+                Connect a module or reviewed job description to practise with
+                context from your own work. Coached practice stays separate from
+                assessed performance.
               </p>
               <Link className="inline-link" href="/projects">
                 Explore project modules
@@ -497,9 +286,7 @@ export function PracticePage({
   return (
     <>
       <p>
-        <Link href={`/${surface}`}>
-          {surface === "quiz" ? "Quiz (assessment)" : "Interview"}
-        </Link>
+        <Link href="/interview">Interview</Link>
       </p>
       <h1>
         {session.skills.join(", ")} — {session.depth}
@@ -508,7 +295,12 @@ export function PracticePage({
         {session.status} · {session.mode} · policy {session.policy}
       </p>
       <p>
-        Context: {session.context.moduleId ? "selected module version; " : ""}
+        Context:{" "}
+        {session.context.modules?.length
+          ? `${session.context.modules.length} selected project ${session.context.modules.length === 1 ? "module" : "modules"}; `
+          : session.context.moduleId
+            ? "selected module version; "
+            : ""}
         {session.context.jobId ? "reviewed JD version; " : ""}
         {session.context.sourceVersions.length} selected profile sources.
         Assistance is self-declared.
@@ -569,7 +361,12 @@ export function PracticePage({
       )}
       {session.status === "active" && (
         <section className="panel">
-          <h2>Question {q.sequence}</h2>
+          <h2>
+            Question {q.sequence}
+            {session.state.questionCount
+              ? ` of ${session.state.questionCount}`
+              : ""}
+          </h2>
           <pre style={{ whiteSpace: "pre-wrap" }}>{q.public.prompt}</pre>
           <p>Criterion: {q.public.criterion}</p>
           <p>

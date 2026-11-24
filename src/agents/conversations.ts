@@ -447,7 +447,11 @@ export class Conversations {
       now(),
     );
     try {
-      const result = await this.learning.perform(operation);
+      const result = await this.learning.perform(
+        operation.op === "practice.start" && operation.surface === "quiz"
+          ? { ...operation, quizFormat: "choice" }
+          : operation,
+      );
       s.run(
         "UPDATE action_receipts SET result=? WHERE id=?",
         JSON.stringify({

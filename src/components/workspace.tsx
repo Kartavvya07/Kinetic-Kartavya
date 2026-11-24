@@ -3,12 +3,13 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { WorkspaceContext, Icon, request, type State, type Act } from "./ui";
-import { ProjectsPage, ProjectPage } from "./project-views";
+import { ProjectsPage, ProjectPage, ProjectImport } from "./project-views";
 import { ModulePage, AssessmentPage } from "./learning-views";
 import { JobsPage, InterviewsPage, InterviewPage } from "./career-views";
 import { AgendaPage, RoadmapsPage } from "./planning-views";
 import { DocumentsPage } from "./document-views";
-import { SkillsPage, PracticePage } from "./practice-agent-views";
+import { PracticePage } from "./practice-agent-views";
+import { SkillsPage, SkillDetail } from "./skills-view";
 import { AgentPage } from "./agent-view";
 import { SetupPage, SettingsPage } from "./settings-views";
 export default function Workspace() {
@@ -52,6 +53,9 @@ export default function Workspace() {
       ["queued", "running"].includes(t.status),
     ) ||
     s?.runs.some((r) => ["queued", "running"].includes(r.status)) ||
+    s?.projectAnalysis.some((item) =>
+      ["queued", "running"].includes(item.status),
+    ) ||
     s?.projectTasks.some((t) => ["queued", "running"].includes(t.status));
   useEffect(() => {
     if (!running) return;
@@ -67,6 +71,13 @@ export default function Workspace() {
     setNotice("");
     try {
       const result = await request(operation);
+      const importing = [
+        "project.add",
+        "project.create",
+        "project.clone",
+      ].includes(operation.op);
+      const destination = typeof to === "function" ? to(result) : to;
+      if (destination && importing) router.push(destination);
       await load();
       if (
         operation.op === "assessment.submit" ||
@@ -77,19 +88,21 @@ export default function Workspace() {
           window.scrollTo(0, 0);
         });
       setNotice(
-        result.path
-          ? `Backup saved: ${result.path}`
-          : operation.op === "project.clone"
-            ? "Cloning started. You can keep using Kynetic."
-            : operation.op === "task.update"
-              ? operation.state === "done"
-                ? "Task completed."
-                : "Task updated."
-              : operation.op === "roadmap.adopt"
-                ? "Roadmap adopted. Your tasks are ready."
-                : "Saved.",
+        operation.op === "practice.start" && operation.surface === "quiz"
+          ? ""
+          : result.path
+            ? `Backup saved: ${result.path}`
+            : operation.op === "project.clone"
+              ? "Cloning started. You can keep using Kynetic."
+              : operation.op === "task.update"
+                ? operation.state === "done"
+                  ? "Task completed."
+                  : "Task updated."
+                : operation.op === "roadmap.adopt"
+                  ? "Roadmap adopted. Your tasks are ready."
+                  : "Saved.",
       );
-      if (to) router.push(typeof to === "function" ? to(result) : to);
+      if (destination && !importing) router.push(destination);
       return result;
     } catch (e) {
       setError(
@@ -178,6 +191,10 @@ export default function Workspace() {
     />
   ) : route === "/projects" || route === "/setup" ? (
     <ProjectsPage />
+  ) : parts[0] === "projects" && parts[1] === "import" ? (
+    <ProjectImport taskId={parts[2]} />
+  ) : parts[0] === "projects" && !project && busy ? (
+    <p role="status">Analyzing project…</p>
   ) : parts[0] === "projects" && module ? (
     <ModulePage key={module.id} module={module} />
   ) : parts[0] === "projects" && project ? (
@@ -186,6 +203,8 @@ export default function Workspace() {
     <AssessmentPage key={assessment.id} sessionId={assessment.id} />
   ) : route === "/skills" ? (
     <SkillsPage />
+  ) : parts[0] === "skills" && parts.length === 2 ? (
+    <SkillDetail encodedSkill={parts[1]} />
   ) : route === "/jobs" || (job && parts[0] === "jobs") ? (
     <JobsPage key={job?.id || "jobs"} jobId={job?.id} />
   ) : route === "/interviews" ? (

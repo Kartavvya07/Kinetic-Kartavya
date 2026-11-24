@@ -152,13 +152,29 @@ export const expansionOperations = [
     .object({
       op: z.literal("practice.start"),
       provider: z.enum(["codex", "claude"]).optional(),
+      quizFormat: z.literal("choice").optional(),
       surface: z.enum(["quiz", "interview"]),
       skills: z.array(skillName).min(1).max(10),
       depth: z.enum(["basic", "advanced"]),
       mode: z.enum(["assessed", "practice", "coached"]),
+      projectId: uuid.optional(),
       moduleId: uuid.nullable(),
       jobId: uuid.nullable(),
       sourceIds: z.array(uuid).max(20),
+      questionCount: z.number().int().min(1).max(100).optional(),
+      timeLimitMinutes: z.number().int().min(1).max(120).optional(),
+    })
+    .strict(),
+  z.object({ op: z.literal("quiz.upgrade"), sessionId: uuid }).strict(),
+  z
+    .object({
+      op: z.literal("quiz.progress"),
+      sessionId: uuid,
+      position: z.number().int().min(0).max(99),
+      answers: z
+        .record(uuid, z.number().int().min(0).max(3))
+        .refine((answers) => Object.keys(answers).length <= 100),
+      submit: z.boolean(),
     })
     .strict(),
   z

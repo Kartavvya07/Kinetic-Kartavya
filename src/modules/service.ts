@@ -10,6 +10,7 @@ import { Topics } from "./topics";
 import { Store, id, now, json } from "../server/db";
 import { DomainError, capture, projectRoot, digest } from "../server/files";
 import { ProjectAnalysis } from "../server/project-analysis";
+import type { AdaptiveContext } from "./adaptive";
 import { JobListings } from "../server/job-listings";
 import type { Operation } from "./contracts";
 import { canonicalSkill, sourceFileSkill } from "./technology-skills";
@@ -325,6 +326,8 @@ export class LearningService {
     if (
       [
         "practice.start",
+        "quiz.upgrade",
+        "quiz.progress",
         "practice.answer",
         "practice.next",
         "practice.draft",
@@ -437,8 +440,10 @@ export class LearningService {
           "SELECT id,context FROM adaptive_sessions",
         ))
           if (
-            removedModules.includes(
-              json<{ moduleId: string }>(se.context).moduleId,
+            this.adaptive.usesProject(
+              json<AdaptiveContext>(se.context),
+              input.projectId,
+              removedModules,
             )
           ) {
             this.adaptive.controllers.get(se.id)?.abort();
@@ -1153,7 +1158,10 @@ export class LearningService {
         };
       });
   }
-  skillInventory() {
+  private skillInventory(
+    modules: Module[],
+    freshness: ReadonlyMap<string, boolean>,
+  ) {
     const entries = new Map(
       this.sources.skills().map((s) => [
         s.name,
@@ -1162,15 +1170,12 @@ export class LearningService {
           artifactContexts: [] as {
             moduleId: string;
             projectId: string;
-            module: string;
-            snapshotId: string | null;
-            relevance: string;
           }[],
         },
       ]),
     );
     const ensure = (name: string) => {
-      const key = name.toLowerCase();
+      const key = canonicalSkill(name);
       if (!entries.has(key))
         entries.set(key, {
           name: key,
@@ -1179,24 +1184,34 @@ export class LearningService {
           conflict: false,
           status: "unassessed learning context",
           duplicates: 0,
+          branding: undefined,
           artifactContexts: [],
         });
       return entries.get(key)!;
     };
-    for (const m of this.store.all<Module>(
-      "SELECT * FROM modules WHERE archived=0",
-    ))
-      if (m.plan_id)
-        for (const t of json<PlanTopic[]>(this.plan(m.plan_id).topics))
-          ensure(t.id).artifactContexts.push({
+    for (const m of modules) {
+      if (m.archived) continue;
+      const topics = m.plan_id
+        ? json<PlanTopic[]>(this.plan(m.plan_id).topics)
+        : [];
+      const skills = new Set(topics.map((topic) => canonicalSkill(topic.id)));
+      const fresh = freshness.get(m.id);
+      if (fresh)
+        for (const path of json<string[]>(m.paths)) {
+          const skill = sourceFileSkill(path);
+          if (skill) skills.add(canonicalSkill(skill));
+        }
+      for (const skill of skills) {
+        const entry = ensure(skill);
+        if (fresh)
+          entry.artifactContexts.push({
             moduleId: m.id,
             projectId: m.project_id,
-            module: m.name,
-            snapshotId: m.snapshot_id,
-            relevance: t.relevance,
           });
+      }
+    }
     for (const se of this.store.all<{ skills: string }>(
-      "SELECT skills FROM adaptive_sessions",
+      "SELECT skills FROM adaptive_sessions WHERE json_extract(context,'$.projectId') IS NULL",
     ))
       for (const skill of json<string[]>(se.skills)) ensure(skill);
     return [...entries.values()];
@@ -1213,7 +1228,7 @@ export class LearningService {
       ...this.planner.view(),
       ...this.sources.view(),
       ...this.documents.view(),
-      profileSkills: this.skillInventory(),
+      profileSkills: this.skillInventory(modules, freshness),
       ...this.resources.view(),
       ...this.adaptive.view(),
       ...this.conversations.view(),

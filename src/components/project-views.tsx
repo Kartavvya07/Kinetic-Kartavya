@@ -1,21 +1,19 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Icon,
   Modal,
   ActionForm,
   Field,
   PageHeader,
-  Empty,
-  Tabs,
   useWorkspace,
   request,
   value,
-  parse,
-  moduleUrl,
-  stamp,
 } from "./ui";
+import { QuizCardContent } from "./quiz-setup";
+import { skillHref, skillLabel } from "./skills-view";
 import type { Project } from "../modules/types";
 type Directory = {
   path: string;
@@ -327,6 +325,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 step === "open"
                   ? {
                       op: "project.add" as const,
+                      analyze: true,
                       name: value(f, "name"),
                       root: location,
                       purpose: value(f, "purpose"),
@@ -334,6 +333,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                   : step === "create"
                     ? {
                         op: "project.create" as const,
+                        analyze: true,
                         name,
                         parent: location,
                         folder: name,
@@ -346,9 +346,10 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                         parent: location,
                         folder: effectiveFolder,
                       };
-              const result = await act(
-                operation,
-                step === "clone" ? undefined : (r) => `/projects/${r.id}`,
+              const result = await act(operation, (r) =>
+                step === "clone"
+                  ? `/projects/import/${r.taskId}`
+                  : `/projects/${r.id}`,
               );
               if (result) onClose();
             }}
@@ -434,12 +435,10 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 max={2000}
               />
             )}
-            {step === "open" && (
-              <small>
-                Connecting a folder does not read its contents. Select
-                individual files when you add a module.
-              </small>
-            )}
+            <small>
+              Kynetic reads a sample of source files locally to identify
+              modules.
+            </small>
           </ActionForm>
         </>
       )}
@@ -447,169 +446,103 @@ export function AddProject({ onClose }: { onClose: () => void }) {
   );
 }
 export function ProjectsPage() {
-  const { s, act, busy } = useWorkspace();
-  const [add, setAdd] = useState(false),
-    [search, setSearch] = useState(""),
-    [view, setView] = useState<"list" | "grid">("grid");
-  const projects = s.projects.filter((p) =>
-    `${p.name} ${p.root} ${p.purpose}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
+  const { s } = useWorkspace();
+  const params = useSearchParams();
+  const [add, setAdd] = useState(() => params.get("add") === "1");
   return (
     <>
-      <PageHeader
-        title="Projects"
-        description="Learn from what you’re building."
-      >
+      <PageHeader title="Projects">
         <button onClick={() => setAdd(true)}>
           <Icon name="plus" />
           Add project
         </button>
       </PageHeader>
-      <div className="list-toolbar">
-        <div className="search-field">
-          <Icon name="search" />
-          <input
-            aria-label="Find a project"
-            placeholder="Find a project…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="segmented" aria-label="Project layout">
-          <button
-            className={view === "grid" ? "selected" : ""}
-            aria-label="Grid view"
-            aria-pressed={view === "grid"}
-            onClick={() => setView("grid")}
-          >
-            <Icon name="grid" />
-          </button>
-          <button
-            className={view === "list" ? "selected" : ""}
-            aria-label="List view"
-            aria-pressed={view === "list"}
-            onClick={() => setView("list")}
-          >
-            <Icon name="list" />
-          </button>
-        </div>
-      </div>
-      {projects.length ? (
-        <div className={`project-list ${view}`}>
-          {projects.map((project) => {
-            const modules = s.modules.filter(
-              (m) => m.project_id === project.id && !m.archived,
-            );
-            const current = modules.find((m) => m.plan_id) || modules[0];
-            return (
-              <article className="project-row panel" key={project.id}>
-                <div className="object-icon">
-                  <Icon name="project" size={25} />
-                </div>
-                <Link
-                  className="object-description"
-                  href={`/projects/${project.id}`}
-                >
-                  <h2>{project.name}</h2>
-                  <code className="path">{project.root}</code>
-                  {project.purpose && <p>{project.purpose}</p>}
-                </Link>
-                <span className="module-count">
-                  {modules.length} {modules.length === 1 ? "module" : "modules"}
-                </span>
-                <Link
-                  className="row-action"
-                  href={
-                    current ? moduleUrl(current) : `/projects/${project.id}`
-                  }
-                >
-                  {current
-                    ? current.plan_id
-                      ? `Continue ${current.name}`
-                      : `Open ${current.name}`
-                    : "Define your next module"}
-                  <Icon name="arrow" />
-                </Link>
-              </article>
-            );
-          })}
+      {s.projects.length ? (
+        <div className="quiz-skill-grid">
+          {s.projects.map((project) => (
+            <Link
+              className="quiz-skill-card"
+              key={project.id}
+              href={`/projects/${project.id}`}
+            >
+              <QuizCardContent icon="project" name={project.name} />
+            </Link>
+          ))}
         </div>
       ) : (
-        <Empty
-          title={
-            s.projects.length ? "No matching projects" : "Start with a project"
-          }
-        >
-          <p>
-            {s.projects.length
-              ? "Try another project name, description or folder path."
-              : "Open a folder, clone a repository, or create a new project to start learning."}
-          </p>
-          {!s.projects.length && (
-            <button onClick={() => setAdd(true)}>
-              <Icon name="plus" />
-              Add project
-            </button>
-          )}
-        </Empty>
-      )}
-      {s.projectTasks.length > 0 && (
-        <section className="clone-tasks">
-          <h2>Repository activity</h2>
-          {s.projectTasks.slice(0, 5).map((task) => (
-            <article className="panel task-row" key={task.id}>
-              <Icon name="git" />
-              <div>
-                <strong>{task.name}</strong>
-                <p>
-                  {task.status === "running"
-                    ? "Cloning repository…"
-                    : task.status === "queued"
-                      ? "Waiting to clone"
-                      : task.status === "succeeded"
-                        ? "Repository cloned"
-                        : task.status === "cancelled"
-                          ? "Clone cancelled"
-                          : "Clone needs attention"}
-                </p>
-                {task.error && <p className="error-text">{task.error}</p>}
-                <small className="path">
-                  {task.parent}/{task.folder}
-                </small>
-              </div>
-              {task.project_id ? (
-                <Link
-                  href={`/projects/${task.project_id}`}
-                  className="secondary button"
-                >
-                  Open project
-                  <Icon name="arrow" />
-                </Link>
-              ) : ["queued", "running"].includes(task.status) ? (
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void act({ op: "project.cancel", taskId: task.id })
-                  }
-                >
-                  Cancel clone
-                </button>
-              ) : (
-                <button className="secondary" onClick={() => setAdd(true)}>
-                  Try again
-                </button>
-              )}
-            </article>
-          ))}
-        </section>
+        <p>No projects yet.</p>
       )}
       {add && <AddProject onClose={() => setAdd(false)} />}
     </>
   );
 }
+
+export function ProjectImport({ taskId }: { taskId: string }) {
+  const { s, act, busy } = useWorkspace();
+  const router = useRouter();
+  const task = s.projectTasks.find((item) => item.id === taskId);
+  const projectId = task?.project_id;
+  useEffect(() => {
+    if (projectId) router.replace(`/projects/${projectId}`);
+  }, [projectId, router]);
+  const running =
+    task && ["queued", "running", "succeeded"].includes(task.status);
+  return (
+    <>
+      <ProjectBack />
+      <PageHeader title={task?.name || "Import project"} />
+      {running ? (
+        <div className="project-analysis-state">
+          <p role="status">
+            {projectId ? "Opening project…" : "Cloning repository…"}
+          </p>
+          {!projectId && (
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => void act({ op: "project.cancel", taskId })}
+            >
+              Cancel clone
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="project-analysis-state">
+          <p role="status">
+            {task?.error ||
+              (task?.status === "cancelled"
+                ? "Clone cancelled."
+                : "Import unavailable.")}
+          </p>
+          <Link className="button secondary" href="/projects?add=1">
+            Try again
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ProjectBack() {
+  const { s } = useWorkspace();
+  const fromSkill = useSearchParams().get("fromSkill");
+  const skill = s.profileSkills.find((item) => item.name === fromSkill);
+  if (skill)
+    return (
+      <div className="detail-back skill-back">
+        <Link href={skillHref(skill.name)}>
+          <Icon name="back" size={15} />
+          Back to {skillLabel(skill, s.topics)}
+        </Link>
+      </div>
+    );
+  return (
+    <div className="breadcrumbs">
+      <Link href="/projects">Projects</Link>
+    </div>
+  );
+}
+
 type FileListing = {
   directory: string;
   entries: { name: string; path: string; directory: boolean }[];
@@ -738,384 +671,93 @@ export function FileChooser({
     </div>
   );
 }
-export function AddModule({
-  project,
-  onClose,
-}: {
-  project: Project;
-  onClose: () => void;
-}) {
-  const { act } = useWorkspace();
-  const [selected, setSelected] = useState<string[]>([]);
-  return (
-    <Modal title="Add a module" wide onClose={onClose}>
-      <p>Choose a bounded part of {project.name} to learn from.</p>
-      <ActionForm
-        label="Capture selected files"
-        onCancel={onClose}
-        submit={(f) =>
-          act(
-            {
-              op: "module.add",
-              projectId: project.id,
-              name: value(f, "name"),
-              purpose: value(f, "purpose"),
-              paths: selected,
-            },
-            (r) => `/projects/${project.id}/modules/${r.id}`,
-          )
-        }
-      >
-        <Field name="name" label="Module name" max={100} />
-        <Field name="purpose" label="Module purpose" multiline />
-        <FileChooser
-          projectId={project.id}
-          selected={selected}
-          onChange={setSelected}
-        />
-      </ActionForm>
-    </Modal>
-  );
-}
 export function ProjectPage({ project }: { project: Project }) {
-  const { s, act } = useWorkspace();
-  const [tab, setTab] = useState("Modules"),
-    [add, setAdd] = useState(false),
-    [edit, setEdit] = useState(false),
-    [remove, setRemove] = useState(false),
-    [menu, setMenu] = useState(false),
-    [archived, setArchived] = useState(false);
-  const modules = s.modules.filter((m) => m.project_id === project.id);
-  const selected = s.snapshots
-    .filter((sn) => modules.some((m) => m.snapshot_id === sn.id))
-    .flatMap((sn) =>
-      sn.files.map((file) => ({
-        ...file,
-        module: modules.find((m) => m.id === sn.module_id)!,
-      })),
-    );
+  const { s, act, busy } = useWorkspace();
+  const analysis = s.projectAnalysis.find(
+    (item) => item.project_id === project.id,
+  );
+  const modules = s.modules
+    .filter((module) => module.project_id === project.id && !module.archived)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const running =
+    analysis?.status === "queued" || analysis?.status === "running";
+  const analyze = () =>
+    void act({ op: "project.analyze", projectId: project.id });
+
   return (
     <>
-      <div className="breadcrumbs">
-        <Link href="/projects">Projects</Link>
-        <span>/</span>
-        {project.name}
-      </div>
-      <PageHeader
-        title={project.name}
-        description={project.purpose || "Learn from the modules you build."}
-      >
-        <div className="menu-anchor">
-          <button
-            className="secondary icon-button"
-            aria-label="Project actions"
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            <Icon name="dots" />
-          </button>
-          {menu && (
-            <div className="popover">
-              <button
-                onClick={() => {
-                  setEdit(true);
-                  setMenu(false);
-                }}
-              >
-                <Icon name="edit" />
-                Edit project
-              </button>
-              <button
-                className="danger-text"
-                onClick={() => {
-                  setRemove(true);
-                  setMenu(false);
-                }}
-              >
-                Remove from Kynetic
-              </button>
-            </div>
-          )}
-        </div>
-        <button onClick={() => setAdd(true)}>
-          <Icon name="plus" />
-          Add module
-        </button>
-      </PageHeader>
-      <code className="path project-path">{project.root}</code>
-      <Tabs
-        items={["Modules", "Project files", "Activity"]}
-        active={tab}
-        onChange={setTab}
-      />
-      {tab === "Modules" ? (
-        <>
-          <h2 className="section-heading">Your modules</h2>
-          <p className="section-description">
-            Choose a part of your project to learn from.
-          </p>
-          {modules.length ? (
-            <>
-              <label className="inline-check">
-                <input
-                  type="checkbox"
-                  checked={archived}
-                  onChange={(e) => setArchived(e.target.checked)}
-                />
-                Show archived modules
-              </label>
-              <div className="module-list">
-                {modules
-                  .filter((m) => archived || !m.archived)
-                  .map((m) => {
-                    const plan = s.plans.find((p) => p.id === m.plan_id),
-                      snapshot = s.snapshots.find(
-                        (sn) => sn.id === m.snapshot_id,
-                      );
-                    return (
-                      <article className="module-row panel" key={m.id}>
-                        <div className="object-icon">
-                          <Icon
-                            name={
-                              m.name.toLowerCase().includes("auth")
-                                ? "lock"
-                                : m.name.toLowerCase().includes("search")
-                                  ? "search"
-                                  : "layers"
-                            }
-                            size={28}
-                          />
-                        </div>
-                        <div className="object-description">
-                          <Link href={moduleUrl(m)}>
-                            <h2>{m.name}</h2>
-                          </Link>
-                          <p>{m.purpose}</p>
-                          {plan && (
-                            <div className="topic-tags">
-                              {parse<{ id: string }[]>(plan.topics).map((t) => (
-                                <span key={t.id}>
-                                  {
-                                    s.topics.find((topic) => topic.id === t.id)
-                                      ?.title
-                                  }
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="module-state">
-                          <strong>
-                            {m.archived
-                              ? "Archived"
-                              : !m.fresh
-                                ? "Context needs refresh"
-                                : plan
-                                  ? "Learning"
-                                  : "Topics to review"}
-                          </strong>
-                          <small>
-                            {snapshot?.files.length || 0} selected files
-                          </small>
-                        </div>
-                        <Link className="button" href={moduleUrl(m)}>
-                          {plan ? "Continue learning" : "Open module"}
-                          <Icon name="arrow" />
-                        </Link>
-                      </article>
-                    );
-                  })}
-              </div>
-            </>
-          ) : (
-            <Empty title="Define your first module">
-              <p>
-                Authentication, search, background jobs—start with the part
-                you’re building now.
-              </p>
-              <button onClick={() => setAdd(true)}>
-                <Icon name="plus" />
-                Add module
-              </button>
-            </Empty>
-          )}
-          <section className="panel context-summary">
-            <div>
-              <h2>Project context</h2>
-              <p>
-                {new Set(selected.map((f) => f.path)).size} files selected for
-                learning
-              </p>
-              <small>
-                Only selected module files are captured. No background scanning.
-              </small>
-            </div>
-            <button
-              className="secondary"
-              onClick={() => setTab("Project files")}
-            >
-              Review selected files
-            </button>
-          </section>
-          {modules.some((m) => !m.archived && !m.fresh) && (
-            <div className="panel row between">
-              <span className="row">
-                <Icon name="file" />
-                Selected context has changed or is unavailable.
-              </span>
-              <button className="ghost" onClick={() => setTab("Project files")}>
-                Review changes
-                <Icon name="arrow" />
-              </button>
-            </div>
-          )}
-        </>
-      ) : tab === "Project files" ? (
-        <section>
-          <PageHeader
-            title="Selected project files"
-            description="Review the context you explicitly selected for each module."
-          />
-          {selected.length ? (
-            <div className="panel table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Module</th>
-                    <th>Context</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selected.map((file) => (
-                    <tr key={`${file.module.id}-${file.path}`}>
-                      <td>
-                        <code>{file.path}</code>
-                      </td>
-                      <td>{file.module.name}</td>
-                      <td>
-                        {file.module.fresh
-                          ? "Current snapshot"
-                          : "Changed / unavailable"}
-                      </td>
-                      <td>
-                        <Link href={moduleUrl(file.module)}>
-                          Review
-                          <Icon name="arrow" size={17} />
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <Empty title="No files selected">
-              <p>
-                Add a module and select its files. Connecting a project does not
-                capture the full repository.
-              </p>
-              <button onClick={() => setAdd(true)}>Add module</button>
-            </Empty>
-          )}
-        </section>
-      ) : (
-        <section>
-          <h2>Project activity</h2>
-          <div className="panel activity-list">
-            {modules
-              .flatMap((m) =>
-                s.snapshots
-                  .filter((sn) => sn.module_id === m.id)
-                  .map((sn) => ({ m, sn })),
-              )
-              .sort((a, b) => b.sn.created.localeCompare(a.sn.created))
-              .map(({ m, sn }) => (
-                <div className="activity" key={sn.id}>
-                  <Icon name="clock" />
-                  <div>
-                    <strong>
-                      Captured {m.name} context v{sn.version}
-                    </strong>
-                    <p>
-                      {sn.files.length} selected files · {stamp(sn.created)}
-                    </p>
-                  </div>
-                  <Link href={moduleUrl(m)}>
-                    Open module
-                    <Icon name="arrow" size={17} />
-                  </Link>
-                </div>
-              ))}
-            {!modules.length && <p>No module activity yet.</p>}
+      <ProjectBack />
+      <PageHeader title={project.name} />
+      {running ? (
+        <div className="project-analysis-state">
+          <div role="status">
+            <span className="quiz-creation-indicator" aria-hidden="true">
+              <Icon name="project" size={23} />
+            </span>
+            <h2>
+              {analysis.status === "queued"
+                ? "Waiting to analyze"
+                : "Analyzing project…"}
+            </h2>
+            <p>Looking for features and components in your source files.</p>
           </div>
-        </section>
-      )}
-      {add && <AddModule project={project} onClose={() => setAdd(false)} />}{" "}
-      {edit && (
-        <Modal title="Edit project" onClose={() => setEdit(false)}>
-          <ActionForm
-            label="Save project"
-            onCancel={() => setEdit(false)}
-            submit={async (f) => {
-              if (
-                await act({
-                  op: "project.update",
-                  projectId: project.id,
-                  name: value(f, "name"),
-                  purpose: value(f, "purpose"),
-                })
-              )
-                setEdit(false);
-            }}
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() =>
+              void act({ op: "project.analysis.cancel", projectId: project.id })
+            }
           >
-            <Field
-              name="name"
-              label="Project name"
-              defaultValue={project.name}
-              max={100}
-            />
-            <Field
-              name="purpose"
-              label="Description"
-              defaultValue={project.purpose}
-              required={false}
-              multiline
-            />
-            <p className="muted">The connected folder stays {project.root}.</p>
-          </ActionForm>
-        </Modal>
-      )}
-      {remove && (
-        <Modal
-          title="Remove project from Kynetic?"
-          onClose={() => setRemove(false)}
+            Cancel analysis
+          </button>
+        </div>
+      ) : (
+        <section
+          className="project-modules"
+          aria-labelledby="project-modules-heading"
         >
-          <p>
-            This removes saved context, modules, attempts and dependent
-            evidence. Your original folder is kept. External backups remain your
-            responsibility.
-          </p>
-          <ActionForm
-            label="Remove project records"
-            onCancel={() => setRemove(false)}
-            submit={(f) => {
-              if (value(f, "confirm") !== project.name)
-                throw new Error("Type the project name exactly to confirm.");
-              return act(
-                { op: "project.remove", projectId: project.id },
-                "/projects",
-              );
-            }}
-          >
-            <Field
-              name="confirm"
-              label={`Type “${project.name}” to confirm`}
-              max={100}
-            />
-          </ActionForm>
-        </Modal>
+          <div className="project-modules-heading">
+            <h2 id="project-modules-heading">Modules</h2>
+            {modules.length > 0 && (
+              <button className="secondary" disabled={busy} onClick={analyze}>
+                Analyze again
+              </button>
+            )}
+          </div>
+          {analysis?.notice && <p role="status">{analysis.notice}</p>}
+          {modules.length ? (
+            <ul className="quiz-skill-grid project-module-grid">
+              {modules.map((module) => (
+                <li
+                  className="quiz-skill-card project-module-card"
+                  key={module.id}
+                >
+                  <QuizCardContent
+                    icon="folder"
+                    name={module.name}
+                    note={module.fresh ? undefined : "Source changed"}
+                    interactive={false}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="project-analysis-state">
+              {!analysis?.notice && (
+                <p role="status">
+                  {analysis?.status === "ready"
+                    ? "No modules found in the source files."
+                    : analysis?.status === "cancelled"
+                      ? "Analysis cancelled."
+                      : "Analyze this project to find its modules."}
+                </p>
+              )}
+              <button className="secondary" disabled={busy} onClick={analyze}>
+                {analysis ? "Try again" : "Analyze project"}
+              </button>
+            </div>
+          )}
+        </section>
       )}
     </>
   );

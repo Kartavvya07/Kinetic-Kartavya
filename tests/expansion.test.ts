@@ -364,6 +364,81 @@ test("basic Python dynamically issues bounded adaptive questions; exact scoring,
     f.close();
   }
 });
+test("configured question and time limits survive reload and stop further answers", async () => {
+  const { Adaptive } = await import("../src/modules/adaptive");
+  const f = fixture();
+  try {
+    f.service.adaptive = new Adaptive(f.store, f.service, async () => ({
+      skill: "python",
+      depth: "basic",
+      prompt: "How would you explain a Python function to a teammate?",
+      criterion: "Describe what the function accepts and returns.",
+      expectedPoints: ["Explain the role of arguments."],
+      reason: "Check the configured foundation scope.",
+    }));
+    async function start() {
+      const { id } = (await f.service.perform({
+        op: "practice.start",
+        surface: "quiz",
+        skills: ["python"],
+        depth: "basic",
+        mode: "assessed",
+        sourceIds: [],
+        moduleId: null,
+        jobId: null,
+        questionCount: 1,
+        timeLimitMinutes: 2,
+      })) as { id: string };
+      while (f.service.adaptive.controllers.size)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      return new LearningService(f.store).adaptive
+        .view()
+        .adaptiveSessions.find((quiz) => quiz.id === id)!;
+    }
+    const complete = await start();
+    assert.equal(complete.state.questionCount, 1);
+    assert.equal(complete.state.timeLimitMinutes, 2);
+    assert.ok(complete.state.deadline! > Date.now());
+    assert.equal(complete.policy, "criterion-practice-v1");
+    const answer = (quiz: typeof complete) => ({
+      op: "practice.answer" as const,
+      sessionId: quiz.id,
+      questionId: quiz.questions[0].id,
+      version: 1 as const,
+      key: randomUUID(),
+      value: "A function accepts arguments and can return a value.",
+      assistance: "none" as const,
+    });
+    await f.service.perform(answer(complete));
+    await f.service.perform({ op: "practice.next", sessionId: complete.id });
+    assert.equal(f.service.adaptive.session(complete.id).status, "completed");
+    assert.equal(
+      f.store.all(
+        "SELECT id FROM issued_questions WHERE session_id=?",
+        complete.id,
+      ).length,
+      1,
+    );
+    const expired = await start();
+    f.store.run(
+      "UPDATE adaptive_sessions SET state=? WHERE id=?",
+      JSON.stringify({ ...expired.state, deadline: Date.now() - 1 }),
+      expired.id,
+    );
+    await assert.rejects(f.service.perform(answer(expired)), /Time is up/);
+    assert.equal(f.service.adaptive.session(expired.id).status, "expired");
+    assert.equal(
+      f.store.one(
+        "SELECT id FROM adaptive_answers WHERE question_id=?",
+        expired.questions[0].id,
+      ),
+      undefined,
+    );
+  } finally {
+    await f.service.adaptive.stop();
+    f.close();
+  }
+});
 test("Python generator covers each basic criterion and rejects advanced topics; public fetch parsing isolates exact sections", () => {
   for (const topic of basicPythonSubtopics)
     for (let seed = 1; seed < 80; seed++)
@@ -639,6 +714,76 @@ test("resource discovery validates fetched sections, manual provenance, exact lo
     );
   } finally {
     await f.service.resources.stop();
+    f.close();
+  }
+});
+test("project and reviewed job quizzes use their context even when the only skill is Python", async () => {
+  const { moduleFixture } = await import("./helpers");
+  const { Adaptive } = await import("../src/modules/adaptive");
+  const f = await moduleFixture();
+  try {
+    const job = (await f.service.perform({
+      op: "job.add",
+      title: "Backend engineer",
+      description:
+        "Explain Python functions in code reviews.\nDesign advanced deployment workflows.",
+    })) as { id: string };
+    const review = f.service.job(job.id);
+    const requirements: { id: string }[] = JSON.parse(review.requirements);
+    await f.service.perform({
+      op: "job.review",
+      jobId: job.id,
+      revision: review.revision,
+      requirements: requirements.map(({ id }, index) => ({
+        id,
+        topic: null,
+        skill: index === 0 ? "python" : null,
+        priority: "required",
+        included: index === 0,
+      })),
+    });
+    const prompts: string[] = [];
+    f.service.adaptive = new Adaptive(
+      f.store,
+      f.service,
+      async (_, __, prompt) => {
+        prompts.push(prompt);
+        return {
+          skill: "python",
+          depth: "basic",
+          prompt: "How would you explain the behavior to a teammate?",
+          criterion: "Identify the behavior and justify it with an example.",
+          expectedPoints: ["Use a concrete case."],
+          reason: "Probe the selected context.",
+        };
+      },
+    );
+    for (const context of [
+      { moduleId: f.moduleId, jobId: null },
+      { moduleId: null, jobId: job.id },
+    ]) {
+      const { id } = (await f.service.perform({
+        op: "practice.start",
+        surface: "quiz",
+        skills: ["Python"],
+        depth: "basic",
+        mode: "assessed",
+        sourceIds: [],
+        ...context,
+      })) as { id: string };
+      while (f.service.adaptive.controllers.size)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      const session = f.service.adaptive
+        .view()
+        .adaptiveSessions.find((item) => item.id === id)!;
+      assert.equal(session.policy, "criterion-practice-v1");
+      assert.equal(session.questions[0]?.public.type, "explanation");
+    }
+    assert.match(prompts[0], /export const retries = 3/);
+    assert.match(prompts[1], /Explain Python functions in code reviews/);
+    assert.doesNotMatch(prompts[1], /Design advanced deployment workflows/);
+  } finally {
+    await f.service.adaptive.stop();
     f.close();
   }
 });
