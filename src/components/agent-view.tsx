@@ -711,21 +711,6 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
             ))}
           </div>
           <div className="agent-thread-composer">{composer}</div>
-          <details className="agent-conversation-options">
-            <summary>Conversation options</summary>
-            <button
-              className="secondary danger-text"
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  { op: "conversation.remove", conversationId: c.id },
-                  "/agent",
-                )
-              }
-            >
-              Delete conversation and action records
-            </button>
-          </details>
         </div>
       )}
 
@@ -851,23 +836,43 @@ export function AgentPage({ conversationId }: { conversationId?: string }) {
               placeholder="Find a conversation…"
             />
           </label>
-          <div className="agent-history-list">
+          <div className="history-list">
             {conversations.map((item) => (
-              <Link
-                className="session-card"
-                key={item.id}
-                href={`/agent/${item.id}`}
-                onClick={() => setHistoryOpen(false)}
-              >
-                <Icon name="chat" size={17} />
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>
-                    {providers[item.provider]} · {stamp(item.created)}
-                  </small>
-                </span>
-                <Icon name="arrow" size={15} />
-              </Link>
+              <div className="agent-history-row" key={item.id}>
+                <Link
+                  className="session-card"
+                  href={`/agent/${item.id}`}
+                  onClick={() => setHistoryOpen(false)}
+                >
+                  <Icon name="chat" size={17} />
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>
+                      {providers[item.provider]} · {stamp(item.created)}
+                    </small>
+                  </span>
+                  <Icon name="arrow" size={15} />
+                </Link>
+                <button
+                  type="button"
+                  className="secondary danger-text"
+                  aria-label={`Delete ${item.title}`}
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Delete “${item.title}” and its action records?`,
+                      )
+                    )
+                      void act(
+                        { op: "conversation.remove", conversationId: item.id },
+                        item.id === c?.id ? "/agent" : undefined,
+                      );
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
             ))}
           </div>
           {!conversations.length && (

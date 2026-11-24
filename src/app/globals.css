@@ -4954,20 +4954,23 @@ main > .error {
   background: var(--ground);
   margin-top: 12px;
 }
-.agent-conversation-options {
-  margin: 12px 0;
-  color: var(--quiet);
-  font-size: 12px;
-}
-.agent-conversation-options button {
-  margin-top: 12px;
-}
 .agent-history-search {
   font-size: 12px;
 }
-.agent-history-list {
+.history-list {
   max-height: 55svh;
   overflow-y: auto;
+}
+.agent-history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.agent-history-row .session-card {
+  flex: 1;
+  min-width: 0;
+  border: 0;
 }
 @media (max-width: 760px) {
   .agent-surface {

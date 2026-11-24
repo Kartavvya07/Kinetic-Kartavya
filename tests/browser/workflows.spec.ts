@@ -1887,7 +1887,7 @@ test("agent composer keeps selected context and recovers a failed first send wit
   await capture(page, "test-results/agent-conversation-mobile.png");
 });
 
-test("agent welcome shows recent chats, opens history, and handles empty history", async ({
+test("agent shows recent chats, manages deletion in history, and handles empty history", async ({
   page,
 }) => {
   await page.goto(`${connection.origin}/connect?key=${connection.key}`);
@@ -1918,6 +1918,7 @@ test("agent welcome shows recent chats, opens history, and handles empty history
     context: JSON.stringify({ moduleIds: [], sourceIds: [], jobIds: [] }),
     created: `2026-11-${String(11 - index).padStart(2, "0")}T12:00:00.000Z`,
   }));
+  const removed: string[] = [];
   await page.route("**/api/state", async (route) => {
     const current = await (await route.fetch()).json();
     await route.fulfill({
@@ -1925,9 +1926,14 @@ test("agent welcome shows recent chats, opens history, and handles empty history
     });
   });
   await page.route("**/api/action", async (route) => {
-    if (route.request().postDataJSON().op === "conversation.models")
+    const action = route.request().postDataJSON();
+    if (action.op === "conversation.models")
       await route.fulfill({ json: { models: [], source: "unavailable" } });
-    else await route.continue();
+    else if (action.op === "conversation.remove") {
+      removed.push(action.conversationId);
+      chats = chats.filter((chat) => chat.id !== action.conversationId);
+      await route.fulfill({ json: { ok: true } });
+    } else await route.continue();
   });
   await page.goto(`${connection.origin}/agent`);
   const recent = page.getByRole("region", { name: "Recent chats" });
@@ -1947,13 +1953,31 @@ test("agent welcome shows recent chats, opens history, and handles empty history
     await capture(page, `test-results/agent-recent-${width}.png`);
   }
   await recent.getByRole("button", { name: "View all" }).click();
-  await expect(page.getByRole("dialog").getByRole("link")).toHaveCount(4);
+  const history = page.getByRole("dialog", { name: "Conversation history" });
+  await expect(history.getByRole("link")).toHaveCount(4);
   await page.keyboard.press("Escape");
   await recent.getByRole("link").first().click();
   await expect(page.locator(".agent-location-title")).toHaveText(titles[0]);
   await expectNoHorizontalOverflow(page);
-  await page.locator(".agent-home").click();
+  await expect(page.getByText("Conversation options")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  const other = history.getByRole("button", { name: "Delete Older chat" });
+  const currentId = chats[0].id;
+  const otherId = chats[3].id;
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await other.click();
+  await expect(other).toBeVisible();
+  expect(removed).toEqual([]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await other.click();
+  await expect(other).toHaveCount(0);
+  await expect(page).toHaveURL(`${connection.origin}/agent/${currentId}`);
+  page.once("dialog", (dialog) => dialog.accept());
+  await history.getByRole("button", { name: `Delete ${titles[0]}` }).click();
   await expect(page).toHaveURL(`${connection.origin}/agent`);
+  await expect(history).toHaveCount(0);
+  expect(removed).toEqual([otherId, currentId]);
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   chats = [];
   await page.reload();
