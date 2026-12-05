@@ -86,63 +86,73 @@ export function StatusMark({ state }: { state: string }) {
 export function RoadmapCard({
   roadmap,
   onEdit,
+  index,
 }: {
   roadmap: Roadmap & { progress: { done: number; total: number } };
   onEdit: () => void;
+  index?: number;
 }) {
   const { s } = useWorkspace();
-  const tasks = parse<RoadmapTask[]>(
-    s.roadmapVersions.find((v) => v.id === roadmap.active_version)?.tasks ||
-      "[]",
+  const activeVersion = s.roadmapVersions.find(
+    (v) => v.id === roadmap.active_version,
   );
-  const skills = [...new Set(tasks.map((t) => t.skill))];
-  const milestones = [...new Set(tasks.map((t) => t.milestone))];
-  const goal = s.goals.find((g) => g.id === roadmap.goal_id);
-  const pending = s.roadmapVersions.some(
+  const proposedVersion = s.roadmapVersions.find(
     (v) => v.roadmap_id === roadmap.id && v.status === "proposed",
   );
+  const displayVersion = activeVersion || proposedVersion;
+  const tasks = parse<RoadmapTask[]>(displayVersion?.tasks || "[]");
+  const milestones = [...new Set(tasks.map((t) => t.milestone))];
+  const goal = s.goals.find((g) => g.id === roadmap.goal_id);
+  const pending = Boolean(proposedVersion);
+  const statusLabel =
+    roadmap.status === "draft"
+      ? "Draft plan"
+      : roadmap.status.charAt(0).toUpperCase() + roadmap.status.slice(1);
   return (
-    <article className="learning-card">
-      <div className="learning-card-top">
-        <span className="course-symbol">
-          <Icon name="roadmap" size={22} />
-        </span>
-        <span
-          className={`state-label ${roadmap.status === "active" ? "is-active" : ""}`}
-        >
-          {roadmap.status === "draft" ? "Draft plan" : roadmap.status}
-        </span>
+    <article className="learning-card goal-journey-card">
+      <div className="goal-journey-body">
+        <div className="goal-journey-meta">
+          {index !== undefined && (
+            <span className="goal-waypoint-index">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+          )}
+          <span
+            className={`state-label ${roadmap.status === "active" ? "is-active" : ""}`}
+          >
+            {statusLabel}
+          </span>
+        </div>
+        <h3>
+          <Link href={`/roadmaps/${roadmap.id}`}>
+            {goal?.title || roadmap.title}
+          </Link>
+        </h3>
+        <p>{goal?.outcome || "Your personal learning plan"}</p>
       </div>
-      <h3>
-        <Link href={`/roadmaps/${roadmap.id}`}>
-          {goal?.title || roadmap.title}
-        </Link>
-      </h3>
-      <p>{goal?.outcome || "Your personal learning plan"}</p>
-      <div className="skill-tags">
-        {skills.slice(0, 3).map((skill) => (
-          <span key={skill}>{skill}</span>
-        ))}
-        {skills.length > 3 && <span>+{skills.length - 3}</span>}
-      </div>
-      <Progress
-        {...roadmap.progress}
-        label={`${roadmap.title} work completion`}
-      />
-      <div className="learning-card-footer">
-        <button className="ghost" onClick={onEdit}>
-          <Icon name="edit" size={14} />
-          Edit goal
-        </button>
-        <span>
+      <div className="goal-journey-aside">
+        <Progress
+          {...roadmap.progress}
+          label={`${roadmap.title} work completion`}
+        />
+        <div className="goal-journey-readiness muted">
           {milestones.length
-            ? `${milestones.length} milestone${milestones.length === 1 ? "" : "s"}`
-            : "Ready to plan"}
-        </span>
-        <Link href={`/roadmaps/${roadmap.id}`}>
-          {pending ? "Review plan" : "Open roadmap"}
-          <Icon name="arrow" size={14} />
-        </Link>
+            ? `${milestones.length} milestone${milestones.length === 1 ? "" : "s"}${activeVersion ? "" : " (proposed)"}`
+            : "No milestones drafted yet"}
+        </div>
+        <div className="learning-card-footer">
+          <button className="ghost" onClick={onEdit}>
+            <Icon name="edit" size={14} />
+            Edit goal
+          </button>
+          <Link
+            className={pending ? "button" : "button secondary"}
+            href={`/roadmaps/${roadmap.id}${pending ? "?review=1" : ""}`}
+          >
+            {pending ? "Review plan" : "Open roadmap"}
+            <Icon name="arrow" size={14} />
+          </Link>
+        </div>
       </div>
     </article>
   );

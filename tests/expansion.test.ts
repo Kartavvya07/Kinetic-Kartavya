@@ -1013,3 +1013,131 @@ test("conversation context selects bounded document excerpts and plan references
     f.close();
   }
 });
+
+test("roadmap.generate validates context, builds acyclic proposed revision, and preserves manual adoption", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { Planner } = await import("../src/modules/planner");
+  const { adoptedFixture } = await import("./helpers");
+  const f = await adoptedFixture();
+  try {
+    const goal = (await f.service.perform({
+      op: "goal.save",
+      title: "Understand reliable workers",
+      outcome: "Explain duplicate delivery and idempotency in Worker.",
+      depth: "applied",
+    })) as { id: string; roadmapId: string };
+
+    const unreviewedJob = (await f.service.perform({
+      op: "job.add",
+      title: "Backend Engineer",
+      description: "Design idempotent background workers\nDebug retry storms",
+    })) as { id: string };
+
+    let capturedPrompt = "";
+    f.service.planner = new Planner(
+      f.store,
+      f.service,
+      async (_provider, _profile, prompt) => {
+        capturedPrompt = prompt;
+        return {
+          rationale: "Grounded in Worker retry semantics and reviewed JD gaps.",
+          tasks: [
+            {
+              title: "Map retry boundaries in Worker",
+              skill: "retries",
+              milestone: "Foundations",
+              required: true,
+              minutes: 45,
+              prerequisiteIndexes: [],
+              moduleId: f.moduleId,
+            },
+            {
+              title: "Verify idempotency under duplicate delivery",
+              skill: "idempotency",
+              milestone: "Verification",
+              required: true,
+              minutes: 30,
+              prerequisiteIndexes: [0, 5],
+              moduleId: randomUUID(),
+            },
+          ],
+        };
+      },
+    );
+
+    await assert.rejects(
+      f.service.perform({
+        op: "roadmap.generate",
+        goalId: goal.id,
+      }),
+      /Configure Codex, Claude Code, or Antigravity/,
+    );
+
+    await assert.rejects(
+      f.service.perform({
+        op: "roadmap.generate",
+        goalId: goal.id,
+        provider: "codex",
+        jobId: unreviewedJob.id,
+      }),
+      /Review the JD/,
+    );
+
+    await f.service.perform({
+      op: "job.review",
+      jobId: unreviewedJob.id,
+      revision: 0,
+      requirements: JSON.parse(f.service.job(unreviewedJob.id).requirements),
+    });
+
+    const generated = (await f.service.perform({
+      op: "roadmap.generate",
+      goalId: goal.id,
+      provider: "codex",
+      anchor: "project",
+      moduleIds: [f.moduleId],
+      jobId: unreviewedJob.id,
+      skills: ["TypeScript", "retries"],
+      paceMinutes: 45,
+      horizon: "2_weeks",
+    })) as { roadmapId: string; versionId: string; taskCount: number };
+
+    assert.equal(generated.roadmapId, goal.roadmapId);
+    assert.equal(generated.taskCount, 2);
+    assert.ok(capturedPrompt.includes("Worker"));
+    assert.ok(capturedPrompt.includes("Backend Engineer"));
+    assert.ok(capturedPrompt.includes("typescript"));
+
+    const roadmap = f.service.planner.roadmap(goal.roadmapId);
+    assert.equal(roadmap.status, "draft");
+    assert.equal(roadmap.active_version, null);
+
+    const view = f.service.planner.view();
+    const version = view.roadmapVersions.find(
+      (v) => v.id === generated.versionId,
+    )!;
+    assert.equal(version.status, "proposed");
+    const tasks = JSON.parse(version.tasks) as RoadmapTask[];
+    assert.equal(tasks.length, 2);
+    assert.equal(tasks[0].resourceId, null);
+    assert.equal(tasks[0].moduleId, f.moduleId);
+    // Out-of-bounds/forward index 5 is stripped; index 0 maps to first task ID; disallowed UUID falls back to single module.
+    assert.deepEqual(tasks[1].prerequisites, [tasks[0].id]);
+    assert.equal(tasks[1].moduleId, f.moduleId);
+
+    // Modifying the module file makes it stale and rejects generation.
+    writeFileSync(join(f.root, "worker.ts"), "export const retries = 99;\n");
+    await assert.rejects(
+      f.service.perform({
+        op: "roadmap.generate",
+        goalId: goal.id,
+        provider: "codex",
+        moduleIds: [f.moduleId],
+      }),
+      /Refresh selected files/,
+    );
+  } finally {
+    f.close();
+  }
+});

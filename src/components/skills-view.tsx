@@ -243,6 +243,13 @@ export function SkillDetail({ encodedSkill }: { encodedSkill: string }) {
               <h1>{name}</h1>
             </div>
             <div className="header-actions">
+              <Link
+                className="button secondary"
+                href={`/roadmaps?new=goal&skill=${encodeURIComponent(skill.name)}`}
+              >
+                <Icon name="goal" size={15} />
+                Plan goal
+              </Link>
               {customModule ? (
                 <Link
                   className="button"

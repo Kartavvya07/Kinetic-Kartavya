@@ -91,10 +91,21 @@ export function JobsPage({ jobId }: { jobId?: string }) {
                   : "Requirements need your review"}
               </p>
             </div>
-            <button className="text-button" onClick={() => setReview(true)}>
-              <Icon name="edit" size={17} />
-              Review requirements
-            </button>
+            <div className="row">
+              {Boolean(job.reviewed) && (
+                <Link
+                  className="button secondary"
+                  href={`/roadmaps?new=goal&job=${job.id}`}
+                >
+                  <Icon name="goal" size={15} />
+                  Create study goal
+                </Link>
+              )}
+              <button className="text-button" onClick={() => setReview(true)}>
+                <Icon name="edit" size={17} />
+                Review requirements
+              </button>
+            </div>
           </div>
           <Tabs
             items={["Requirements", "Preparation plan", "Job description"]}

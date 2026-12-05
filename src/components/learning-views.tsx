@@ -492,6 +492,14 @@ export function ModulePage({ module: m }: { module: ModuleView }) {
         <button className="secondary" onClick={() => setDialog("edit")}>
           Edit module
         </button>
+        {!!m.fresh && !m.archived && (
+          <Link
+            className="button secondary"
+            href={`/roadmaps?new=goal&module=${m.id}`}
+          >
+            Set learning goal
+          </Link>
+        )}
         <button
           disabled={busy || !plan || !m.fresh || !!m.archived}
           onClick={() =>

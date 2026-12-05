@@ -242,6 +242,19 @@ export const expansionOperations = [
     .strict(),
   z
     .object({
+      op: z.literal("roadmap.generate"),
+      goalId: uuid,
+      provider: z.enum(["codex", "claude", "antigravity"]).optional(),
+      anchor: z.enum(["project", "job", "skill", "custom"]).optional(),
+      moduleIds: z.array(uuid).max(10).optional(),
+      jobId: uuid.nullable().optional(),
+      skills: z.array(skillName).max(10).optional(),
+      paceMinutes: z.number().int().min(10).max(480).optional(),
+      horizon: z.enum(["1_week", "2_weeks", "1_month", "flexible"]).optional(),
+    })
+    .strict(),
+  z
+    .object({
       op: z.literal("roadmap.adopt"),
       roadmapId: uuid,
       versionId: uuid,

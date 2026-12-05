@@ -857,13 +857,26 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
     "Interview",
   ]);
   await page.getByRole("button", { name: "Add goal", exact: true }).click();
-  await page
+  const goalDialog = page.getByRole("dialog", {
+    name: "Add a goal",
+    exact: true,
+  });
+  await expect(goalDialog).toBeVisible();
+  await goalDialog
+    .getByRole("button", { name: /Custom learning goal/i })
+    .click();
+  await goalDialog
     .getByLabel("Goal title", { exact: true })
     .fill("Synthetic basic Python");
-  await page
+  await goalDialog
     .getByLabel("Concrete outcome")
     .fill("Explain basic Python functions independently.");
-  await page.getByRole("button", { name: "Save goal", exact: true }).click();
+  await goalDialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await goalDialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await goalDialog
+    .getByLabel(/Save goal only \(empty draft\)/i)
+    .check();
+  await goalDialog.getByRole("button", { name: "Save goal", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Synthetic basic Python", exact: true }),
   ).toBeVisible();
@@ -2784,21 +2797,52 @@ test("Today empty state leads directly to goal creation with compact tabs", asyn
     await capture(page, `test-results/today-goal-empty-${width}.png`);
   }
   await page.getByRole("link", { name: "Create a goal", exact: true }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Add a goal", exact: true }),
-  ).toBeVisible();
-  await page
+  const dialog = page.getByRole("dialog", { name: "Add a goal", exact: true });
+  await expect(dialog).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole("button", { name: /Close a skill gap/i }).click();
+  await dialog.getByLabel("Add skill", { exact: true }).fill("queues");
+  await dialog.getByRole("button", { name: "Add skill", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(dialog.getByLabel("Goal title", { exact: true })).toHaveValue(
+    /queues/i,
+  );
+  await dialog
     .getByLabel("Goal title", { exact: true })
     .fill("Learn dependable queues");
-  await page
+  await dialog
     .getByLabel("Concrete outcome")
     .fill("Explain retry safety and duplicate delivery.");
+  await dialog
+    .getByRole("button", { name: "+ Identify edge cases", exact: true })
+    .click();
+  await expect(dialog.getByLabel("Concrete outcome")).toHaveValue(
+    /failure modes/i,
+  );
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "60 min", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(
+    dialog.getByLabel("Starter task 1 title", { exact: true }),
+  ).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({ width: 1280, height: 890 });
+  await expectNoHorizontalOverflow(page);
   await page.unroute("**/api/state");
-  await page.getByRole("button", { name: "Save goal", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Create goal & starter proposal", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Learn dependable queues", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("New roadmap title")).toHaveCount(0);
+  await expect(page.getByText("Revision 1: proposed")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Adopt revision 1", exact: true })
+    .click();
+  await expect(
+    page.getByText("0 / 3 required tasks complete", { exact: false }),
+  ).toBeVisible();
 });
 
 test("unfamiliar module topics require review and stay ungraded without invented resources", async ({
@@ -3146,4 +3190,107 @@ test("uploaded résumé aliases and technology logos appear in Skills and Quiz",
   });
   await expect(generic).toBeVisible();
   await expect(generic.locator("img")).toHaveCount(0);
+});
+
+test("skill deep link prefills guided goal wizard at Outcome step and Edit goal stays compact", async ({
+  page,
+}) => {
+  await openPreparedWorkspace(page);
+  const state = await (
+    await page.request.get(`${connection.origin}/api/state`)
+  ).json();
+  if (
+    !state.profileSkills.some((sk: { name: string }) => sk.name === "python")
+  ) {
+    const src = await (
+      await page.request.post(`${connection.origin}/api/action`, {
+        headers: { origin: connection.origin },
+        data: {
+          op: "source.import",
+          kind: "manual",
+          name: "Python notes",
+          identity: "",
+          content: "Python basics",
+        },
+      })
+    ).json();
+    await page.request.post(`${connection.origin}/api/action`, {
+      headers: { origin: connection.origin },
+      data: {
+        op: "source.review",
+        sourceId: src.id,
+        revision: 0,
+        included: true,
+        claims: [
+          {
+            skill: "Python",
+            start: 0,
+            end: 6,
+            stance: "claimed",
+            note: "",
+          },
+        ],
+      },
+    });
+  }
+  await page.goto(`${connection.origin}/skills/python`);
+  await expect(
+    page.getByRole("heading", { name: "Python", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Plan goal", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a goal", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Skills: Python/i)).toBeVisible();
+  await expect(dialog.getByLabel("Goal title", { exact: true })).toHaveValue(
+    /Python/i,
+  );
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Create goal & starter proposal", exact: true })
+    .click();
+  await expect(page.getByText("Revision 1: proposed")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Adopt revision 1", exact: true })
+    .click();
+  await expect(
+    page.getByRole("navigation", { name: "Pathway map" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Pathway map" })
+      .locator('[data-slot="rail-toc-plane"]'),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "All goals", exact: true }).click();
+  const goalMap = page.getByRole("navigation", { name: "Goal map" });
+  await expect(goalMap).toBeVisible();
+  await expect(
+    goalMap.locator('[data-slot="rail-toc-plane"]'),
+  ).toBeVisible();
+  await expect(page.locator('[aria-label="Goals summary"]')).toHaveCount(0);
+  await goalMap
+    .getByRole("button", { name: /Build working fluency in Python/ })
+    .click();
+  await expect(
+    goalMap.getByRole("button", { name: /Build working fluency in Python/ }),
+  ).toHaveAttribute("aria-current", "location");
+  await page
+    .locator(".learning-card", { hasText: "Build working fluency in Python" })
+    .getByRole("button", { name: "Edit goal" })
+    .click();
+  const editDialog = page.getByRole("dialog", {
+    name: "Edit goal",
+    exact: true,
+  });
+  await expect(editDialog).toBeVisible();
+  await expect(editDialog.getByLabel("Goal creation steps")).toHaveCount(0);
+  await editDialog
+    .getByLabel("Goal title", { exact: true })
+    .fill("Refined Python mastery");
+  await editDialog
+    .getByRole("button", { name: "Save goal", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Refined Python mastery", exact: true }),
+  ).toBeVisible();
 });

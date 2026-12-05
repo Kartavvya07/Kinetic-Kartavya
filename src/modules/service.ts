@@ -302,6 +302,7 @@ export class LearningService {
         "goal.save",
         "roadmap.create",
         "roadmap.propose",
+        "roadmap.generate",
         "roadmap.adopt",
         "roadmap.status",
         "task.update",

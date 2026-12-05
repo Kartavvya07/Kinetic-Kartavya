@@ -2793,6 +2793,8 @@ main > .error {
   display: flex;
   gap: 7px;
   align-items: center;
+}
+.learning-card-footer a:not(.button) {
   color: #d0cced;
 }
 .practice-invite {
@@ -6168,4 +6170,869 @@ main .quiz-options .quiz-option:has(:checked) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* Guided Goal Creation Wizard */
+.goal-wizard-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 20px;
+  flex-wrap: wrap;
+}
+.goal-wizard-step-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.goal-wizard-step-group i {
+  width: 24px;
+  height: 1px;
+  background: var(--line);
+}
+.goal-wizard-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.goal-wizard-step:hover:not(:disabled) {
+  background: var(--raised);
+  border-color: var(--quiet);
+  color: var(--ink);
+}
+.goal-wizard-step.selected {
+  background: #2d293e;
+  border-color: #625d8c;
+  color: var(--ink);
+}
+.goal-wizard-step > span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #2a2a32;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.goal-wizard-step.selected > span {
+  background: var(--sage);
+  color: #141418;
+  font-weight: 700;
+}
+.goal-wizard-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.goal-wizard-body > p.muted {
+  margin: 0;
+}
+.goal-wizard-anchors {
+  margin-top: 4px;
+  gap: 10px;
+}
+.goal-wizard-anchors .choice {
+  min-height: 66px;
+  padding: 13px 16px;
+  gap: 16px;
+}
+.goal-wizard-anchors .choice strong {
+  font-size: 15px;
+}
+.goal-wizard-choice-active {
+  background: #262336 !important;
+  border-color: var(--sage) !important;
+}
+.goal-wizard-subpicker {
+  margin: 4px 0 0;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.goal-wizard-subpicker h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.goal-wizard-empty-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.goal-wizard-empty-inline p {
+  margin: 0;
+}
+.goal-wizard-empty-inline a {
+  color: var(--sage);
+  text-decoration: underline;
+  margin-left: 0 !important;
+}
+.goal-wizard-check-list {
+  display: grid;
+  gap: 8px;
+  max-height: 210px;
+  overflow: auto;
+}
+.goal-wizard-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141418;
+  cursor: pointer;
+  font-weight: 450;
+}
+.goal-wizard-check:hover,
+.goal-wizard-check.selected {
+  background: #252330;
+  border-color: #7c77b8;
+}
+.goal-wizard-check input {
+  margin-top: 3px;
+}
+.goal-wizard-check > span {
+  min-width: 0;
+}
+.goal-wizard-check strong {
+  display: block;
+  font-size: 14px;
+}
+.goal-wizard-skill-add {
+  align-items: stretch;
+}
+.goal-wizard-skill-add input {
+  flex: 1;
+  min-width: 0;
+}
+.goal-wizard-skill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 200px;
+  overflow: auto;
+}
+.goal-wizard-skill-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141418;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+.goal-wizard-skill-pill:hover,
+.goal-wizard-skill-pill.selected {
+  background: #282538;
+  border-color: var(--sage);
+}
+.goal-wizard-skill-pill input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}
+.goal-wizard-skill-pill small {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.goal-wizard-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141418;
+  font-size: 13px;
+}
+.goal-wizard-context-bar .text-button {
+  min-height: 28px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+.goal-wizard-chips,
+.goal-wizard-criteria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.goal-wizard-chip {
+  min-height: 30px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--raised);
+  border-color: #3d3d47;
+  color: var(--ink);
+}
+.goal-wizard-chip:hover {
+  background: #2d2a3d;
+  border-color: var(--sage);
+  color: var(--ink);
+}
+.goal-wizard-label {
+  display: block;
+  font-weight: 550;
+  margin-bottom: 9px;
+}
+.goal-wizard-depth .goal-wizard-depth-card {
+  align-items: flex-start;
+  padding: 12px 14px;
+}
+.goal-wizard-depth .goal-wizard-depth-card strong {
+  display: block;
+  font-size: 14px;
+}
+.goal-wizard-depth .goal-wizard-depth-card small {
+  margin-top: 2px;
+}
+.goal-wizard-pace-row {
+  gap: 16px;
+}
+.goal-wizard-pace-row .field {
+  margin: 0;
+}
+.goal-wizard-pace-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.goal-wizard-pill {
+  min-height: 38px;
+  padding: 7px 14px;
+  background: #141418;
+  border: 1px solid #414149;
+  color: var(--ink);
+  font-weight: 500;
+}
+.goal-wizard-pill:hover {
+  background: var(--raised);
+  border-color: var(--quiet);
+  color: var(--ink);
+}
+.goal-wizard-pill.selected {
+  background: #2d293e;
+  border-color: var(--sage);
+  color: var(--ink);
+}
+.goal-wizard-evidence {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #1c1b24;
+  border: 1px solid #3c3952;
+  color: var(--muted);
+  font-size: 13px;
+}
+.goal-wizard-evidence svg {
+  color: var(--sage);
+  margin-top: 2px;
+}
+.goal-wizard-summary {
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141418;
+}
+.goal-wizard-summary strong {
+  display: block;
+  font-size: 15px;
+}
+.goal-wizard-mode-list {
+  display: grid;
+  gap: 10px;
+}
+.goal-wizard-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.goal-wizard-mode-card:hover:not(.disabled),
+.goal-wizard-mode-card.selected {
+  background: #252333;
+  border-color: var(--sage);
+}
+.goal-wizard-mode-card.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.goal-wizard-mode-card input {
+  margin-top: 3px;
+}
+.goal-wizard-mode-card strong {
+  display: block;
+  font-size: 14px;
+}
+.goal-wizard-preview {
+  margin: 0;
+  padding: 15px;
+  display: grid;
+  gap: 12px;
+}
+.goal-wizard-preview h3 {
+  margin: 0;
+}
+.goal-wizard-preview-list {
+  display: grid;
+  gap: 8px;
+}
+.goal-wizard-preview-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.5fr) minmax(90px, 0.7fr) 74px auto;
+  align-items: center;
+  gap: 8px;
+}
+.goal-wizard-preview-row input {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.goal-wizard-recovery {
+  margin-top: 10px;
+}
+.goal-proposal-banner h2 {
+  margin-bottom: 6px;
+}
+@media (max-width: 650px) {
+  .goal-wizard-step-group i {
+    display: none;
+  }
+  .goal-wizard-preview-row {
+    grid-template-columns: minmax(0, 1fr) 72px auto;
+  }
+  .goal-wizard-preview-row .badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .goal-wizard-preview-row input:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Redesigned Goals page centered around the animated RailToc waypoint map. */
+.goals-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  gap: 36px;
+  align-items: start;
+}
+.goals-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.goals-section {
+  min-width: 0;
+}
+.goals-telemetry {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  margin-bottom: 22px;
+  overflow: hidden;
+}
+.goals-stat {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.goals-stat + .goals-stat {
+  border-left: 1px solid var(--line);
+}
+.goals-stat-label {
+  font-size: 12px;
+  color: var(--quiet);
+  font-weight: 500;
+}
+.goals-stat-value {
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.goals-stat-note {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.goals-launch-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+.goals-launch-steps span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 4px 11px;
+}
+.goals-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.goals-lane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.goals-lane-header {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.goals-lane-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.goals-lane-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.goals-lane-header p {
+  margin: 0;
+  font-size: 13px;
+}
+.goals-lane-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--quiet);
+  flex-shrink: 0;
+}
+.goals-lane-dot.is-active {
+  background: var(--sage);
+}
+.goals-lane-dot.is-draft {
+  background: #e2b86b;
+}
+.goals-lane-dot.is-completed {
+  background: #8fd4a4;
+}
+.goals-lane-count {
+  font-size: 12px;
+  color: var(--quiet);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.learning-grid.roadmap-gallery.goals-journey-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+}
+.roadmap-gallery.goals-journey-list .learning-card.goal-journey-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 20px;
+  align-items: stretch;
+  height: auto;
+  max-width: none;
+  padding: 20px;
+}
+.goal-journey-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.goal-journey-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.goal-waypoint-index {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.goal-journey-meta .badge.is-accent {
+  border-color: rgba(170, 166, 255, 0.45);
+  color: #dcd9ff;
+  background: rgba(170, 166, 255, 0.12);
+}
+.goal-journey-body h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.goal-journey-body > p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.goal-milestone-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.goal-milestone-prefix {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--quiet);
+  font-weight: 600;
+}
+.goal-milestone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 9px;
+  max-width: 100%;
+}
+.goal-milestone-chip.is-done {
+  border-color: rgba(170, 166, 255, 0.4);
+  color: var(--ink);
+}
+.goal-milestone-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--quiet);
+  flex-shrink: 0;
+}
+.goal-milestone-chip.is-done .goal-milestone-dot {
+  background: var(--sage);
+  border-color: var(--sage);
+}
+.goal-milestone-count {
+  font-size: 11px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+.goal-milestone-more {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.goal-journey-aside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.goal-journey-readiness {
+  font-size: 12px;
+}
+.goal-journey-aside .learning-card-footer {
+  margin-top: auto;
+  padding-top: 0;
+  border-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.goal-journey-aside .learning-card-footer .button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.goals-next-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.goals-next-cta h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.goals-next-cta p {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 13px;
+}
+.goals-rail-aside {
+  position: sticky;
+  top: 28px;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.goals-rail-actions {
+  display: flex;
+  align-items: center;
+}
+.goals-rail-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 18px 16px;
+  display: grid;
+  gap: 14px;
+}
+.goals-rail-caption {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+.roadmap-milestone-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.roadmap-milestone-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.roadmap-milestone-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.roadmap-milestone-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* RailToc waypoint navigator */
+.rail-toc {
+  --rail: #aaa6ff;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.rail-toc-title {
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.rail-toc-title-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--sage);
+}
+.rail-toc-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rail-toc-svg {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.rail-toc-track {
+  stroke: rgba(237, 237, 240, 0.24);
+}
+.rail-toc-fill {
+  stroke: var(--rail);
+}
+.rail-toc-node {
+  fill: transparent;
+  stroke: rgba(237, 237, 240, 0.34);
+  transition:
+    fill 200ms ease,
+    stroke 200ms ease;
+}
+.rail-toc-node.is-covered {
+  fill: var(--rail);
+  stroke: var(--rail);
+}
+.rail-toc-plane {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  transform-origin: center center;
+  color: var(--ink);
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.55));
+}
+.rail-toc-plane-svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+.rail-toc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px 5px 19px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.35;
+  text-align: left;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.rail-toc-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+}
+.rail-toc-item.is-active {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rail-toc-item.is-nested {
+  font-size: 12.5px;
+}
+.rail-toc-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-toc-item-meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+.rail-toc-item-meta.is-review {
+  color: #dcd9ff;
+}
+.rail-toc-item-meta.is-active {
+  color: var(--sage);
+}
+
+@media (max-width: 1100px) {
+  .goals-shell {
+    grid-template-columns: minmax(0, 1fr) 232px;
+    gap: 24px;
+  }
+  .roadmap-gallery.goals-journey-list .learning-card.goal-journey-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .goal-journey-aside {
+    padding-left: 0;
+    padding-top: 14px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 900px) {
+  .goals-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .goals-rail-aside {
+    position: static;
+    order: -1;
+  }
+  .goals-telemetry {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .goals-stat:nth-child(3) {
+    border-left: 0;
+  }
+  .goals-stat:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 520px) {
+  .goals-telemetry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .goals-stat + .goals-stat {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-toc-node,
+  .rail-toc-item {
+    transition: none;
+  }
 }
