@@ -1,0 +1,13 @@
+Jordan Lee | jordan.demo@example.test
+Aspiring Full-Stack Developer
+
+PROJECT EXPERIENCE
+TaskBoard Demo — Built a React and TypeScript task board with reusable components and form validation.
+Implemented a Node.js API for task creation, update, and filtering; persisted task data in SQLite.
+Used Git branches and pull requests for small changes. Wrote unit tests for validation and service logic.
+
+SKILLS
+JavaScript, TypeScript, React, Node.js, REST APIs, SQLite, SQL, Git, HTML, CSS, Python, unit testing.
+
+EDUCATION
+B.E. Computer Science — Example Institute (Synthetic Demo)

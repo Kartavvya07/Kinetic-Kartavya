@@ -30,7 +30,8 @@
     "desktop:picker-smoke": "tsx scripts/desktop-picker-smoke.ts",
     "conversation:smoke": "tsx scripts/conversation-smoke.ts",
     "practice:smoke": "tsx scripts/practice-smoke.ts",
-    "resource:smoke": "tsx scripts/resource-smoke.ts"
+    "resource:smoke": "tsx scripts/resource-smoke.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

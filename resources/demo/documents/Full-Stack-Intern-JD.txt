@@ -1,0 +1,11 @@
+Junior Full-Stack Developer Intern (Demo)
+Responsibilities:
+Build accessible React and TypeScript forms with clear client validation.
+Design Node.js REST API endpoints with schema validation and SQLite transactions.
+Write Python automation scripts and unit tests for service boundaries.
+
+Requirements:
+TypeScript and React component state management
+Node.js REST API design and error handling
+SQLite queries and transactional writes
+Python fundamentals and unit testing

@@ -40,7 +40,7 @@ pnpm dev:browser
 
 This starts the local app at **http://localhost:3000**, opens it in Orca’s embedded browser, and reloads UI changes as you edit. You can open or bookmark the same plain URL in any browser without running a connection command. It keeps development data separate from desktop/production data. Keep the terminal running; stop with Ctrl+C.
 
-For manual startup, run `pnpm dev` and open http://localhost:3000 directly. `PORT=3100 pnpm dev` selects another stable port. Production desktop access keeps its launcher session: `pnpm build`, then `pnpm start` and `pnpm open`. Data is stored outside the repository; `KYNETIC_DATA_DIR` selects a separate workspace.
+For manual startup, run `pnpm dev` and open http://localhost:3000 directly. `PORT=3100 pnpm dev` selects another stable port. To populate a fresh local workspace with synthetic demo data (goals, sample project, documents, skills, job review, quiz, and interview) before launching, run `pnpm seed:demo --dev` (or `pnpm seed:demo` for the default/desktop workspace; add `--reset` to replace existing demo data). Production desktop access keeps its launcher session: `pnpm build`, then `pnpm start` and `pnpm open`. Data is stored outside the repository; `KYNETIC_DATA_DIR` selects a separate workspace.
 
 For the tested Linux x64 desktop directory bundle: `pnpm build && pnpm package`, then launch `release/Kynetic-linux-x64/Kynetic`. The package includes its Node runtime.
 
