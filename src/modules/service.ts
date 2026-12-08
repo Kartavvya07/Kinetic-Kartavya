@@ -5,6 +5,7 @@ import { Resources } from "./resources";
 import { Sources } from "./sources";
 import { Documents } from "./documents";
 import { Planner } from "./planner";
+import { goalStarterTasks } from "./goal-starter";
 import { questions, catalogReview } from "../../resources/catalog";
 import { Topics } from "./topics";
 import { Store, id, now, json } from "../server/db";
@@ -341,24 +342,57 @@ export class LearningService {
       return this.conversations.perform(input);
     const s = this.store;
     switch (input.op) {
-      case "setup":
+      case "setup": {
+        const existing = () => {
+          const row = s.one<{ value: string }>(
+            "SELECT value FROM meta WHERE key='preferences'",
+          );
+          return row && json<{ initialRoadmapId?: string }>(row.value);
+        };
+        const preferences = existing();
+        if (preferences)
+          return { ok: true, roadmapId: preferences.initialRoadmapId };
         if (input.initialSource)
           await this.sources.perform({
             op: "source.import",
             ...input.initialSource,
             identity: "",
           });
-        if (input.initialGoal)
-          await this.planner.perform({ op: "goal.save", ...input.initialGoal });
-        s.run(
-          "INSERT OR REPLACE INTO meta VALUES (?,?)",
-          "preferences",
-          JSON.stringify({
-            name: input.name,
-            defaultAgent: input.defaultAgent,
-          }),
-        );
-        return { ok: true };
+        return s.transaction(() => {
+          const completed = existing();
+          if (completed)
+            return { ok: true, roadmapId: completed.initialRoadmapId };
+          const goal = input.initialGoal;
+          const roadmapId = goal && this.planner.saveGoal(goal).roadmapId;
+          if (goal && roadmapId && goal.startingPoint !== undefined) {
+            const project = goal.projectId && this.must(
+              s.one<Project>("SELECT * FROM projects WHERE id=?", goal.projectId),
+            );
+            const projectName = project ? project.name : undefined;
+            this.planner.propose({
+              roadmapId,
+              revision: 0,
+              tasks: goalStarterTasks({ ...goal, projectName, paceMinutes: 45 }),
+              rationale: [
+                "First-launch starter plan based on your goal.",
+                goal.startingPoint && `Self-reported starting point: ${goal.startingPoint}`,
+                goal.learningGap && `Requested practice: ${goal.learningGap}`,
+                projectName && `Selected project: ${projectName}`,
+              ].filter(Boolean).join("\n"),
+            });
+          }
+          s.run(
+            "INSERT INTO meta VALUES (?,?)",
+            "preferences",
+            JSON.stringify({
+              name: input.name,
+              defaultAgent: input.defaultAgent,
+              initialRoadmapId: roadmapId,
+            }),
+          );
+          return { ok: true, roadmapId };
+        });
+      }
       case "project.add": {
         const root = await projectRoot(input.root);
         return s.transaction(() => {

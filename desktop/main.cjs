@@ -89,7 +89,10 @@ app.on("before-quit", (event) => {
   app.isQuitting = true;
   if (worker) {
     worker.once("exit", () => app.exit(0));
-    worker.kill();
-    setTimeout(() => app.exit(1), 5000).unref();
+    worker.postMessage({ type: "shutdown" });
+    setTimeout(() => {
+      worker.kill();
+      app.exit(1);
+    }, 10000).unref();
   } else app.exit(0);
 });

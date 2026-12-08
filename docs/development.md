@@ -2,7 +2,7 @@
 
 Implementation resumed 2026-11-14: [release-validation.md](release-validation.md) records the reproducible-baseline/topic slice and actual current qualification boundaries. `pnpm verify` builds first (generating Next types), then runs typecheck, lint, service tests and production-browser checks. `pnpm test:assessment` runs the bounded Python semantic regression harness, not conceptual-grading calibration. The root pnpm lockfile is canonical; the competing Bun lockfile is removed. `.gitlab-ci.yml` adds automatic application checks and a separate manual Linux desktop job requiring the documented sandbox-capable runner. Its remote execution is not yet verified.
 
-`pnpm package` currently produces an **engineering-only, unlicensed directory bundle** for isolated local checks. It is not an authorized tester/customer distribution until commercial enforcement, real service configuration and the mandatory launch gates are implemented and verified. The packaged picker check now follows the current three-step setup.
+`pnpm package` currently produces an **portable x64 preview** for the build host (Windows ZIP or Linux tar.gz), plus an unpacked directory for local checks. It is not an authorized tester/customer distribution until commercial enforcement, real service configuration and the mandatory launch gates are implemented and verified. The packaged picker smoke uses **Skip setup** before checking the project folder picker.
 
 ## Current repository state
 
@@ -26,7 +26,7 @@ Use Node 22.16+ and pnpm 10.33.0. The build was checked with Node 25.8.2. There 
 | `pnpm db:migrate`                                  | Apply reviewed initial SQLite schema to selected data directory                                                    |
 | `pnpm agent:smoke`                                 | Explicit real Codex synthetic call (uses configured native authentication/provider access)                         |
 | `pnpm agent:smoke --provider claude`               | Explicit Claude synthetic call; currently fails/unavailable on this machine                                        |
-| `pnpm package`                                     | Build Linux x64 Electron directory bundle from existing production build and locked production dependencies        |
+| `pnpm package`                                     | Build a native Windows or Linux x64 Electron directory bundle and portable archive from the production build        |
 | `pnpm desktop:picker-smoke`                        | Exercise packaged folder selection IPC with a stubbed OS dialog and synthetic project; preserve renderer isolation |
 | `pnpm desktop:smoke`                               | Launch package with temporary synthetic data; check renderer isolation, SQLite and shutdown                        |
 | `pnpm desktop`                                     | Launch the production build through Electron from the checkout                                                     |
@@ -203,3 +203,5 @@ Validation: production build, typecheck, lint and 53 service tests passed. Eleve
 
 
 Today/Documents controls follow-up (2026-11-11): no migration or backend contract changed. The UI removes manual resource discovery and limits Documents collection rows to user-provided sources. Task surfaces open details; List/Kanban/Eisenhower expose only their relevant completion/status/priority controls. The browser workflow also checks priority preservation across a List detail save and the two resulting history events. Production build/typecheck/lint passed; eleven full-suite workflows passed and the corrected Today history assertion passed its focused production rerun. Visual inspectors passed both pages at three widths. No additional provider, service or packaging checks were run.
+
+See [desktop downloads](../website/README.md) for archive filenames, checksums, and the separate static site.

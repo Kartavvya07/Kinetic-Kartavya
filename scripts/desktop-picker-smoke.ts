@@ -16,7 +16,7 @@ try {
   };
   delete env.ELECTRON_RUN_AS_NODE;
   application = await _electron.launch({
-    executablePath: join(process.cwd(), "release/Kynetic-linux-x64/Kynetic"),
+    executablePath: join(process.cwd(), process.platform === "win32" ? "release/Kynetic-win32-x64/Kynetic.exe" : "release/Kynetic-linux-x64/Kynetic"),
     env: Object.fromEntries(
       Object.entries(env).filter(
         (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -33,17 +33,9 @@ try {
   }, project);
   const page = await application.firstWindow();
   await expect(
-    page.getByRole("heading", {
-      name: "Your learning, on this device",
-      exact: true,
-    }),
+    page.getByRole("heading", { name: "Set your first learning goal" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Start with your experience" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Finish setup", exact: true }).click();
+  await page.getByRole("button", { name: "Skip setup", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Projects", exact: true }),
   ).toBeVisible();

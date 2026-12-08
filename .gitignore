@@ -11,3 +11,6 @@ test-results/
 *.sqlite*
 *.db*
 .env*
+
+/website/files/
+/website/.vercel/

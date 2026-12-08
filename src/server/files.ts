@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { realpath, open, stat } from "node:fs/promises";
-import { relative, resolve, isAbsolute } from "node:path";
+import { relative, resolve, isAbsolute, sep } from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import type { FileSnapshot } from "../modules/types";
@@ -20,7 +20,7 @@ export const requireValue = (
 };
 export function inside(root: string, path: string) {
   const rel = relative(root, path);
-  return !!rel && !isAbsolute(rel) && rel !== ".." && !rel.startsWith("../");
+  return !!rel && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
 }
 const excluded =
   /(^|\/)(\.git|node_modules|vendor|dist|build|\.next|\.env[^/]*|\.ssh|\.aws|credentials[^/]*|secrets?[^/]*)(\/|$)|\.(pem|key|p12|sqlite|db|log)$/i;
@@ -76,7 +76,7 @@ export async function capture(
         "A selected file is unavailable. Select files and refresh again.",
       );
     }
-    if (!inside(root, resolved) || excluded.test(relative(root, resolved)))
+    if (!inside(root, resolved) || excluded.test(relative(root, resolved).split(sep).join("/")))
       throw new DomainError(
         "Symlink escapes or excluded files are not allowed.",
       );

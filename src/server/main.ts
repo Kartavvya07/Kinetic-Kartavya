@@ -80,6 +80,9 @@ async function main() {
     store.close();
     process.exit(0);
   }
+  parent?.on("message", ({ data }) => {
+    if (data.type === "shutdown") void close();
+  });
   process.on("SIGTERM", () => void close());
   process.on("SIGINT", () => void close());
   process.on("disconnect", () => void close());

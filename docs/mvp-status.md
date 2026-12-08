@@ -1,3 +1,9 @@
+## Goal-first onboarding
+
+New local workspaces use guided setup with a goal and success criterion, an optional self-reported starting point and practice gap, and optional sources. The final step reuses project import and document upload and supports GitHub/GitLab clone URLs and LinkedIn profile/export text. Provider account authorization and sync remain unavailable. Setup opens an offline starter proposal for review and adoption. The learner can optionally reference a selected project in the draft exercise. Setup preserves existing workspaces and can be skipped.
+
+The production build, ESLint and all three focused Chrome workflows passed. The service run passed 31 of 32 checks, including setup rollback and repeat-save coverage. The existing Git safe-checkout fixture failed on Windows during cloning.
+
 ## Implementation started — 2026-11-14
 
 The explicit request to execute `implementation-prompt.md` resumes implementation. The first checkpoint adds canonical pnpm/GitLab checks, current desktop onboarding smokes and extensible reviewed module topics with immutable definitions, prerequisite validation, larger issued checks, history/JD/MCP compatibility and honest ungraded/missing-resource states. Skills displays custom topic names and retains a module-check path. Legacy IDs, questions, attempts and user documentation edits are preserved; no destructive database migration was needed.

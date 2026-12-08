@@ -8,6 +8,7 @@ import { TechnologyLogo } from "./technology-logo";
 import { Icon, Modal, parse, request, useWorkspace, type State } from "./ui";
 import { canonicalSkill, technologySkill } from "../modules/technology-skills";
 import type { RoadmapTask } from "../modules/expansion-contracts";
+import { clip, goalStarterTasks } from "../modules/goal-starter";
 import type { PlanTopic, Requirement } from "../modules/types";
 
 export type GoalAnchor = "project" | "job" | "skill" | "custom";
@@ -68,11 +69,6 @@ const outcomeCriteria = [
     clause: "Complete an unassisted explanation or understanding check.",
   },
 ];
-
-function clip(value: string, max: number) {
-  const trimmed = value.trim();
-  return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1).trim()}…`;
-}
 
 function inferModuleSkill(
   module: ModuleView,
@@ -451,30 +447,67 @@ function buildStarterTasks(params: {
     return tasks;
   }
 
-  const fallbackSkill =
-    selectedSkills[0] || clip(title || "core concepts", 80);
-  const shortTitle = clip(title || "your goal", 90);
-  pushTask(
-    `Clarify core concepts and vocabulary for ${shortTitle}`,
-    fallbackSkill,
-    "Foundations",
-    paceMinutes,
+  return goalStarterTasks({ title, depth, paceMinutes, skill: selectedSkills[0] });
+}
+
+export function GoalOutcomeFields({
+  title,
+  outcome,
+  onTitle,
+  onOutcome,
+  onCriterion,
+  onboarding = false,
+}: {
+  title: string;
+  outcome: string;
+  onTitle: (value: string) => void;
+  onOutcome: (value: string) => void;
+  onCriterion?: (clause: string) => void;
+  onboarding?: boolean;
+}) {
+  return (
+    <>
+      <label>
+        {onboarding ? "What do you want to achieve?" : "Goal title"}
+        <input
+          name="title"
+          required
+          maxLength={150}
+          value={title}
+          onChange={(e) => onTitle(e.target.value)}
+          placeholder="e.g. Build a reliable background job"
+        />
+      </label>
+      <label>
+        {onboarding ? "What would success look like?" : "Concrete outcome"}
+        <textarea
+          name="outcome"
+          required
+          maxLength={3000}
+          value={outcome}
+          onChange={(e) => onOutcome(e.target.value)}
+          placeholder="e.g. Explain what retries should do and show how I tested them"
+        />
+      </label>
+      {onCriterion && (
+        <div className="goal-wizard-criteria">
+          <span className="muted">Add verifiable criteria</span>
+          <div className="row">
+            {outcomeCriteria.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                className="goal-wizard-chip"
+                onClick={() => onCriterion(item.clause)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
-  pushTask(
-    depth === "advanced"
-      ? `Investigate failure modes and tradeoffs in ${shortTitle}`
-      : `Work through a concrete practical exercise for ${shortTitle}`,
-    fallbackSkill,
-    "Applied practice",
-    paceMinutes,
-  );
-  pushTask(
-    `Explain ${shortTitle} end-to-end without notes`,
-    fallbackSkill,
-    "Verification",
-    Math.max(20, Math.round(paceMinutes * 0.65)),
-  );
-  return tasks;
 }
 
 export function GoalWizardModal({
@@ -1292,51 +1325,19 @@ export function GoalWizardModal({
             ))}
           </div>
 
-          <label>
-            Goal title
-            <input
-              name="title"
-              required
-              maxLength={150}
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                setDirtyTitle(true);
-              }}
-              placeholder="e.g. Build reliable background jobs…"
-            />
-          </label>
-
-          <label>
-            Concrete outcome
-            <textarea
-              name="outcome"
-              required
-              maxLength={3000}
-              value={outcome}
-              onChange={(e) => {
-                setOutcome(e.target.value);
-                setDirtyOutcome(true);
-              }}
-              placeholder="What will you be able to do and explain?…"
-            />
-          </label>
-
-          <div className="goal-wizard-criteria">
-            <span className="muted">Add verifiable criteria:</span>
-            <div className="row">
-              {outcomeCriteria.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  className="goal-wizard-chip"
-                  onClick={() => appendCriterion(item.clause)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <GoalOutcomeFields
+            title={title}
+            outcome={outcome}
+            onTitle={(value) => {
+              setTitle(value);
+              setDirtyTitle(true);
+            }}
+            onOutcome={(value) => {
+              setOutcome(value);
+              setDirtyOutcome(true);
+            }}
+            onCriterion={appendCriterion}
+          />
 
           <p className="goal-wizard-evidence">
             <Icon name="info" size={15} />

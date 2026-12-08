@@ -12,9 +12,9 @@ try {
   };
   delete env.ELECTRON_RUN_AS_NODE;
   const output = await boundedProcess(
-    join(process.cwd(), "release/Kynetic-linux-x64/Kynetic"),
-    [],
-    { cwd: process.cwd(), env, timeout: 25000, limit: 256000 },
+    join(process.cwd(), process.platform === "win32" ? "release/Kynetic-win32-x64/Kynetic.exe" : "release/Kynetic-linux-x64/Kynetic"),
+    [`--user-data-dir=${join(directory, "electron-profile")}`],
+    { cwd: process.cwd(), env, timeout: 65000, limit: 256000 },
   );
   const result = JSON.parse(output.trim()) as {
     desktopSmoke?: boolean;
@@ -37,7 +37,7 @@ try {
   } catch {}
   if (metadata) throw new Error("Runtime metadata was not cleaned up.");
   console.log(
-    "Packaged Linux launch, SQLite persistence, renderer isolation and shutdown: passed.",
+    "Packaged desktop launch, SQLite persistence, renderer isolation and shutdown: passed.",
   );
   console.log(
     `Runtime: Node ${result.runtime}; Electron ${result.electron}; ${process.platform} ${process.arch}.`,

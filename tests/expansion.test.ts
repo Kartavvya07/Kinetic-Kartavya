@@ -10,6 +10,49 @@ import {
   pythonItem,
   basicPythonSubtopics,
 } from "../resources/assessment-policy";
+
+test("first-launch setup rolls back invalid context and saves a single reviewable proposal", async () => {
+  const f = fixture();
+  try {
+    const input = {
+      op: "setup" as const,
+      name: "Kynetic",
+      defaultAgent: "none" as const,
+      initialGoal: {
+        title: "Learn reliable queues",
+        outcome: "Demonstrate safe retries",
+        depth: "applied" as const,
+        startingPoint: "I can queue a job",
+        learningGap: "Avoid duplicate sends",
+      },
+    };
+    await assert.rejects(f.service.perform({
+      ...input,
+      initialGoal: { ...input.initialGoal, projectId: randomUUID() },
+    }));
+    assert.equal(f.service.planner.view().roadmaps.length, 0);
+    assert.equal(f.store.one("SELECT value FROM meta WHERE key='preferences'"), undefined);
+
+    const first = await f.service.perform(input) as { roadmapId: string };
+    const retry = await f.service.perform(input);
+    assert.deepEqual(retry, first);
+    assert.equal(f.service.planner.roadmap(first.roadmapId).status, "draft");
+    const versions = f.store.all<{ status: string; tasks: string; rationale: string }>(
+      "SELECT status,tasks,rationale FROM roadmap_versions WHERE roadmap_id=?",
+      first.roadmapId,
+    );
+    assert.equal(versions.length, 1);
+    assert.equal(versions[0].status, "proposed");
+    assert.match(versions[0].rationale, /Self-reported starting point: I can queue a job/);
+    const tasks = JSON.parse(versions[0].tasks) as RoadmapTask[];
+    assert.match(tasks[1].title, /Avoid duplicate sends/);
+    assert.match(tasks[2].title, /Demonstrate safe retries/);
+    assert.deepEqual(tasks[1].prerequisites, [tasks[0].id]);
+  } finally {
+    f.close();
+  }
+});
+
 test("goals create one durable pathway and repeated creation cannot add siblings", async () => {
   const f = fixture();
   try {

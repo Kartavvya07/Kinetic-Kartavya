@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { WorkspaceContext, Icon, request, type State, type Act } from "./ui";
@@ -11,7 +11,8 @@ import { DocumentsPage } from "./document-views";
 import { PracticePage } from "./practice-agent-views";
 import { SkillsPage, SkillDetail } from "./skills-view";
 import { AgentPage } from "./agent-view";
-import { SetupPage, SettingsPage } from "./settings-views";
+import { SettingsPage } from "./settings-views";
+import { SetupPage } from "./setup-page";
 export default function Workspace() {
   const route = usePathname(),
     router = useRouter();
@@ -20,6 +21,7 @@ export default function Workspace() {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [mobile, setMobile] = useState(false);
+  const setupDestination = useRef<string | null>(null);
   const load = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
     const data = await response.json();
@@ -43,7 +45,9 @@ export default function Workspace() {
   useEffect(() => {
     if (!s) return;
     if (!s.preferences && route !== "/setup") router.replace("/setup");
-    else if (s.preferences && route === "/setup") router.replace("/projects");
+    else if (s.preferences && route === "/setup")
+      router.replace(setupDestination.current ?? "/projects");
+    else if (route !== "/setup") setupDestination.current = null;
   }, [s, route, router]);
   const running =
     s?.documents.some((d) => ["queued", "indexing"].includes(d.status)) ||
@@ -77,6 +81,8 @@ export default function Workspace() {
         "project.clone",
       ].includes(operation.op);
       const destination = typeof to === "function" ? to(result) : to;
+      if (operation.op === "setup" && destination)
+        setupDestination.current = destination;
       if (destination && importing) router.push(destination);
       await load();
       if (
@@ -105,7 +111,8 @@ export default function Workspace() {
                   ? "Roadmap adopted. Your tasks are ready."
                   : "Saved.",
       );
-      if (destination && !importing) router.push(destination);
+      if (destination && !importing && operation.op !== "setup")
+        router.push(destination);
       return result;
     } catch (e) {
       setError(

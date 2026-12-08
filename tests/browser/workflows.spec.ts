@@ -75,7 +75,21 @@ async function capture(page: Page, path: string) {
   });
   await page.screenshot({ path, fullPage: true });
 }
+async function waitForBrowserServer() {
+  const file = join(directory, "data/runtime.json");
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error("Production server exited.");
+    if (existsSync(file)) {
+      const runtime = JSON.parse(readFileSync(file, "utf8"));
+      if (runtime.pid === server.pid) return runtime;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Production server did not start.");
+}
 test.beforeAll(async () => {
+  test.setTimeout(60000);
   directory = mkdtempSync(join(tmpdir(), "kynetic-browser-"));
   root = join(directory, "project");
   mkdirSync(root);
@@ -112,17 +126,7 @@ if (process.argv.includes("--version")) {
     },
     stdio: "ignore",
   });
-  for (let i = 0; i < 150; i++) {
-    if (existsSync(join(directory, "data/runtime.json"))) {
-      connection = JSON.parse(
-        readFileSync(join(directory, "data/runtime.json"), "utf8"),
-      );
-      return;
-    }
-    if (server.exitCode !== null) throw new Error("Production server exited.");
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error("Production server did not start.");
+  connection = await waitForBrowserServer();
 });
 test.afterAll(async () => {
   if (server && server.exitCode === null) {
@@ -134,36 +138,28 @@ test.afterAll(async () => {
 test("learning and career flows use the redesigned UI and survive restart", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   await page.goto(`${connection.origin}/connect?key=${connection.key}`);
   await expect(page).toHaveURL(`${connection.origin}/setup`);
-  await expect(
-    page.getByRole("heading", { name: "Your learning, on this device" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("navigation", { name: "Main navigation" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Set your first learning goal" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
   await page.goto(`${connection.origin}/projects`);
   await expect(page).toHaveURL(`${connection.origin}/setup`);
-  await expect(page.getByLabel("Workspace name", { exact: true })).toHaveCount(
-    0,
-  );
-  await capture(page, "test-results/setup-workspace-desktop.png");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Choose a coding agent" }),
-  ).toBeFocused();
-  await expect(page.getByLabel("Workspace name", { exact: true })).toHaveCount(
-    0,
-  );
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: "Your learning, on this device",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Skip setup" })).toBeVisible();
   await capture(page, "test-results/setup-desktop.png");
+
+  await page.getByLabel("What do you want to achieve?").fill("Build reliable background jobs");
+  await page.getByLabel("What would success look like?").fill("Demonstrate that duplicate jobs send one reminder");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Where are you starting?" })).toBeFocused();
+  await page.getByLabel("What can you already do?").fill("Queue jobs and read logs");
+  await page.getByLabel("Where do you need help?").fill("Handle retries safely");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByLabel("What do you want to achieve?")).toHaveValue("Build reliable background jobs");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByLabel("Where do you need help?")).toHaveValue("Handle retries safely");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Add work you already have" })).toBeFocused();
   await page.setViewportSize({ width: 768, height: 1000 });
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/setup-tablet.png");
@@ -171,46 +167,16 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
   await expectNoHorizontalOverflow(page);
   await capture(page, "test-results/setup-mobile.png");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Start with your experience" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: /R?sum?/ }).click();
   await expect(page.getByLabel("Choose document")).toBeAttached();
-  await page.route("**/api/action", async (route) => {
-    if (route.request().postDataJSON().op === "setup") {
-      await route.fulfill({
-        status: 503,
-        json: { error: "Could not save settings. Retry." },
-      });
-    } else await route.continue();
-  });
-  await page.getByRole("button", { name: "Finish setup", exact: true }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText(
-    "Could not save settings. Retry.",
-  );
-  await expect(page).toHaveURL(`${connection.origin}/setup`);
-  await page.unroute("**/api/action");
-  await page.getByRole("button", { name: "Finish setup", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Projects", exact: true }),
-  ).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Projects", exact: true }),
-  ).toBeVisible();
-  await page.goto(`${connection.origin}/setup`);
-  await expect(page).toHaveURL(`${connection.origin}/projects`);
-  await expect(
-    page.getByRole("heading", { name: "Projects", exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Projects", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Add project", exact: true })
-    .first()
-    .click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /GitLab/ }).click();
+  await expect(page.getByLabel("Repository URL")).toHaveAttribute("placeholder", /gitlab.com/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /LinkedIn/ }).click();
+  await expect(page.getByLabel("Profile or export text")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Project / }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await capture(page, "test-results/projects-add-desktop.png");
   await page
@@ -230,9 +196,32 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     .getByLabel("Description (optional)")
     .fill("A collaborative task manager");
   await page.getByRole("button", { name: "Open project", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Taskboard", exact: true }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(`${connection.origin}/setup`);
+  await expect(page.locator(".guided-added").getByText("Taskboard", { exact: true })).toBeVisible();
+  await chooseOption(page.getByRole("combobox", { name: "Use a project in the roadmap (optional)" }), { label: "Taskboard" });
+  await page.route("**/api/action", async (route) => {
+    if (route.request().postDataJSON().op === "setup") {
+      await route.fulfill({
+        status: 503,
+        json: { error: "Could not save settings. Retry." },
+      });
+    } else await route.continue();
+  });
+  await page.getByRole("button", { name: "Review draft roadmap" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Could not save settings. Retry.");
+  await expect(page).toHaveURL(`${connection.origin}/setup`);
+  await page.unroute("**/api/action");
+  await page.getByRole("button", { name: "Review draft roadmap" }).click();
+  await expect(page).toHaveURL(/\/roadmaps\/[^/?]+\?review=1$/);
+  await expect(page.getByRole("heading", { name: "Build reliable background jobs", exact: true })).toBeVisible();
+  await expect(page.getByText(/Try a focused exercise in Taskboard.*Handle retries safely/, { exact: false })).toBeVisible();
+  await expect(page.getByText(/Try your success check without assistance/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Build reliable background jobs", exact: true })).toBeVisible();
+  await page.goto(`${connection.origin}/setup`);
+  await expect(page).toHaveURL(`${connection.origin}/projects`);
+  await page.getByRole("link", { name: "Taskboard", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Taskboard", exact: true })).toBeVisible();
   await expect(page.locator(".project-module-card")).toHaveText("Worker");
   // Legacy module learning remains reachable from its saved route.
   const projectId = new URL(page.url()).pathname.split("/").at(-1);
@@ -418,15 +407,7 @@ test("learning and career flows use the redesigned UI and survive restart", asyn
     },
     stdio: "ignore",
   });
-  for (let i = 0; i < 100; i++) {
-    if (existsSync(join(directory, "data/runtime.json"))) {
-      connection = JSON.parse(
-        readFileSync(join(directory, "data/runtime.json"), "utf8"),
-      );
-      break;
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  connection = await waitForBrowserServer();
   await page.goto(`${connection.origin}/connect?key=${connection.key}`);
   await page.getByRole("button", { name: "Toggle navigation" }).click();
   await page
@@ -833,16 +814,8 @@ test("goals, Today, combined source claims and skill-only adaptive assessments a
   ).json();
   if (!initial.preferences) {
     await page.goto(`${connection.origin}/setup`);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Skip for now", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Finish setup", exact: true })
-      .click();
-    await expect(
-      page.getByRole("heading", { name: "Projects", exact: true }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Skip setup", exact: true }).click();
+    await expect(page).toHaveURL(`${connection.origin}/projects`);
   }
   await page.goto(`${connection.origin}/roadmaps`);
   const nav = page.getByRole("navigation", { name: "Main navigation" });

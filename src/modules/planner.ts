@@ -69,126 +69,130 @@ export class Planner {
       this.store.one<Roadmap>("SELECT * FROM roadmaps WHERE id=?", key),
     );
   }
+  saveGoal(input: Omit<Extract<Operation, { op: "goal.save" }>, "op">) {
+    const s = this.store;
+    const key = input.id || id();
+    if (input.id) {
+      const g = this.learning.must(
+        s.one<Goal>("SELECT * FROM goals WHERE id=?", key),
+      );
+      this.learning.revision(g.revision, input.revision ?? -1);
+      s.run(
+        "UPDATE goals SET title=?,outcome=?,depth=?,revision=revision+1 WHERE id=?",
+        input.title,
+        input.outcome,
+        input.depth,
+        key,
+      );
+      s.run(
+        "UPDATE roadmaps SET revision=revision+1 WHERE goal_id=?",
+        key,
+      );
+      s.run(
+        "UPDATE roadmaps SET title=? WHERE id=(SELECT id FROM roadmaps WHERE goal_id=? ORDER BY created,id LIMIT 1)",
+        input.title,
+        key,
+      );
+    } else {
+      s.run(
+        "INSERT INTO goals (id,title,outcome,depth,created) VALUES (?,?,?,?,?)",
+        key,
+        input.title,
+        input.outcome,
+        input.depth,
+        now(),
+      );
+    }
+    return { id: key, roadmapId: this.ensureRoadmap(key) };
+  }
+  propose(input: Omit<Extract<Operation, { op: "roadmap.propose" }>, "op">) {
+    const s = this.store;
+    const r = this.roadmap(input.roadmapId);
+    this.learning.revision(r.revision, input.revision);
+    const keys = new Set(input.tasks.map((t) => t.id));
+    if (keys.size !== input.tasks.length)
+      throw new DomainError("Each task needs a unique identity.");
+    const visiting = new Set<string>(),
+      visited = new Set<string>();
+    const visit = (key: string) => {
+      if (visiting.has(key))
+        throw new DomainError("Task prerequisites contain a cycle.");
+      if (visited.has(key)) return;
+      visiting.add(key);
+      const t = input.tasks.find((t) => t.id === key);
+      if (!t)
+        throw new DomainError(
+          "Prerequisites must be in this roadmap revision.",
+        );
+      t.prerequisites.forEach(visit);
+      visiting.delete(key);
+      visited.add(key);
+    };
+    for (const t of input.tasks) {
+      visit(t.id);
+      const old = s.one<Task>("SELECT * FROM tasks WHERE id=?", t.id);
+      if (old && old.roadmap_id !== r.id)
+        throw new DomainError("Task belongs to another roadmap.");
+      if (t.moduleId) this.learning.module(t.moduleId);
+      if (t.resourceId)
+        this.learning.must(
+          s.one(
+            "SELECT id FROM resource_selections WHERE id=?",
+            t.resourceId,
+          ),
+        );
+    }
+    // A retained task keeps its completion meaning; changed work gets a new ID.
+    const historical = s
+      .all<RoadmapVersion>(
+        "SELECT * FROM roadmap_versions WHERE roadmap_id=? ORDER BY version",
+        r.id,
+      )
+      .filter((v) => v.status !== "proposed");
+    for (const t of input.tasks) {
+      const old = historical
+        .flatMap((v) => json<RoadmapTask[]>(v.tasks))
+        .find((x) => x.id === t.id);
+      if (
+        old &&
+        ["title", "skill", "moduleId", "resourceId"].some(
+          (k) => old[k as "title"] !== t[k as "title"],
+        )
+      )
+        throw new DomainError(
+          "Changed work needs a new task ID; retained tasks keep their completion meaning.",
+        );
+    }
+    const version = s.one<{ n: number }>(
+      "SELECT COALESCE(MAX(version),0)+1 n FROM roadmap_versions WHERE roadmap_id=?",
+      r.id,
+    )!.n;
+    const key = id();
+    s.run(
+      "INSERT INTO roadmap_versions VALUES (?,?,?,?,?,?,?,?,?)",
+      key,
+      r.id,
+      version,
+      "proposed",
+      JSON.stringify(input.tasks),
+      input.rationale,
+      r.revision,
+      "Completed required tasks / required tasks in the adopted revision. Skipped tasks remain in the denominator.",
+      now(),
+    );
+    return { id: key };
+  }
   async perform(input: Operation): Promise<unknown> {
     const s = this.store;
     switch (input.op) {
-      case "goal.save": {
-        const key = input.id || id();
-        return s.transaction(() => {
-          if (input.id) {
-            const g = this.learning.must(
-              s.one<Goal>("SELECT * FROM goals WHERE id=?", key),
-            );
-            this.learning.revision(g.revision, input.revision ?? -1);
-            s.run(
-              "UPDATE goals SET title=?,outcome=?,depth=?,revision=revision+1 WHERE id=?",
-              input.title,
-              input.outcome,
-              input.depth,
-              key,
-            );
-            s.run(
-              "UPDATE roadmaps SET revision=revision+1 WHERE goal_id=?",
-              key,
-            );
-            s.run(
-              "UPDATE roadmaps SET title=? WHERE id=(SELECT id FROM roadmaps WHERE goal_id=? ORDER BY created,id LIMIT 1)",
-              input.title,
-              key,
-            );
-          } else {
-            s.run(
-              "INSERT INTO goals (id,title,outcome,depth,created) VALUES (?,?,?,?,?)",
-              key,
-              input.title,
-              input.outcome,
-              input.depth,
-              now(),
-            );
-          }
-          return { id: key, roadmapId: this.ensureRoadmap(key) };
-        });
-      }
+      case "goal.save":
+        return s.transaction(() => this.saveGoal(input));
       case "roadmap.create": {
         // Compatibility for existing callers: creating again opens the goal's pathway.
         return s.transaction(() => ({ id: this.ensureRoadmap(input.goalId) }));
       }
-      case "roadmap.propose": {
-        const r = this.roadmap(input.roadmapId);
-        this.learning.revision(r.revision, input.revision);
-        const keys = new Set(input.tasks.map((t) => t.id));
-        if (keys.size !== input.tasks.length)
-          throw new DomainError("Each task needs a unique identity.");
-        const visiting = new Set<string>(),
-          visited = new Set<string>();
-        const visit = (key: string) => {
-          if (visiting.has(key))
-            throw new DomainError("Task prerequisites contain a cycle.");
-          if (visited.has(key)) return;
-          visiting.add(key);
-          const t = input.tasks.find((t) => t.id === key);
-          if (!t)
-            throw new DomainError(
-              "Prerequisites must be in this roadmap revision.",
-            );
-          t.prerequisites.forEach(visit);
-          visiting.delete(key);
-          visited.add(key);
-        };
-        for (const t of input.tasks) {
-          visit(t.id);
-          const old = s.one<Task>("SELECT * FROM tasks WHERE id=?", t.id);
-          if (old && old.roadmap_id !== r.id)
-            throw new DomainError("Task belongs to another roadmap.");
-          if (t.moduleId) this.learning.module(t.moduleId);
-          if (t.resourceId)
-            this.learning.must(
-              s.one(
-                "SELECT id FROM resource_selections WHERE id=?",
-                t.resourceId,
-              ),
-            );
-        }
-        // A retained task keeps its completion meaning; changed work gets a new ID.
-        const historical = s
-          .all<RoadmapVersion>(
-            "SELECT * FROM roadmap_versions WHERE roadmap_id=? ORDER BY version",
-            r.id,
-          )
-          .filter((v) => v.status !== "proposed");
-        for (const t of input.tasks) {
-          const old = historical
-            .flatMap((v) => json<RoadmapTask[]>(v.tasks))
-            .find((x) => x.id === t.id);
-          if (
-            old &&
-            ["title", "skill", "moduleId", "resourceId"].some(
-              (k) => old[k as "title"] !== t[k as "title"],
-            )
-          )
-            throw new DomainError(
-              "Changed work needs a new task ID; retained tasks keep their completion meaning.",
-            );
-        }
-        const version = s.one<{ n: number }>(
-          "SELECT COALESCE(MAX(version),0)+1 n FROM roadmap_versions WHERE roadmap_id=?",
-          r.id,
-        )!.n;
-        const key = id();
-        s.run(
-          "INSERT INTO roadmap_versions VALUES (?,?,?,?,?,?,?,?,?)",
-          key,
-          r.id,
-          version,
-          "proposed",
-          JSON.stringify(input.tasks),
-          input.rationale,
-          r.revision,
-          "Completed required tasks / required tasks in the adopted revision. Skipped tasks remain in the denominator.",
-          now(),
-        );
-        return { id: key };
-      }
+      case "roadmap.propose":
+        return this.propose(input);
       case "roadmap.generate": {
         const goal = this.learning.must(
           s.one<Goal>("SELECT * FROM goals WHERE id=?", input.goalId),

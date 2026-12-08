@@ -304,3 +304,6 @@ Confirmed: remove the Skills subtabs. Each card shows the logo, skill name, and 
 Implementation choice: use the most recently completed single-skill Quiz with an existing level estimate. Link projects through fresh module snapshots with recognized source extensions or adopted topics. Include linked module checks in quiz history.
 
 Confirmed follow-up: skill detail shows scores within Previous quizzes and leaves source claims in Documents. Previous quizzes occupy the main column, with Projects in a right sidebar and a named return link on projects opened there. Project rows and empty messages use flat styling.
+## 2026-12-07 — Goal-first local setup
+
+The first-launch flow collects a goal, a success criterion, and optional self-reported experience and gaps. It then offers optional project and profile sources and opens a draft learning roadmap for review. Existing workspaces remain set up. The first draft uses the goal wizard’s offline starter logic and asks for manual adoption. The supported first-launch imports are selected local folders, HTTPS repositories, résumés and LinkedIn profile/export text. Direct provider account connections remain open pending app registration, verified scopes and a tested authorization flow.

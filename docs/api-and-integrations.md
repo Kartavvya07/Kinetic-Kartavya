@@ -84,6 +84,8 @@ No tool grants self-verification, changes rubrics, expands access, or automatica
 
 ## Standalone CLI and remote connectors
 
+First-launch setup can import a selected GitHub or GitLab repository with its HTTPS clone URL and can import user-provided LinkedIn export text. Git authentication, when needed, is handled by native Git. These local import actions do not register provider apps, authorize accounts, or synchronize sources.
+
 A product CLI is optional later convenience around the same services. It is not required for installed agents or MCP. GitHub/GitLab/LeetCode/LinkedIn ingestion is a confirmed expanded product requirement, with supported access methods and scopes still to verify and manual import paths when direct access is unavailable. Multiple resumes and selected local roots contribute to the same skill profile. Do not treat a pasted profile URL or reference mock OAuth as a successful connector. Internet learning-resource discovery is required; indiscriminate repository crawling, cloud MCP hosting and always-on project watching remain separate scope. Public job search uses selected employer boards from the supplied discovery reference. Automatic applications are outside the app's scope.
 
 ## Implemented project operations

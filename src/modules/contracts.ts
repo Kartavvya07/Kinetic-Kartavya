@@ -44,6 +44,9 @@ export const operations = z.discriminatedUnion("op", [
           title: text(150),
           outcome: text(3000),
           depth: z.enum(["basic", "applied", "advanced"]),
+          startingPoint: z.string().trim().max(500).optional(),
+          learningGap: z.string().trim().max(500).optional(),
+          projectId: uuid.optional(),
         })
         .strict()
         .optional(),

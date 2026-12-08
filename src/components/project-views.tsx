@@ -204,10 +204,18 @@ export function LocationField({
     </div>
   );
 }
-export function AddProject({ onClose }: { onClose: () => void }) {
-  const { s, act } = useWorkspace();
+export function AddProject({
+  onClose,
+  stayOnPage = false,
+  repositoryProvider,
+}: {
+  onClose: () => void;
+  stayOnPage?: boolean;
+  repositoryProvider?: "GitHub" | "GitLab";
+}) {
+  const { s, act, error } = useWorkspace();
   const [step, setStep] = useState<"choose" | "open" | "clone" | "create">(
-      "choose",
+      repositoryProvider ? "clone" : "choose",
     ),
     [location, setLocation] = useState("~/Projects"),
     [folder, setFolder] = useState(""),
@@ -258,7 +266,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
               : "Create new project"
       }
       onClose={onClose}
-      back={step !== "choose" ? () => setStep("choose") : undefined}
+      back={step !== "choose" && !repositoryProvider ? () => setStep("choose") : undefined}
     >
       {step === "choose" ? (
         <div className="choice-list">
@@ -346,10 +354,12 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                         parent: location,
                         folder: effectiveFolder,
                       };
-              const result = await act(operation, (r) =>
-                step === "clone"
-                  ? `/projects/import/${r.taskId}`
-                  : `/projects/${r.id}`,
+              const result = await act(
+                operation,
+                stayOnPage ? undefined : (r) =>
+                  step === "clone"
+                    ? `/projects/import/${r.taskId}`
+                    : `/projects/${r.id}`,
               );
               if (result) onClose();
             }}
@@ -361,7 +371,9 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                   id="url"
                   name="url"
                   type="url"
-                  placeholder="https://github.com/you/my-project.git"
+                  placeholder={repositoryProvider === "GitLab"
+                    ? "https://gitlab.com/you/my-project.git"
+                    : "https://github.com/you/my-project.git"}
                   value={url}
                   onChange={(e) => inferRepo(e.target.value)}
                   required
@@ -427,6 +439,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 </span>
               </small>
             )}
+            {stayOnPage && error && <p role="alert" className="error">{error}</p>}
             {step !== "clone" && (
               <Field
                 name="purpose"
